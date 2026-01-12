@@ -563,7 +563,7 @@ const AssessmentDetail: React.FC = () => {
                                                     {answers[q.questionId] ? (
                                                         <div className="flex items-center gap-2 p-2 px-3 border rounded-md bg-muted/20 w-fit">
                                                             <FileIcon className="text-primary h-4 w-4" />
-                                                            <a href={`http://localhost:5000${answers[q.questionId].fileUrl}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium hover:underline">
+                                                            <a href={`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}${answers[q.questionId].fileUrl}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium hover:underline">
                                                                 {answers[q.questionId].fileName || 'View File'}
                                                             </a>
                                                             {isEditable && (

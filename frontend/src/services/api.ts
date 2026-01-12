@@ -8,7 +8,7 @@ import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig, AxiosResp
 
 // Create axios instance with base configuration
 const api: AxiosInstance = axios.create({
-    baseURL: 'http://localhost:5000/api', // Pointing to TS backend port 5000
+    baseURL: `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api`, // Pointing to TS backend port 5000
     timeout: 10000
 });
 
