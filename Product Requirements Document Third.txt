@@ -1,0 +1,57 @@
+Product Requirements Document: Third-Party Vendor Assessment Platform (MVP & Enterprise Enhanced)
+Overview
+This system is a multitenant web application (React front end, Node.js backend, MongoDB database) that lets each company (tenant) manage vendor security assessments. Each tenant has isolated data and user accounts. The platform will let tenant admins build and send standardized security questionnaires (e.g. SIG Lite/SIG Core) to vendors, collect their answers and evidence documents, and track remediation. The goal is to automate the vendor assessment workflow with built‐in dashboards and logs.
+
+User Roles & Permissions
+•	Tenant Admin: Full system access. Manage settings, users, and global questionnaire templates.
+•	Risk Manager (Business Owner): Triggers assessments, manages vendor inventory, and oversees risk.
+•	Assessor/Reviewer: Reviews vendor responses, requests clarifications, and approves/rejects assessments.
+•	Internal Collaborator: Supports assessments (e.g. Legal, Procurement) with read/comment access.
+•	Vendor (Supplier): External user who completes assigned questionnaires and uploads evidence via a secure portal.
+•	Read-Only Auditor: View-only access to assessments and audit logs for compliance verification.
+
+Questionnaire & Assessment Management (Enhanced)
+•	Template Library and Reusability: Provide a library of pre-built questionnaire templates (e.g. SIG Lite, CAIQ, OSFI) that users can customize. The system allows importing existing questionnaires (Excel/JSON) and saving custom templates to a central Question Library for reuse.
+•	Flexible Questionnaire Authoring: A user-friendly editor supporting multiple question types:
+    - Free-text, Single/Multi-select, Yes/No, Date, Numeric, File Upload.
+    - Rating scales and weighted scoring for automated risk calculation.
+    - Grouping into sections (e.g., Security, Privacy, Business Continuity).
+•	Conditional Logic and Scoping: Support rule-based "skip logic" (e.g., "If Q1=No, skip Q2-Q5"). Enable risk-based scoping where specific modules are shown based on vendor tier or inherent risk.
+•	Version Control: Maintain a full history of questionnaire versions. Edits to templates are versioned (v1.0, v1.1), allowing admins to roll back or view past states. Completed assessments are locked to the version used at the time.
+•	Workflow and Collaboration: Enable multi-stage reviews. Assign specific sections to different experts (e.g., Legal reviews Contract section). Track status: Draft → In Review → Approved.
+•	Secure Vendor Portal: A dedicated portal for vendors to:
+    - View assigned tasks.
+    - Save progress and resume later.
+    - Upload excel-based questionnaires (e.g., SIG) to auto-populate answers.
+    - Receive reminders and notifications.
+
+Notifications & Reminders
+•	Automated Emails: Triggers for Assignment, Submission, Approval, and Rejection. Reminders for approaching due dates.
+•	In-App Notifications: Bell icon alerts for all user roles (e.g., "New Assessment Assigned", "Clarification Requested").
+
+Document & Evidence Management
+•	File Uploads: Vendors can upload specific evidence (polices, certs) for each question.
+•	Storage: Organized by Vendor/Assessment.
+•	Validation: Assessors can preview/download documents during review.
+
+Dashboard and Reporting (Enhanced)
+•	Central Dashboard: Role-based view.
+    - Admin/Risk Manager: Overall risk posture, "Assessments by Status" charts, "High Risk Vendors" list.
+    - Vendor: "My Pending Tasks" list.
+•	Analytics: Aggregated metrics on compliance gaps and average turnaround time.
+•	Reporting: Export assessment results to PDF/CSV. Generate "Executive Summary" reports showing risk scores and flagged issues.
+
+Audit Logging
+•	Immutable Logs: Record all actions: Logins, Edits, Submissions, Status Changes.
+•	Traceability: "Who, What, When" for every change.
+•	Access: Searchable interface for Admins/Auditors.
+
+Technical Architecture
+•	Frontend: React.js (Bootstrap 5/Custom CSS).
+    - Design System: "Trust Blue" & "Growth Green" palette, Inter/Ranade/Poppins typography.
+•	Backend: Node.js (Express), MongoDB (Multi-tenant).
+•	Authentication: JWT-based (Email/Password).
+•	Security: HTTPS, Input Validation, Soft Deletes.
+
+Reference Sources
+Venminder TPRM platform documentation; Vanta TPRM buyer’s guide; Archer TPRM guidelines; Panorays TPRM blog; Loopio reviews; SIG questionnaire best practices.
