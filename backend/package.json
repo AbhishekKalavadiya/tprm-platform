@@ -4,7 +4,8 @@
   "description": "Third-Party Vendor Risk Management Platform - Backend API",
   "main": "dist/server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node dist/server.js",
+    "start:dev": "node server.js",
     "start:ts": "ts-node src/server.ts",
     "dev": "nodemon server.js",
     "dev:ts": "nodemon --exec ts-node src/server.ts",
