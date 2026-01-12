@@ -332,16 +332,6 @@ const AssessmentDetail: React.FC = () => {
     const isVendorAssessment = assessment.assessmentType === 'Vendor';
     const isInherentAssessment = assessment.assessmentType === 'Inherent';
 
-    console.log('DEBUG PERMISSIONS:', {
-        userRole: user?.role,
-        assessmentType: assessment.assessmentType,
-        status: assessment.status,
-        isVendor,
-        isAssigned,
-        isVendorAssessment,
-        isInherentAssessment
-    });
-
     const isEditable = (
         (isVendorAssessment && isVendor && ['Sent', 'In Progress'].includes(assessment.status)) ||
         (isInherentAssessment && isAssigned && ['Sent', 'In Progress'].includes(assessment.status))

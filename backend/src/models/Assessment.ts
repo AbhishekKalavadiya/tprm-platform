@@ -80,7 +80,8 @@ export interface IAssessment extends Document {
     name: string;
     assessmentType: AssessmentType;
     linkedAssessmentId?: mongoose.Types.ObjectId;
-    triggeredBy?: mongoose.Types.ObjectId;
+    triggeredBy?: mongoose.Types.ObjectId;           // NEW: Parent inherent assessment (if this is a triggered vendor assessment)
+    triggeredAssessments?: mongoose.Types.ObjectId[]; // NEW: Child vendor assessments (if this is an inherent assessment)
     status: AssessmentStatus;
     responses: IResponse[];
     dueDate: Date;
@@ -185,8 +186,12 @@ const AssessmentSchema = new Schema<IAssessment>({
     },
     triggeredBy: {
         type: Schema.Types.ObjectId,
-        ref: 'User'
+        ref: 'Assessment'  // Parent inherent assessment
     },
+    triggeredAssessments: [{
+        type: Schema.Types.ObjectId,
+        ref: 'Assessment'  // Child vendor assessments
+    }],
     status: {
         type: String,
         enum: ['Draft', 'Sent', 'In Progress', 'Submitted', 'Under Review', 'Approved', 'Rejected', 'Completed', 'Pending Approval', 'Closed'],

@@ -46,6 +46,24 @@ export interface ICategory {
 export type QuestionnaireType = 'SIG Lite' | 'SIG Core' | 'ISO 27001' | 'CAIQ Lite' | 'Security Assessment' | 'Privacy Assessment' | 'Compliance Review' | 'Due Diligence' | 'Custom' | 'Standard';
 export type UsageType = 'Inherent' | 'Vendor';
 
+// =============================================================================
+// Trigger Rules Interfaces (for Inherent Questionnaires)
+// =============================================================================
+export interface IRuleCondition {
+    questionId: string;
+    operator: 'equals' | 'not_equals' | 'contains' | 'greater_than' | 'less_than' | 'in' | 'not_in';
+    value: any;
+}
+
+export interface ITriggerRule {
+    id: string;
+    name: string;
+    vendorQuestionnaireId: mongoose.Types.ObjectId;
+    conditions: IRuleCondition[];
+    logicalOperator: 'AND' | 'OR';
+}
+
+
 export interface IQuestionnaire extends Document {
     tenantId: mongoose.Types.ObjectId;
     title: string;
@@ -58,6 +76,7 @@ export interface IQuestionnaire extends Document {
     estimatedTime: number;
     isTemplate: boolean;
     isActive: boolean;
+    triggerRules?: ITriggerRule[];  // NEW: For Inherent questionnaires only
     createdBy?: mongoose.Types.ObjectId;
     lastModifiedBy?: mongoose.Types.ObjectId;
     createdAt: Date;
@@ -173,6 +192,38 @@ const QuestionnaireSchema = new Schema<IQuestionnaire>({
         type: Boolean,
         default: true
     },
+    triggerRules: [{
+        id: {
+            type: String,
+            required: true
+        },
+        name: {
+            type: String,
+            required: true
+        },
+        vendorQuestionnaireId: {
+            type: Schema.Types.ObjectId,
+            ref: 'Questionnaire',
+            required: true
+        },
+        conditions: [{
+            questionId: {
+                type: String,
+                required: true
+            },
+            operator: {
+                type: String,
+                enum: ['equals', 'not_equals', 'contains', 'greater_than', 'less_than', 'in', 'not_in'],
+                required: true
+            },
+            value: Schema.Types.Mixed
+        }],
+        logicalOperator: {
+            type: String,
+            enum: ['AND', 'OR'],
+            default: 'AND'
+        }
+    }],
     createdBy: {
         type: Schema.Types.ObjectId,
         ref: 'User'

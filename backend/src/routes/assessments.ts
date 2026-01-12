@@ -16,6 +16,7 @@ import { protect } from '../middleware/auth';
 import { authorizePermission } from '../middleware/authorizePermission';
 const { sendAssessmentAssigned, sendAssessmentSubmitted, sendAssessmentApproved, sendAssessmentRejected, sendVendorCredentials } = require('../../utils/emailService');
 import { createOrGetVendorUser } from '../utils/vendorUserHelper';
+import { RuleEvaluator } from '../services/ruleEvaluator';
 
 const router = Router();
 
@@ -231,6 +232,16 @@ router.put('/:id/send', authorizePermission('assessments_manage'), async (req: R
             // Send email with credentials if new user, otherwise just send assessment notification
             if (isNew && tempPassword) {
                 const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login`;
+
+                // Log credentials to console for development
+                console.log('\n' + '='.repeat(60));
+                console.log('🔐 VENDOR USER CREDENTIALS');
+                console.log('='.repeat(60));
+                console.log(`Email:    ${vendor.contactEmail}`);
+                console.log(`Password: ${tempPassword}`);
+                console.log(`Login:    ${loginUrl}`);
+                console.log('='.repeat(60) + '\n');
+
                 await sendVendorCredentials(
                     vendor.contactEmail,
                     vendor.contactName || vendor.name,
@@ -325,6 +336,94 @@ router.put('/:id/submit', async (req: Request, res: Response): Promise<void> => 
 
         const isInternal = assessment.assessmentType === 'Inherent';
         const submitterName = isInternal ? 'Internal Owner' : 'Vendor';
+
+        // NEW: Check if this is an inherent assessment with trigger rules
+        if (isInternal) {
+            const populatedAssessment = await Assessment.findById(assessment._id)
+                .populate('questionnaireId');
+
+            const questionnaire = populatedAssessment?.questionnaireId as any;
+
+            if (questionnaire?.triggerRules && questionnaire.triggerRules.length > 0) {
+                console.log('🎯 Evaluating trigger rules for inherent assessment:', assessment.name);
+
+                const triggeredQuestionnaireIds = RuleEvaluator.evaluateRules(
+                    questionnaire.triggerRules,
+                    assessment.responses
+                );
+
+                console.log('✅ Triggered questionnaires:', triggeredQuestionnaireIds);
+
+                // Create vendor assessments for each triggered questionnaire
+                const createdAssessments = [];
+
+                for (const qId of triggeredQuestionnaireIds) {
+                    const vendorQuestionnaire = await Questionnaire.findById(qId);
+
+                    if (!vendorQuestionnaire) {
+                        console.warn(`⚠️ Questionnaire ${qId} not found, skipping`);
+                        continue;
+                    }
+
+                    const vendorAssessment = new Assessment({
+                        tenantId: req.tenantId,
+                        name: `${vendorQuestionnaire.title} - ${(await Vendor.findById(assessment.vendorId))?.name}`,
+                        vendorId: assessment.vendorId,
+                        questionnaireId: qId,
+                        assessmentType: 'Vendor',
+                        status: 'Sent',
+                        sentDate: new Date(),
+                        dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days
+                        initiatedBy: assessment.initiatedBy,
+                        triggeredBy: assessment._id,
+                        responses: []
+                    });
+
+                    await vendorAssessment.save();
+                    createdAssessments.push(vendorAssessment);
+
+                    console.log(`📋 Created vendor assessment: ${vendorAssessment.name}`);
+
+                    // Create or get vendor user and send credentials
+                    const vendor = await Vendor.findById(assessment.vendorId);
+                    if (vendor?.contactEmail) {
+                        const { user: vendorUser, isNew, tempPassword } = await createOrGetVendorUser(
+                            vendor,
+                            req.tenantId!.toString()
+                        );
+
+                        // Log credentials if new user
+                        if (isNew && tempPassword) {
+                            const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login`;
+
+                            console.log('\n' + '='.repeat(60));
+                            console.log('🔐 VENDOR USER CREDENTIALS (Triggered Assessment)');
+                            console.log('='.repeat(60));
+                            console.log(`Email:    ${vendor.contactEmail}`);
+                            console.log(`Password: ${tempPassword}`);
+                            console.log(`Login:    ${loginUrl}`);
+                            console.log('='.repeat(60) + '\n');
+                        }
+
+                        // Send notification to vendor
+                        await Notification.create({
+                            tenantId: req.tenantId,
+                            recipient: vendorUser._id,
+                            type: 'ASSESSMENT_ASSIGNED',
+                            title: 'New Assessment Assigned',
+                            message: `You have been assigned a new assessment: ${vendorAssessment.name}`,
+                            resourceId: vendorAssessment._id
+                        });
+                    }
+                }
+
+                // Update parent assessment with triggered assessments
+                assessment.triggeredAssessments = createdAssessments.map(a => a._id);
+                await assessment.save();
+
+                console.log(`✨ Created ${createdAssessments.length} triggered vendor assessments`);
+            }
+        }
 
         await AuditLog.log({
             tenantId: req.tenantId!,

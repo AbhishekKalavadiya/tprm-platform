@@ -42,6 +42,8 @@ import {
     TypographyMuted,
     TypographySmall
 } from '../components/ui/typography';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { TriggerRulesBuilder } from '../components/TriggerRulesBuilder';
 
 interface QuestionFormData {
     text: string;
@@ -74,6 +76,7 @@ const QuestionnaireDetail: React.FC = () => {
         conditionalLogic: { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' }
     });
     const [optionText, setOptionText] = useState<string>('');
+    const [activeTab, setActiveTab] = useState<string>('questions');
     const isConditionalLogicEnabled = !!(qForm.conditionalLogic && qForm.conditionalLogic.triggerQuestionId);
 
 
@@ -228,6 +231,9 @@ const QuestionnaireDetail: React.FC = () => {
                             <Badge variant="secondary">
                                 {questionnaire.estimatedTime} min
                             </Badge>
+                            <Badge variant={questionnaire.usageType === 'Inherent' ? 'default' : 'outline'} className={questionnaire.usageType === 'Inherent' ? 'bg-purple-600' : ''}>
+                                {questionnaire.usageType || 'Vendor'} Assessment
+                            </Badge>
                         </div>
                     </div>
                     {hasRole('Administrator', 'Risk Manager') && (
@@ -238,69 +244,104 @@ const QuestionnaireDetail: React.FC = () => {
                 </div>
             </div>
 
-            <Card className="border shadow-sm">
-                <CardHeader className="bg-muted/50 py-3 border-b">
-                    <CardTitle className="tracking-tight">
-                        <TypographyH4 className="text-base font-medium">Questions ({questionnaire.questions.length})</TypographyH4>
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="w-[5%]">#</TableHead>
-                                <TableHead className="w-[45%]">Question</TableHead>
-                                <TableHead className="w-[15%]">Type</TableHead>
-                                <TableHead className="w-[10%]">Category</TableHead>
-                                <TableHead className="w-[10%]">Weight</TableHead>
-                                <TableHead className="w-[15%] text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {questionnaire.questions.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={6} className="text-center h-24">
-                                        <TypographyMuted>No questions added yet.</TypographyMuted>
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                questionnaire.questions.map((q, idx) => (
-                                    <TableRow key={q.questionId}>
-                                        <TableCell>{idx + 1}</TableCell>
-                                        <TableCell>
-                                            <div className="font-medium">{q.text}</div>
-                                            {q.isRequired && (
-                                                <Badge variant="outline" className="mt-1 text-xs border-red-200 text-red-600 bg-red-50">
-                                                    Required
-                                                </Badge>
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant="secondary" className="font-normal">
-                                                {q.type}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>{q.category}</TableCell>
-                                        <TableCell>{q.weight}</TableCell>
-                                        <TableCell className="text-right">
-                                            {hasRole('Administrator', 'Risk Manager') && (
-                                                <div className="flex justify-end gap-1">
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openModal(q)}>
-                                                        <Edit2 className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteQuestion(q.questionId)}>
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
-                                                </div>
-                                            )}
-                                        </TableCell>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                <TabsList className="grid w-full grid-cols-2 max-w-md">
+                    <TabsTrigger value="questions">Questions</TabsTrigger>
+                    <TabsTrigger value="trigger-rules" disabled={questionnaire.usageType !== 'Inherent'}>
+                        Trigger Rules
+                        {questionnaire.usageType !== 'Inherent' && (
+                            <span className="ml-2 text-xs text-muted-foreground">(Inherent only)</span>
+                        )}
+                    </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="questions" className="mt-6">
+                    <Card className="border shadow-sm">
+                        <CardHeader className="bg-muted/50 py-3 border-b">
+                            <CardTitle className="tracking-tight">
+                                <TypographyH4 className="text-base font-medium">Questions ({questionnaire.questions.length})</TypographyH4>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-[5%]">#</TableHead>
+                                        <TableHead className="w-[45%]">Question</TableHead>
+                                        <TableHead className="w-[15%]">Type</TableHead>
+                                        <TableHead className="w-[10%]">Category</TableHead>
+                                        <TableHead className="w-[10%]">Weight</TableHead>
+                                        <TableHead className="w-[15%] text-right">Actions</TableHead>
                                     </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+                                </TableHeader>
+                                <TableBody>
+                                    {questionnaire.questions.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={6} className="text-center h-24">
+                                                <TypographyMuted>No questions added yet.</TypographyMuted>
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        questionnaire.questions.map((q, idx) => (
+                                            <TableRow key={q.questionId}>
+                                                <TableCell>{idx + 1}</TableCell>
+                                                <TableCell>
+                                                    <div className="font-medium">{q.text}</div>
+                                                    {q.isRequired && (
+                                                        <Badge variant="outline" className="mt-1 text-xs border-red-200 text-red-600 bg-red-50">
+                                                            Required
+                                                        </Badge>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge variant="secondary" className="font-normal">
+                                                        {q.type}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell>{q.category}</TableCell>
+                                                <TableCell>{q.weight}</TableCell>
+                                                <TableCell className="text-right">
+                                                    {hasRole('Administrator', 'Risk Manager') && (
+                                                        <div className="flex justify-end gap-1">
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openModal(q)}>
+                                                                <Edit2 className="h-4 w-4" />
+                                                            </Button>
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteQuestion(q.questionId)}>
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                        </div>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="trigger-rules" className="mt-6">
+                    {questionnaire.usageType === 'Inherent' ? (
+                        <TriggerRulesBuilder
+                            questionnaireId={questionnaire._id}
+                            questions={questionnaire.questions}
+                            triggerRules={questionnaire.triggerRules || []}
+                            onSave={(rules) => {
+                                setQuestionnaire({ ...questionnaire, triggerRules: rules });
+                            }}
+                        />
+                    ) : (
+                        <Card>
+                            <CardContent className="p-12 text-center">
+                                <TypographyMuted>
+                                    Trigger rules are only available for Inherent Risk Questionnaires.
+                                </TypographyMuted>
+                            </CardContent>
+                        </Card>
+                    )}
+                </TabsContent>
+            </Tabs>
 
             {/* Question Dialog */}
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>

@@ -77,7 +77,7 @@ router.post('/', authorizePermission('questionnaires_manage'),
                 return;
             }
 
-            const { title, description, type, questions, categories, estimatedTime } = req.body;
+            const { title, description, type, questions, categories, estimatedTime, usageType } = req.body;
             const processedQuestions = (questions || []).map((q: any, i: number) => ({
                 ...q,
                 questionId: q.questionId || `Q${i + 1}`,
@@ -92,6 +92,7 @@ router.post('/', authorizePermission('questionnaires_manage'),
                 questions: processedQuestions,
                 categories: categories || [],
                 estimatedTime: estimatedTime || 30,
+                usageType: usageType || 'Vendor',
                 createdBy: req.user!._id,
                 lastModifiedBy: req.user!._id
             });
@@ -313,6 +314,50 @@ router.delete('/:id', authorizePermission('questionnaires_manage'), async (req: 
         res.status(200).json({ success: true, message: 'Questionnaire deactivated' });
     } catch (error: any) {
         res.status(500).json({ success: false, message: 'Error deleting questionnaire', error: error.message });
+    }
+});
+
+// PUT /api/questionnaires/:id/trigger-rules
+router.put('/:id/trigger-rules', authorizePermission('questionnaires_manage'), async (req: Request, res: Response): Promise<void> => {
+    try {
+        const questionnaire = await Questionnaire.findOne({ _id: req.params.id, tenantId: req.tenantId });
+        if (!questionnaire) {
+            res.status(404).json({ success: false, message: 'Questionnaire not found' });
+            return;
+        }
+
+        // Only allow trigger rules for Inherent questionnaires
+        if (questionnaire.usageType !== 'Inherent') {
+            res.status(400).json({
+                success: false,
+                message: 'Trigger rules can only be set for Inherent questionnaires'
+            });
+            return;
+        }
+
+        questionnaire.triggerRules = req.body.triggerRules || [];
+        questionnaire.lastModifiedBy = req.user!._id;
+        await questionnaire.save();
+
+        await AuditLog.log({
+            tenantId: req.tenantId!,
+            userId: req.user!._id,
+            userEmail: req.user!.email,
+            action: 'QUESTIONNAIRE_UPDATE',
+            resourceType: 'Questionnaire',
+            resourceId: questionnaire._id,
+            description: `Updated trigger rules for questionnaire: ${questionnaire.title}`,
+            isSuccess: true
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'Trigger rules updated successfully',
+            data: { questionnaire }
+        });
+    } catch (error: any) {
+        console.error('Update Trigger Rules Error:', error);
+        res.status(500).json({ success: false, message: 'Error updating trigger rules', error: error.message });
     }
 });
 

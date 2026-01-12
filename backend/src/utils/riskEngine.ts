@@ -101,7 +101,15 @@ const runRiskEngine = async (
             // Send email with credentials
             if (isNew && tempPassword) {
                 const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login`;
-                console.log(`[RiskEngine] Sending credentials to vendor: ${vendor.contactEmail}`);
+
+                // Log credentials to console for development
+                console.log('\n' + '='.repeat(60));
+                console.log('🔐 VENDOR USER CREDENTIALS');
+                console.log('='.repeat(60));
+                console.log(`Email:    ${vendor.contactEmail}`);
+                console.log(`Password: ${tempPassword}`);
+                console.log(`Login:    ${loginUrl}`);
+                console.log('='.repeat(60) + '\n');
 
                 await sendVendorCredentials(
                     vendor.contactEmail,

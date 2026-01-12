@@ -60,6 +60,7 @@ interface QuestionnaireFormData {
     description: string;
     type: string;
     estimatedTime: number;
+    usageType: 'Inherent' | 'Vendor';
 }
 
 const Questionnaires: React.FC = () => {
@@ -71,7 +72,7 @@ const Questionnaires: React.FC = () => {
     const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
     const [sortConfig, setSortConfig] = useState<{ key: string | null, direction: 'asc' | 'desc' | 'none' }>({ key: null, direction: 'none' });
     const [formData, setFormData] = useState<QuestionnaireFormData>({
-        title: '', description: '', type: 'Custom', estimatedTime: 30
+        title: '', description: '', type: 'Custom', estimatedTime: 30, usageType: 'Vendor'
     });
     const [uploading, setUploading] = useState<boolean>(false);
     const [showTemplateModal, setShowTemplateModal] = useState<boolean>(false);
@@ -277,7 +278,7 @@ const Questionnaires: React.FC = () => {
 
     const handleOpenCreateModal = () => {
         setFormData({
-            title: '', description: '', type: 'Custom', estimatedTime: 30
+            title: '', description: '', type: 'Custom', estimatedTime: 30, usageType: 'Vendor'
         });
         setIsDialogOpen(true);
     }
@@ -494,6 +495,20 @@ const Questionnaires: React.FC = () => {
                                     </SelectContent>
                                 </Select>
                             </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="usageType">Usage Type</Label>
+                                <Select value={formData.usageType} onValueChange={(val: 'Inherent' | 'Vendor') => handleSelectChange('usageType', val)}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Vendor">Vendor Assessment</SelectItem>
+                                        <SelectItem value="Inherent">Inherent Risk</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label htmlFor="estimatedTime">Est. Time (min)</Label>
                                 <Input

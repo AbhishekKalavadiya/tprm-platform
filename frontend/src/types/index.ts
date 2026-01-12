@@ -45,6 +45,8 @@ export interface Assessment {
     completedDate?: string;
     sentDate?: string;
     invitedVendorEmail?: string;
+    triggeredBy?: string;              // NEW: Parent inherent assessment ID
+    triggeredAssessments?: string[];   // NEW: Child vendor assessment IDs
 
     decisionNotes?: string;
     initiatedBy: string | User;
@@ -52,6 +54,21 @@ export interface Assessment {
     responses?: any[];
     createdAt: string;
     updatedAt?: string;
+}
+
+// NEW: Trigger Rules Types
+export interface RuleCondition {
+    questionId: string;
+    operator: 'equals' | 'not_equals' | 'contains' | 'greater_than' | 'less_than' | 'in' | 'not_in';
+    value: any;
+}
+
+export interface TriggerRule {
+    id: string;
+    name: string;
+    vendorQuestionnaireId: string;
+    conditions: RuleCondition[];
+    logicalOperator: 'AND' | 'OR';
 }
 
 export interface Questionnaire {
@@ -65,6 +82,8 @@ export interface Questionnaire {
     version?: number;
     estimatedTime?: number;
     isActive?: boolean;
+    usageType?: 'Inherent' | 'Vendor';  // NEW
+    triggerRules?: TriggerRule[];        // NEW
 }
 
 export interface QuestionOption {
