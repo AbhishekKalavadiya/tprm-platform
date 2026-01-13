@@ -25,8 +25,8 @@ export const createOrGetVendorUser = async (vendor: any, tenantId: string) => {
         return { user: vendorUser, isNew: false };
     }
 
-    // Generate secure temporary password (16 character hex)
-    const tempPassword = crypto.randomBytes(8).toString('hex');
+    // Use constant password for testing (TODO: Change in production)
+    const tempPassword = 'passwrd123';
 
     // Create new vendor user
     vendorUser = await User.create({
