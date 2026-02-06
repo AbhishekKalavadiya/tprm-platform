@@ -14,7 +14,7 @@
 
 const express = require('express');
 const router = express.Router();
-const { User, Vendor, Assessment, Questionnaire, AuditLog } = require('../models');
+const { getTenantModels } = require('../utils/modelHelper');
 const { protect } = require('../middleware/auth');
 
 router.use(protect);
@@ -22,6 +22,8 @@ router.use(protect);
 // GET /api/dashboard - Get dashboard statistics based on role
 router.get('/', async (req, res) => {
     try {
+        const { Vendor, Assessment, User, Questionnaire, AuditLog } = getTenantModels(req);
+
         const tenantId = req.tenantId;
         const userRole = req.user.role;
 
@@ -34,54 +36,186 @@ router.get('/', async (req, res) => {
         // Admin gets full stats
         if (userRole === 'Administrator') {
             // User stats
-            const totalUsers = await User.countDocuments({ tenantId, isActive: true });
+            // Note: tenantId is not needed in query as we are connected to tenant DB
+            const totalUsers = await User.countDocuments({ isActive: true });
             const usersByRole = await User.aggregate([
-                { $match: { tenantId: req.user.tenantId, isActive: true } },
+                { $match: { isActive: true } },
                 { $group: { _id: '$role', count: { $sum: 1 } } }
             ]);
 
             // Vendor stats
-            const totalVendors = await Vendor.countDocuments({ tenantId, isActive: true });
+            const totalVendors = await Vendor.countDocuments({ isActive: true });
             const vendorsByStatus = await Vendor.aggregate([
-                { $match: { tenantId: req.user.tenantId, isActive: true } },
+                { $match: { isActive: true } },
                 { $group: { _id: '$status', count: { $sum: 1 } } }
             ]);
             const vendorsByRisk = await Vendor.aggregate([
-                { $match: { tenantId: req.user.tenantId, isActive: true } },
+                { $match: { isActive: true } },
                 { $group: { _id: '$riskTier', count: { $sum: 1 } } }
             ]);
 
             // Assessment stats
-            const totalAssessments = await Assessment.countDocuments({ tenantId });
+            const totalAssessments = await Assessment.countDocuments({});
             const assessmentsByStatus = await Assessment.aggregate([
-                { $match: { tenantId: req.user.tenantId } },
                 { $group: { _id: '$status', count: { $sum: 1 } } }
             ]);
-            const pendingReviews = await Assessment.countDocuments({ tenantId, status: 'Submitted' });
+            const pendingReviews = await Assessment.countDocuments({ status: 'Submitted' });
             const overdueAssessments = await Assessment.countDocuments({
-                tenantId,
                 dueDate: { $lt: new Date() },
                 status: { $nin: ['Approved', 'Rejected', 'Closed'] }
             });
 
             // Questionnaire stats
-            const totalQuestionnaires = await Questionnaire.countDocuments({ tenantId, isActive: true });
+            const totalQuestionnaires = await Questionnaire.countDocuments({ isActive: true });
+
+            // Missing Aggregations for Admin Dashboard Charts
+
+            // 1. Vendors by Industry
+            const vendorsByIndustry = await Vendor.aggregate([
+                { $match: { isActive: true } },
+                { $group: { _id: '$industry', count: { $sum: 1 } } }
+            ]);
+
+            // 2. Vendors by Internal Owner
+            // First group by owner ID, then we'd need to populate names. 
+            // Simplified: Group by owner if we can, or just skip name population in aggregate for speed and do it in frontend? 
+            // Better: Lookup users.
+            const vendorsByOwner = await Vendor.aggregate([
+                { $match: { isActive: true, internalOwnerId: { $exists: true } } },
+                { $group: { _id: '$internalOwnerId', count: { $sum: 1 } } },
+                { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'owner' } },
+                { $unwind: { path: '$owner', preserveNullAndEmptyArrays: true } },
+                { $project: { name: '$owner.name', count: 1 } }
+            ]);
+
+            // 3. Assessor Workload (Assessments by Assessor)
+            const assessorWorkload = await Assessment.aggregate([
+                { $match: { assignedTo: { $exists: true }, status: { $nin: ['Completed', 'Closed'] } } },
+                { $group: { _id: '$assignedTo', count: { $sum: 1 } } },
+                { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'assessor' } },
+                { $unwind: { path: '$assessor', preserveNullAndEmptyArrays: true } },
+                { $project: { name: '$assessor.name', count: 1 } }
+            ]);
+
+            // 4. Risk Trend (Weekly High/Critical Risks)
+            // Simplified: Group by week of creation or submission? Let's use created date for now.
+            const riskTrend = await Assessment.aggregate([
+                {
+                    $match: {
+                        riskLevel: { $in: ['High', 'Critical'] },
+                        createdAt: { $gte: new Date(new Date().setDate(new Date().getDate() - 90)) } // Last 90 days
+                    }
+                },
+                {
+                    $group: {
+                        _id: { $week: '$createdAt' },
+                        count: { $sum: 1 }
+                    }
+                },
+                { $sort: { _id: 1 } }
+            ]);
 
             // Recent activity
-            const recentActivity = await AuditLog.find({ tenantId })
+            const recentActivity = await AuditLog.find({})
                 .populate('userId', 'name')
                 .sort({ createdAt: -1 })
                 .limit(10);
 
+            // Top Critical Vendors for Prioritization
+            const topCriticalVendors = await Vendor.find({
+                isActive: true,
+                riskTier: { $in: ['Critical', 'High'] }
+            })
+                .sort({ riskTier: 1, name: 1 })
+                .limit(10)
+                .select('name riskTier status contactName lastAssessmentDate');
+
+            // --- EXECUTIVE DASHBOARD DATA ---
+
+            // 1. Executive Summary KPIs
+            const totalVendorCount = await Vendor.countDocuments({ isActive: true });
+            const criticalCount = await Vendor.countDocuments({ isActive: true, riskTier: 'Critical' });
+
+            // Compliance Rate: % of Active Vendors with a "Completed/Approved" assessment in last 1 year
+            // Simplify: Just count vendors with lastAssessmentDate within 365 days
+            const oneYearAgo = new Date();
+            oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+            const compliantVendors = await Vendor.countDocuments({
+                isActive: true,
+                lastAssessmentDate: { $gte: oneYearAgo }
+            });
+            const complianceRate = totalVendorCount > 0 ? Math.round((compliantVendors / totalVendorCount) * 100) : 0;
+
+            // Avg Risk Score (of all completed assessments)
+            const completedAssessmentsResult = await Assessment.aggregate([
+                { $match: { status: { $in: ['Approved', 'Completed', 'Closed'] }, riskScore: { $ne: null } } },
+                { $group: { _id: null, avgScore: { $avg: '$riskScore' } } }
+            ]);
+            const avgRiskScore = completedAssessmentsResult.length > 0 ? Math.round(completedAssessmentsResult[0].avgScore) : 0;
+
+            const executiveSummary = {
+                totalVendors: totalVendorCount,
+                criticalVendors: criticalCount,
+                complianceRate,
+                avgRiskScore
+            };
+
+            // 2. Risk Heat Map Data (Scatter Plot)
+            // X-Axis: Likelihood (Assessment Score 0-5)
+            // Y-Axis: Impact (Vendor Criticality 1-4)
+            // We need to link Assessments to Vendors to get the Tier
+            const heatMapRaw = await Assessment.find({
+                status: { $in: ['Approved', 'Completed', 'Closed', 'Submitted'] },
+                riskScore: { $ne: null }
+            })
+                .populate('vendorId', 'name riskTier')
+                .select('riskScore vendorId name');
+
+            const heatMapData = heatMapRaw.map(a => {
+                if (!a.vendorId) return null;
+
+                // Map Tier to Y-Value (Impact)
+                let impact = 1; // Low
+                const tier = a.vendorId.riskTier;
+                if (tier === 'Critical') impact = 4;
+                else if (tier === 'High') impact = 3;
+                else if (tier === 'Medium') impact = 2;
+
+                // Map Score to X-Value (Likelihood - Normalized 0-5)
+                // Assuming riskScore is 0-5. If 0-100, divide by 20.
+                let likelihood = a.riskScore;
+                if (likelihood > 5) likelihood = likelihood / 20; // Normalize 100 scale to 5
+
+                return {
+                    x: likelihood, // Likelihood
+                    y: impact,     // Impact
+                    vendorName: a.vendorId.name,
+                    assessmentName: a.name,
+                    r: 6 // Bubble radius
+                };
+            }).filter(Boolean);
+
             dashboardData = {
                 ...dashboardData,
                 users: { total: totalUsers, byRole: usersByRole },
-                vendors: { total: totalVendors, byStatus: vendorsByStatus, byRisk: vendorsByRisk },
+                vendors: {
+                    total: totalVendors,
+                    byStatus: vendorsByStatus,
+                    byRisk: vendorsByRisk,
+                    byIndustry: vendorsByIndustry,
+                    byOwner: vendorsByOwner,
+                    byOwner: vendorsByOwner,
+                    topCritical: topCriticalVendors,
+                    executiveSummary, // New
+                    heatMapData      // New
+                },
                 assessments: {
                     total: totalAssessments,
                     byStatus: assessmentsByStatus,
                     pendingReviews,
-                    overdue: overdueAssessments
+                    overdue: overdueAssessments,
+                    workload: assessorWorkload,
+                    riskTrend: riskTrend
                 },
                 questionnaires: { total: totalQuestionnaires },
                 recentActivity
@@ -89,13 +223,13 @@ router.get('/', async (req, res) => {
 
         } else if (userRole === 'Risk Manager') {
             // Vendor and assessment focused stats
-            const totalVendors = await Vendor.countDocuments({ tenantId, isActive: true });
+            const totalVendors = await Vendor.countDocuments({ isActive: true });
             const vendorsByRisk = await Vendor.aggregate([
-                { $match: { tenantId: req.user.tenantId, isActive: true } },
+                { $match: { isActive: true } },
                 { $group: { _id: '$riskTier', count: { $sum: 1 } } }
             ]);
 
-            const totalAssessments = await Assessment.countDocuments({ tenantId });
+            const totalAssessments = await Assessment.countDocuments({});
             const assessmentsByStatus = await Assessment.aggregate([
                 { $match: { tenantId: req.user.tenantId } },
                 { $group: { _id: '$status', count: { $sum: 1 } } }
@@ -118,7 +252,6 @@ router.get('/', async (req, res) => {
             // Assessors can see all submitted vendor assessments
             // Plus track vendors specifically assigned to them
             const assignedVendors = await Vendor.find({
-                tenantId,
                 assessorId: req.user._id,
                 isActive: true
             }).select('_id');
@@ -127,7 +260,6 @@ router.get('/', async (req, res) => {
 
             // All pending reviews - Submitted vendor assessments (regardless of assignment)
             const pendingReviews = await Assessment.find({
-                tenantId,
                 status: 'Submitted',
                 assessmentType: 'Vendor'
             })
@@ -137,7 +269,6 @@ router.get('/', async (req, res) => {
 
             // Assessments for assigned vendors only
             const myAssignedAssessments = vendorIds.length > 0 ? await Assessment.find({
-                tenantId,
                 vendorId: { $in: vendorIds }
             })
                 .populate('vendorId', 'name')
@@ -147,7 +278,6 @@ router.get('/', async (req, res) => {
 
             // Completed reviews (all approved/rejected vendor assessments)
             const completedReviews = await Assessment.find({
-                tenantId,
                 status: { $in: ['Approved', 'Rejected'] },
                 assessmentType: 'Vendor'
             })
@@ -166,7 +296,6 @@ router.get('/', async (req, res) => {
         } else if (userRole === 'Reviewer') {
             // Reviewer - Pending approvals focused
             const pendingReviews = await Assessment.find({
-                tenantId,
                 $or: [{ assignedTo: req.user._id }, { status: 'Submitted' }]
             })
                 .populate('vendorId', 'name riskTier')
@@ -175,7 +304,6 @@ router.get('/', async (req, res) => {
                 .limit(10);
 
             const reviewedByMe = await Assessment.countDocuments({
-                tenantId,
                 approvedBy: req.user._id
             });
 
@@ -188,7 +316,6 @@ router.get('/', async (req, res) => {
         } else if (userRole === 'Vendor') {
             // Vendor - Own assessments
             const vendors = await Vendor.find({
-                tenantId,
                 $or: [
                     { contactEmail: req.user.email },
                     req.user.vendorId ? { _id: req.user.vendorId } : null
@@ -198,7 +325,6 @@ router.get('/', async (req, res) => {
             if (vendors.length > 0) {
                 const vendorIds = vendors.map(v => v._id);
                 const myAssessments = await Assessment.find({
-                    tenantId,
                     vendorId: { $in: vendorIds },
                     assessmentType: 'Vendor'
                 })
@@ -230,13 +356,12 @@ router.get('/', async (req, res) => {
 
         } else if (userRole === 'Auditor') {
             // Audit-focused view
-            const recentLogs = await AuditLog.find({ tenantId })
+            const recentLogs = await AuditLog.find({})
                 .populate('userId', 'name email')
                 .sort({ createdAt: -1 })
                 .limit(20);
 
             const logsByAction = await AuditLog.aggregate([
-                { $match: { tenantId: req.user.tenantId } },
                 { $group: { _id: '$action', count: { $sum: 1 } } },
                 { $sort: { count: -1 } },
                 { $limit: 10 }
@@ -251,7 +376,6 @@ router.get('/', async (req, res) => {
         } else if (userRole === 'Business Owner') {
             // Business Owner - Focus on Inherent Assessments assigned to them
             const myPendingTasks = await Assessment.find({
-                tenantId,
                 assignedTo: req.user._id,
                 status: { $in: ['Sent', 'In Progress'] }
             })
@@ -261,7 +385,6 @@ router.get('/', async (req, res) => {
 
             // Completed assessments (submitted or approved)
             const myCompletedTasks = await Assessment.find({
-                tenantId,
                 assignedTo: req.user._id,
                 status: { $in: ['Submitted', 'Approved', 'Rejected'] }
             })
@@ -279,7 +402,6 @@ router.get('/', async (req, res) => {
         } else {
             // Collaborator - general view
             const myAssignedAssessments = await Assessment.find({
-                tenantId,
                 collaborators: req.user._id
             })
                 .populate('vendorId', 'name')
@@ -303,13 +425,15 @@ router.get('/', async (req, res) => {
 // GET /api/dashboard/summary - Quick summary stats
 router.get('/summary', async (req, res) => {
     try {
-        const tenantId = req.tenantId;
+        const { Vendor, Assessment, User, Questionnaire, AuditLog } = getTenantModels(req);
+
+        // tenantId const removed
 
         const summary = {
-            vendors: await Vendor.countDocuments({ tenantId, isActive: true }),
-            assessments: await Assessment.countDocuments({ tenantId }),
-            pending: await Assessment.countDocuments({ tenantId, status: { $in: ['Sent', 'In Progress', 'Submitted'] } }),
-            completed: await Assessment.countDocuments({ tenantId, status: { $in: ['Approved', 'Rejected'] } })
+            vendors: await Vendor.countDocuments({ isActive: true }),
+            assessments: await Assessment.countDocuments({}),
+            pending: await Assessment.countDocuments({ status: { $in: ['Sent', 'In Progress', 'Submitted'] } }),
+            completed: await Assessment.countDocuments({ status: { $in: ['Approved', 'Rejected'] } })
         };
 
         res.status(200).json({ success: true, data: summary });
@@ -319,3 +443,5 @@ router.get('/summary', async (req, res) => {
 });
 
 module.exports = router;
+
+

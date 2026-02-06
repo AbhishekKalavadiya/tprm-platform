@@ -7,7 +7,7 @@
 const express = require('express');
 const router = express.Router();
 const { body, validationResult } = require('express-validator');
-const { Questionnaire, Assessment, AuditLog } = require('../models');
+const { getTenantModels } = require('../utils/modelHelper');
 const { protect } = require('../middleware/auth');
 const { authorizePermission } = require('../middleware/authorizePermission');
 
@@ -16,7 +16,9 @@ router.use(protect);
 // GET /api/questionnaires - Get all questionnaires
 router.get('/', async (req, res) => {
     try {
-        const query = { tenantId: req.tenantId };
+        const { Questionnaire, AuditLog } = getTenantModels(req);
+
+        const query = {};
         if (req.query.type) query.type = req.query.type;
         if (req.query.isActive !== undefined) query.isActive = req.query.isActive === 'true';
         if (req.query.search) query.title = { $regex: req.query.search, $options: 'i' };
@@ -26,7 +28,7 @@ router.get('/', async (req, res) => {
 
         const questionnaires = await Questionnaire.find(query)
             .populate('createdBy', 'name email')
-            .select('-questions')
+            // .select('-questions') // Copilot: Allowed questions for list count
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
             .limit(limit);
@@ -45,7 +47,9 @@ router.get('/', async (req, res) => {
 // GET /api/questionnaires/:id
 router.get('/:id', async (req, res) => {
     try {
-        const questionnaire = await Questionnaire.findOne({ _id: req.params.id, tenantId: req.tenantId })
+        const { Questionnaire, Assessment, AuditLog } = getTenantModels(req);
+
+        const questionnaire = await Questionnaire.findOne({ _id: req.params.id })
             .populate('createdBy', 'name email');
         if (!questionnaire) return res.status(404).json({ success: false, message: 'Questionnaire not found' });
 
@@ -61,20 +65,22 @@ router.post('/', authorizePermission('questionnaires_manage'),
     [body('title').trim().notEmpty().withMessage('Title is required')],
     async (req, res) => {
         try {
+            const { Questionnaire, AuditLog } = getTenantModels(req);
+
             const errors = validationResult(req);
             if (!errors.isEmpty()) return res.status(400).json({ success: false, errors: errors.array() });
 
-            const { title, description, type, questions, categories, estimatedTime } = req.body;
+            const { title, description, type, usageType, questions, categories, estimatedTime } = req.body;
             const processedQuestions = (questions || []).map((q, i) => ({ ...q, questionId: q.questionId || `Q${i + 1}`, order: q.order || i }));
 
             const questionnaire = await Questionnaire.create({
-                tenantId: req.tenantId, title, description, type: type || 'Custom',
+                title, description, type: type || 'Custom', usageType: usageType || 'Vendor',
                 questions: processedQuestions, categories: categories || [],
                 estimatedTime: estimatedTime || 30, createdBy: req.user._id, lastModifiedBy: req.user._id
             });
 
             await AuditLog.log({
-                tenantId: req.tenantId, userId: req.user._id, userEmail: req.user.email,
+                userId: req.user._id, userEmail: req.user.email,
                 action: 'QUESTIONNAIRE_CREATE', resourceType: 'Questionnaire', resourceId: questionnaire._id,
                 description: `Created questionnaire: ${questionnaire.title}`, isSuccess: true
             });
@@ -89,10 +95,12 @@ router.post('/', authorizePermission('questionnaires_manage'),
 // PUT /api/questionnaires/:id
 router.put('/:id', authorizePermission('questionnaires_manage'), async (req, res) => {
     try {
-        const questionnaire = await Questionnaire.findOne({ _id: req.params.id, tenantId: req.tenantId });
+        const { Questionnaire, AuditLog } = getTenantModels(req);
+
+        const questionnaire = await Questionnaire.findOne({ _id: req.params.id });
         if (!questionnaire) return res.status(404).json({ success: false, message: 'Questionnaire not found' });
 
-        ['title', 'description', 'type', 'questions', 'categories', 'estimatedTime', 'isActive'].forEach(field => {
+        ['title', 'description', 'type', 'usageType', 'questions', 'categories', 'estimatedTime', 'isActive'].forEach(field => {
             if (req.body[field] !== undefined) questionnaire[field] = req.body[field];
         });
         questionnaire.lastModifiedBy = req.user._id;
@@ -114,14 +122,10 @@ const upload = multer({ storage: multer.memoryStorage() }); // Store in memory f
 
 // POST /api/questionnaires/import - Import Questionnaire from Excel
 router.post('/import', upload.single('file'), async (req, res) => {
-    console.log('--------------------------------------------------');
-    console.log('IMPORT REQUEST RECEIVED');
-    console.log('Headers:', req.headers);
-    console.log('Body:', req.body);
-    console.log('File:', req.file);
     try {
+        const { Questionnaire, AuditLog } = getTenantModels(req);
+
         if (!req.file) {
-            console.error('ERROR: No file uploaded');
             return res.status(400).json({ success: false, message: 'No file uploaded' });
         }
 
@@ -130,8 +134,6 @@ router.post('/import', upload.single('file'), async (req, res) => {
         const sheetName = workbook.SheetNames[0];
         const sheet = workbook.Sheets[sheetName];
         const data = xlsx.utils.sheet_to_json(sheet);
-
-        console.log('Excel Data Rows:', data ? data.length : 0);
 
         if (!data || data.length === 0) {
             console.error('ERROR: Excel file is empty');
@@ -169,7 +171,7 @@ router.post('/import', upload.single('file'), async (req, res) => {
             type: req.body.type || 'Custom',
             estimatedTime: 30, // Default
             questions: questions,
-            tenantId: req.tenantId,
+            // tenantId removed (DB-per-tenant)
             createdBy: req.user.id,
             isActive: true
         });
@@ -204,6 +206,8 @@ const templates = require('../utils/standardTemplates');
 // POST /api/questionnaires/from-template - Create from Standard Template
 router.post('/from-template', async (req, res) => {
     try {
+        const { Questionnaire, AuditLog } = getTenantModels(req);
+
         const { templateId } = req.body;
         const template = templates[templateId];
 
@@ -219,11 +223,7 @@ router.post('/from-template', async (req, res) => {
             estimatedTime: template.estimatedTime,
             questions: template.questions,
             categories: template.categories,
-            tenantId: req.tenantId,
-            createdBy: req.user.id,
-            questions: template.questions,
-            categories: template.categories,
-            tenantId: req.tenantId,
+            // tenantId removed
             createdBy: req.user.id,
             isActive: true,
             usageType: template.usageType || 'Vendor' // Default to Vendor if not specified
@@ -254,7 +254,9 @@ router.post('/from-template', async (req, res) => {
 // PUT /api/questionnaires/:id/status - Toggle Active Status
 router.put('/:id/status', authorizePermission('questionnaires_manage'), async (req, res) => {
     try {
-        const questionnaire = await Questionnaire.findOne({ _id: req.params.id, tenantId: req.tenantId });
+        const { Questionnaire, AuditLog } = getTenantModels(req);
+
+        const questionnaire = await Questionnaire.findOne({ _id: req.params.id });
         if (!questionnaire) return res.status(404).json({ success: false, message: 'Questionnaire not found' });
 
         questionnaire.isActive = req.body.isActive;
@@ -276,10 +278,42 @@ router.put('/:id/status', authorizePermission('questionnaires_manage'), async (r
     }
 });
 
+// PUT /api/questionnaires/:id/trigger-rules - Update Trigger Rules
+router.put('/:id/trigger-rules', authorizePermission('questionnaires_manage'), async (req, res) => {
+    try {
+        const { Questionnaire, AuditLog } = getTenantModels(req);
+
+        const questionnaire = await Questionnaire.findOne({ _id: req.params.id });
+        if (!questionnaire) return res.status(404).json({ success: false, message: 'Questionnaire not found' });
+
+        questionnaire.triggerRules = req.body.triggerRules;
+        questionnaire.lastModifiedBy = req.user._id;
+
+        await questionnaire.save();
+
+        await AuditLog.log({
+            userId: req.user._id,
+            userEmail: req.user.email,
+            action: 'QUESTIONNAIRE_UPDATE',
+            resourceType: 'Questionnaire',
+            resourceId: questionnaire._id,
+            description: `Updated trigger rules for questionnaire: ${questionnaire.title}`,
+            isSuccess: true
+        });
+
+        res.status(200).json({ success: true, message: 'Trigger rules updated', data: { questionnaire } });
+    } catch (error) {
+        console.error('Update Trigger Rules Error:', error);
+        res.status(500).json({ success: false, message: 'Error updating trigger rules', error: error.message });
+    }
+});
+
 // DELETE /api/questionnaires/:id
 router.delete('/:id', authorizePermission('questionnaires_manage'), async (req, res) => {
     try {
-        const questionnaire = await Questionnaire.findOne({ _id: req.params.id, tenantId: req.tenantId });
+        const { Questionnaire, AuditLog } = getTenantModels(req);
+
+        const questionnaire = await Questionnaire.findOne({ _id: req.params.id });
         if (!questionnaire) return res.status(404).json({ success: false, message: 'Questionnaire not found' });
 
         if (!questionnaire.isActive) {
@@ -315,4 +349,47 @@ router.delete('/:id', authorizePermission('questionnaires_manage'), async (req, 
     }
 });
 
+// PUT /api/questionnaires/:id/set-default - Set questionnaire as default for its usageType
+router.put('/:id/set-default', authorizePermission('questionnaires_manage'), async (req, res) => {
+    try {
+        const { Questionnaire, AuditLog } = getTenantModels(req);
+
+        const questionnaire = await Questionnaire.findById(req.params.id);
+        if (!questionnaire) {
+            return res.status(404).json({ success: false, message: 'Questionnaire not found' });
+        }
+
+        // Unset all other defaults for this usageType
+        await Questionnaire.updateMany(
+            { usageType: questionnaire.usageType, isDefault: true, _id: { $ne: questionnaire._id } },
+            { isDefault: false }
+        );
+
+        // Set this one as default
+        questionnaire.isDefault = true;
+        await questionnaire.save();
+
+        // Audit Log
+        await AuditLog.log({
+            action: 'QUESTIONNAIRE_UPDATE',
+            userId: req.user.id,
+            userEmail: req.user.email,
+            resourceType: 'Questionnaire',
+            resourceId: questionnaire._id,
+            description: `Set "${questionnaire.title}" as default ${questionnaire.usageType} questionnaire`
+        });
+
+        res.status(200).json({
+            success: true,
+            message: `${questionnaire.title} set as default ${questionnaire.usageType} questionnaire`,
+            data: { questionnaire }
+        });
+    } catch (error) {
+        console.error('Set Default Error:', error);
+        res.status(500).json({ success: false, message: 'Error setting default', error: error.message });
+    }
+});
+
 module.exports = router;
+
+

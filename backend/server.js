@@ -20,14 +20,13 @@ const mongoose = require('mongoose');    // MongoDB object modeling tool
 const path = require('path');            // Node.js path utilities
 
 // Import route files (we'll create these next)
-const authRoutes = require('./routes/auth');
-const userRoutes = require('./routes/users');
-const vendorRoutes = require('./routes/vendors');
-const questionnaireRoutes = require('./routes/questionnaires');
-const assessmentRoutes = require('./routes/assessments');
-const auditLogRoutes = require('./routes/auditLogs');
-const dashboardRoutes = require('./routes/dashboard');
-const uploadRoutes = require('./routes/upload');
+// Import route files (Vertical Slices)
+const authRoutes = require('./src/modules/access_control/routes/auth.routes');
+const userRoutes = require('./src/modules/access_control/routes/user.routes');
+const vendorRoutes = require('./src/modules/vendors/routes/vendor.routes');
+const assessmentRoutes = require('./src/modules/assessments/routes/assessment.routes');
+const questionnaireRoutes = require('./src/modules/assessments/routes/questionnaire.routes');
+const monitoringRoutes = require('./src/modules/monitoring/routes/monitoring.routes');
 
 // Import middleware
 const { auditLogger } = require('./middleware/auditLogger');
@@ -75,15 +74,31 @@ app.get('/api/health', (req, res) => {
 
 // Mount route handlers
 // Each route file handles a specific resource/feature
-app.use('/api/auth', authRoutes);              // Authentication (login, register)
-app.use('/api/users', userRoutes);             // User management
-app.use('/api/vendors', vendorRoutes);         // Vendor management
-app.use('/api/questionnaires', questionnaireRoutes);  // Questionnaire templates
-app.use('/api/assessments', assessmentRoutes); // Assessment workflows
-app.use('/api/audit-logs', auditLogRoutes);    // Audit trail
-app.use('/api/dashboard', dashboardRoutes);    // Dashboard statistics
-app.use('/api/upload', uploadRoutes);          // File uploads
-app.use('/api/notifications', require('./routes/notifications')); // Notifications
+
+// Mount route handlers (Vertical Slices)
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/vendors', vendorRoutes);
+app.use('/api/assessments', assessmentRoutes);
+app.use('/api/questionnaires', questionnaireRoutes);
+app.use('/api/cm', monitoringRoutes); // CM Module (Maps from legacy /api/cm)
+
+// Platform Modules
+app.use('/api/admin', require('./src/modules/admin/routes/admin.routes'));
+app.use('/api/tenants', require('./src/modules/admin/routes/tenant.routes'));
+app.use('/api/tenant-config', require('./src/modules/admin/routes/tenantConfig.routes'));
+
+// Shared Modules
+app.use('/api/audit-logs', require('./src/modules/shared/routes/audit.routes'));
+app.use('/api/dashboard', require('./src/modules/shared/routes/dashboard.routes'));
+app.use('/api/upload', require('./src/modules/shared/routes/upload.routes'));
+app.use('/api/notifications', require('./src/modules/shared/routes/notification.routes'));
+app.use('/api/custom-attributes', require('./src/modules/shared/routes/attribute.routes'));
+
+// Workflow & Integration
+app.use('/api/automation', require('./src/modules/workflow/routes/automation.routes'));
+app.use('/api/cm-connectors', require('./src/modules/integration/routes/connector.routes'));
+app.use('/api/assessment-messages', require('./src/modules/assessments/routes/message.routes'));
 
 // =============================================================================
 // Error Handling Middleware
@@ -113,18 +128,19 @@ app.use((err, req, res, next) => {
 // Database Connection & Server Start
 // =============================================================================
 
-const PORT = process.env.PORT || 5000;
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/tprm_platform';
+const PORT = process.env.PORT || 5002;
+const { getMasterConnection } = require('./config/masterDb');
+const { closeAllTenantConnections } = require('./config/dbManager');
 
 const startServer = (port) => {
     app.listen(port, () => {
         console.log(`🚀 Server running on http://localhost:${port}`);
         console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
+        console.log(`🗄️  Architecture: Database-Per-Tenant`);
     }).on('error', (err) => {
         if (err.code === 'EADDRINUSE') {
-            const fallbackPort = port + 1;
-            console.warn(`Port ${port} in use, trying fallback port ${fallbackPort}`);
-            startServer(fallbackPort);
+            console.error(`❌ Port ${port} is already in use. Please stop the other process.`);
+            process.exit(1);
         } else {
             console.error('Server error:', err);
             process.exit(1);
@@ -132,14 +148,41 @@ const startServer = (port) => {
     });
 };
 
-mongoose.connect(MONGODB_URI)
+// Initialize Master Database Connection
+getMasterConnection()
     .then(() => {
-        console.log('✅ Connected to MongoDB successfully');
+        console.log('✅ Connected to Master Database');
+        console.log('🔗 Tenant databases will be connected on-demand');
+
+        // Initialize Lifecycle Automation Scheduler
+        try {
+            const lifecycleAutomationScheduler = require('./src/modules/workflow/services/lifecycleAutomationScheduler');
+            lifecycleAutomationScheduler.initialize();
+        } catch (err) {
+            console.warn('⚠️ Lifecycle Scheduler initialization skipped:', err.message);
+        }
+
+        // Initialize CM Scheduler
+        try {
+            const cmScheduler = require('./src/modules/monitoring/services/cmScheduler');
+            cmScheduler.initScheduler();
+        } catch (err) {
+            console.warn('⚠️ CM Scheduler initialization skipped:', err.message);
+        }
+
+        // Initialize Assessment Reminder Service
+        try {
+            const assessmentReminderService = require('./src/modules/assessments/services/assessmentReminderService');
+            assessmentReminderService.start();
+        } catch (err) {
+            console.warn('⚠️ Assessment Reminder Service initialization skipped:', err.message);
+        }
+
         const initialPort = process.env.PORT ? parseInt(process.env.PORT) : 5000;
         startServer(initialPort);
     })
     .catch((err) => {
-        console.error('❌ MongoDB connection error:', err.message);
+        console.error('❌ Master Database connection error:', err.message);
         process.exit(1);
     });
 
@@ -148,6 +191,19 @@ process.on('unhandledRejection', (err) => {
     console.error('Unhandled Promise Rejection:', err);
     // Close server & exit process
     process.exit(1);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', async () => {
+    console.log('SIGTERM received. Closing database connections...');
+    await closeAllTenantConnections();
+    process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+    console.log('\nSIGINT received. Closing database connections...');
+    await closeAllTenantConnections();
+    process.exit(0);
 });
 
 module.exports = app;

@@ -1,0 +1,247 @@
+/**
+ * =============================================================================
+ * Vendor Routes (Vendors Module)
+ * =============================================================================
+ */
+
+const express = require('express');
+const router = express.Router();
+const Joi = require('joi');
+const VendorService = require('../services/vendor.service');
+const TenantResolver = require('../../../security/middleware/TenantResolver');
+const { AuthGuard, RequirePermission } = require('../../../security/middleware/AuthGuard');
+const validateRequest = require('../../../security/middleware/ValidationMiddleware');
+
+// =============================================================================
+// Validation Schemas
+// =============================================================================
+
+const createVendorSchema = Joi.object({
+    name: Joi.string().required().trim().max(200),
+    contactName: Joi.string().required().trim(),
+    contactEmail: Joi.string().email().required(),
+    riskTier: Joi.string().valid('Critical', 'High', 'Medium', 'Low').optional(),
+    industry: Joi.string().optional(),
+    description: Joi.string().optional().max(2000),
+    website: Joi.string().uri().optional().allow(''),
+    // ... allow other fields
+}).unknown(true); // Allow other fields for now to ease migration
+
+const updateVendorSchema = Joi.object({
+    name: Joi.string().optional().trim().max(200),
+    contactEmail: Joi.string().email().optional(),
+    // ...
+}).unknown(true);
+
+// =============================================================================
+// Middleware Chain for Module
+// =============================================================================
+// All vendor routes require Tenant Context and Auth
+router.use(TenantResolver);
+router.use(AuthGuard);
+
+// =============================================================================
+// Routes
+// =============================================================================
+
+/**
+ * GET /api/vendors
+ */
+router.get('/', RequirePermission('vendors_view'), async (req, res) => {
+    try {
+        const service = new VendorService(req.db);
+
+        // RBAC logic to restrict query (should be in Service or here)
+        // Replicating legacy logic:
+        const filters = { ...req.query };
+
+        // TODO: Move this RBAC logic to a cleaner place
+        // if (req.user.role === 'Vendor') filters._id = req.user.vendorId;
+
+        const result = await service.getAll(filters, {
+            page: parseInt(req.query.page),
+            limit: parseInt(req.query.limit),
+            sort: req.query.sortBy ? { [req.query.sortBy]: req.query.sortOrder === 'asc' ? 1 : -1 } : undefined
+        });
+
+        res.status(200).json({
+            success: true,
+            count: result.vendors.length,
+            data: result
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * GET /api/vendors/:id
+ */
+router.get('/:id', RequirePermission('vendors_view'), async (req, res) => {
+    try {
+        const service = new VendorService(req.db);
+        const vendor = await service.getById(req.params.id);
+
+        if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        res.status(200).json({ success: true, data: { vendor } });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/vendors
+ */
+router.post('/', RequirePermission('vendors_manage'), validateRequest(createVendorSchema), async (req, res) => {
+    try {
+        const service = new VendorService(req.db);
+        const vendor = await service.create(req.body, req.user._id);
+
+        res.status(201).json({ success: true, message: 'Vendor created', data: { vendor } });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * PUT /api/vendors/:id
+ */
+router.put('/:id', RequirePermission('vendors_manage'), validateRequest(updateVendorSchema), async (req, res) => {
+    try {
+        const service = new VendorService(req.db);
+        const vendor = await service.update(req.params.id, req.body, req.user._id);
+
+        if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        res.status(200).json({ success: true, message: 'Vendor updated', data: { vendor } });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * DELETE /api/vendors/:id
+ */
+router.delete('/:id', RequirePermission('vendors_manage'), async (req, res) => {
+    try {
+        const service = new VendorService(req.db);
+        const success = await service.delete(req.params.id, req.user._id);
+
+        if (!success) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        res.status(200).json({ success: true, message: 'Vendor deleted' });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// =============================================================================
+// Risk & Assessment Placeholders
+// =============================================================================
+// TODO: These endpoints heavily depend on 'Risk Engine' and 'Assessments' modules.
+// Once those are migrated, we will re-integrate them here or route them to those modules.
+
+router.post('/:id/calculate-risk', async (req, res) => {
+    try {
+        const RiskService = require('../../risk_engine/services/risk.service');
+        const result = await RiskService.updateVendorRisk(req.params.id, req.db);
+
+        if (!result) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        res.status(200).json({
+            success: true,
+            message: 'Risk calculation completed',
+            data: result
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+router.post('/calculate-all-risks', async (req, res) => {
+    try {
+        const RiskService = require('../../risk_engine/services/risk.service');
+        const VendorModel = req.db.models.Vendor || require('../models/Vendor')(req.db);
+        const vendors = await VendorModel.find({ isActive: true });
+
+        const results = [];
+        for (const vendor of vendors) {
+            results.push(await RiskService.updateVendorRisk(vendor._id, req.db));
+        }
+
+        res.status(200).json({
+            success: true,
+            message: `Risk calculation triggered for ${vendors.length} vendors`,
+            count: results.length
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+router.post('/:id/onboarding', async (req, res) => {
+    try {
+        const VendorService = require('../services/vendor.service');
+        const service = new VendorService(req.db);
+        const vendor = await service.getById(req.params.id);
+
+        if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        // Update status for onboarding
+        vendor.status = 'Inherent Assessment';
+        await vendor.save();
+
+        // 1. Ensure Inherent Risk Template exists
+        const AssessmentService = require('../../assessments/services/assessment.service');
+        const assessmentService = new AssessmentService(req.db);
+        const questionnaire = await assessmentService.ensureInherentRiskTemplate(req.user._id);
+
+        // 2. Create the Assessment
+        const assessment = await assessmentService.create({
+            vendorId: vendor._id,
+            questionnaireId: questionnaire._id,
+            name: `Inherent Risk Assessment - ${vendor.name}`,
+            status: 'Sent',
+            assessmentType: 'Inherent',
+            dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+            assignedTo: vendor.businessOwnerId || vendor.internalOwner || req.user._id,
+            sentDate: new Date()
+        }, req.user._id);
+
+        // 3. Create notification for owner
+        const NotificationSchema = require('../../shared/models/Notification').schema;
+        const Notification = req.db.models.Notification || req.db.model('Notification', NotificationSchema);
+        await Notification.create({
+            recipient: vendor.businessOwnerId || vendor.internalOwner || req.user._id,
+            title: 'Inherent Risk Assessment Assigned',
+            message: `Please complete the Inherent Risk Assessment for ${vendor.name} to proceed with onboarding.`,
+            type: 'SYSTEM',
+            resourceType: 'Assessment',
+            resourceId: assessment._id
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'Onboarding process initiated and assessment assigned',
+            data: { vendor, assessment }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+router.get('/:id/risk-breakdown', RequirePermission('vendors_view'), async (req, res) => {
+    try {
+        const RiskService = require('../../risk_engine/services/risk.service');
+        const breakdown = await RiskService.getVendorRiskBreakdown(req.params.id, req.db);
+
+        if (!breakdown) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        res.status(200).json({ success: true, data: breakdown });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+module.exports = router;

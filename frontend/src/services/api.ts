@@ -6,11 +6,16 @@
 
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
 
+// Base URL for API calls (without /api suffix) - used for file URLs
+export const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5002';
+
 // Create axios instance with base configuration
 const api: AxiosInstance = axios.create({
-    baseURL: `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api`, // Pointing to TS backend port 5000
+    baseURL: `${API_BASE_URL}/api`, // Pointing to backend port 5002 (Port 5001 has conflicts)
     timeout: 10000
 });
+
+console.log('API Configured with Base URL:', api.defaults.baseURL);
 
 // Request Interceptor
 api.interceptors.request.use(
@@ -19,6 +24,13 @@ api.interceptors.request.use(
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
+
+        // Add Tenant ID if available (for multi-tenant backend)
+        const tenantId = localStorage.getItem('tenantId');
+        if (tenantId) {
+            config.headers['x-tenant-id'] = tenantId;
+        }
+
         return config;
     },
     (error: AxiosError) => {
@@ -33,7 +45,13 @@ api.interceptors.response.use(
     },
     (error: AxiosError) => {
         if (error.response && error.response.status === 401) {
-            // Clear token and redirect to login
+            // Check if it's the check-auth call (/auth/me)
+            // If so, let AuthContext handle the error (don't force redirect)
+            if (error.config?.url?.includes('/auth/me')) {
+                return Promise.reject(error);
+            }
+
+            // For other 401s (e.g. session expired while using app), redirect
             localStorage.removeItem('token');
             if (window.location.pathname !== '/login') {
                 window.location.href = '/login';

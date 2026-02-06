@@ -18,6 +18,7 @@ import {
     TypographySmall,
     TypographyMuted
 } from '../components/ui/typography';
+import { VStack } from '../components/ui/layout';
 
 const Register: React.FC = () => {
     const navigate = useNavigate();
@@ -86,106 +87,108 @@ const Register: React.FC = () => {
                         </div>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="name">Full Name</Label>
-                            <div className="relative">
-                                <User className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="name"
-                                    name="name"
-                                    placeholder="John Doe"
-                                    className="pl-14-important"
-                                    value={formData.name}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-                        </div>
+                    <form onSubmit={handleSubmit}>
+                        <VStack gap={4}>
+                            <VStack gap={2}>
+                                <Label htmlFor="name">Full Name</Label>
+                                <div className="relative">
+                                    <User className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        id="name"
+                                        name="name"
+                                        placeholder="John Doe"
+                                        className="pl-10"
+                                        value={formData.name}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </div>
+                            </VStack>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="email">Email</Label>
-                            <div className="relative">
-                                <Mail className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    name="email"
-                                    placeholder="name@example.com"
-                                    className="pl-14-important"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-                        </div>
+                            <VStack gap={2}>
+                                <Label htmlFor="companyName">Company Name</Label>
+                                <div className="relative">
+                                    <Briefcase className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        id="companyName"
+                                        name="companyName"
+                                        placeholder="Acme Inc."
+                                        className="pl-10"
+                                        value={formData.companyName}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </div>
+                            </VStack>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="companyName">Company Name</Label>
-                            <div className="relative">
-                                <Briefcase className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="companyName"
-                                    name="companyName"
-                                    placeholder="Acme Inc."
-                                    className="pl-14-important"
-                                    value={formData.companyName}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-                        </div>
+                            <VStack gap={2}>
+                                <Label htmlFor="email">Email Address</Label>
+                                <div className="relative">
+                                    <Mail className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        placeholder="name@company.com"
+                                        className="pl-10"
+                                        value={formData.email}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </div>
+                            </VStack>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="password">Password</Label>
-                            <div className="relative">
-                                <Lock className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="password"
-                                    type="password"
-                                    name="password"
-                                    placeholder="Create a password"
-                                    className="pl-14-important"
-                                    value={formData.password}
-                                    onChange={handleChange}
-                                    minLength={6}
-                                    required
-                                />
-                            </div>
-                        </div>
+                            <VStack gap={2}>
+                                <Label htmlFor="password">Password</Label>
+                                <div className="relative">
+                                    <Lock className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        id="password"
+                                        name="password"
+                                        type="password"
+                                        placeholder="••••••••"
+                                        className="pl-10"
+                                        value={formData.password}
+                                        onChange={handleChange}
+                                        minLength={6}
+                                        required
+                                    />
+                                </div>
+                            </VStack>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="confirmPassword">Confirm Password</Label>
-                            <div className="relative">
-                                <Lock className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="confirmPassword"
-                                    type="password"
-                                    name="confirmPassword"
-                                    placeholder="Confirm password"
-                                    className="pl-14-important"
-                                    value={formData.confirmPassword}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-                        </div>
+                            <VStack gap={2}>
+                                <Label htmlFor="confirmPassword">Confirm Password</Label>
+                                <div className="relative">
+                                    <Lock className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        id="confirmPassword"
+                                        name="confirmPassword"
+                                        type="password"
+                                        placeholder="••••••••"
+                                        className="pl-10"
+                                        value={formData.confirmPassword}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </div>
+                            </VStack>
 
-                        <Button type="submit" className="w-full" disabled={loading}>
-                            {loading ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating account...
-                                </>
-                            ) : (
-                                'Create Account'
-                            )}
-                        </Button>
+                            <Button type="submit" className="w-full" disabled={loading}>
+                                {loading ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating account...
+                                    </>
+                                ) : (
+                                    'Create Account'
+                                )}
+                            </Button>
+                        </VStack>
                     </form>
 
-                    <div className="mt-4 text-center">
+                    <div className="mt-6 text-center text-sm">
                         <TypographyMuted>
-                            Already have an account?{" "}
-                            <Link to="/login" className="font-medium text-primary hover:text-primary/90 hover:underline">
+                            Already have an account?{' '}
+                            <Link to="/login" className="text-primary hover:underline font-medium">
                                 Sign in
                             </Link>
                         </TypographyMuted>

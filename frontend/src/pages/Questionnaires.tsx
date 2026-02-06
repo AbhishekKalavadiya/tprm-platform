@@ -1,13 +1,17 @@
+
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import PageHeader from '../components/PageHeader';
+import { useNavigate, Link } from 'react-router-dom';
+import { Container, VStack } from '../components/ui/layout';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Trash2, Upload, Download, Book, Loader2, FileType, ArrowDownAZ, ArrowUpZA, ArrowUpDown } from 'lucide-react';
+import { Plus, Trash2, Upload, Download, Book, Loader2, FileType, ArrowDownAZ, ArrowUpZA, ArrowUpDown, ChevronRight } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Questionnaire } from '../types';
 
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { Textarea } from '../components/ui/textarea';
 import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Switch } from '../components/ui/switch';
@@ -43,41 +47,65 @@ import {
     TypographySmall
 } from '../components/ui/typography';
 
+import ConfirmationModal from '../components/ConfirmationModal';
+
 interface Template {
     id: string;
     title: string;
     desc: string;
+    questions: number;
+    type: 'Vendor' | 'Inherent' | 'Offboard';
 }
 
 const TEMPLATES: Template[] = [
-    { id: 'sig-lite', title: 'SIG Lite', desc: 'Standard Information Gathering Lite - Core security controls.' },
-    { id: 'iso-27001', title: 'ISO 27001', desc: 'Readiness assessment for ISO/IEC 27001 Annex A.' },
-    { id: 'caiq-lite', title: 'CAIQ Lite', desc: 'Consensus Assessments Initiative Questionnaire for Cloud.' }
+    { id: 'sig-lite', title: 'SIG Lite', desc: 'Standardized Information Gathering Lite - 91 questions across 19 risk domains for low-to-medium risk vendors.', questions: 91, type: 'Vendor' },
+    { id: 'sig-core', title: 'SIG Core', desc: 'Comprehensive security assessment subset with 101 questions for high-risk or critical third parties.', questions: 101, type: 'Vendor' },
+    { id: 'iso-27001', title: 'ISO 27001', desc: 'ISO/IEC 27001:2022 Annex A controls readiness assessment with 34 questions.', questions: 34, type: 'Vendor' },
+    { id: 'caiq-lite', title: 'CAIQ Lite', desc: 'Cloud Security Alliance Consensus Assessments Initiative Questionnaire for cloud providers.', questions: 16, type: 'Vendor' },
+    { id: 'inherent-risk', title: 'Inherent Risk', desc: 'Internal assessment to determine vendor inherent risk level based on data access and criticality.', questions: 16, type: 'Inherent' },
+    { id: 'offboard', title: 'Offboard Assessment', desc: 'Offboarding questionnaire for vendors being terminated. Collects exit information and compliance verification.', questions: 10, type: 'Offboard' }
 ];
+
 
 interface QuestionnaireFormData {
     title: string;
     description: string;
     type: string;
     estimatedTime: number;
-    usageType: 'Inherent' | 'Vendor';
+    usageType: 'Inherent' | 'Vendor' | 'Offboard';
 }
+
+import { useToast } from '../context/ToastContext';
+
+// ... (existing imports)
 
 const Questionnaires: React.FC = () => {
     const { hasRole } = useAuth();
+    const { showToast } = useToast();
     const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>('');
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
     const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
+    const [importFile, setImportFile] = useState<File | null>(null);
+    const [importFormData, setImportFormData] = useState<QuestionnaireFormData>({
+        title: '', description: '', type: 'Custom', estimatedTime: 30, usageType: 'Vendor'
+    });
     const [sortConfig, setSortConfig] = useState<{ key: string | null, direction: 'asc' | 'desc' | 'none' }>({ key: null, direction: 'none' });
     const [formData, setFormData] = useState<QuestionnaireFormData>({
         title: '', description: '', type: 'Custom', estimatedTime: 30, usageType: 'Vendor'
     });
     const [uploading, setUploading] = useState<boolean>(false);
     const [showTemplateModal, setShowTemplateModal] = useState<boolean>(false);
+    const [isTemplateConfigOpen, setIsTemplateConfigOpen] = useState<boolean>(false);
+    const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+    const [templateFormData, setTemplateFormData] = useState<QuestionnaireFormData>({
+        title: '', description: '', type: 'Custom', estimatedTime: 30, usageType: 'Vendor'
+    });
     const [filterStatus, setFilterStatus] = useState<string>('active'); // 'active' or 'all'
+    const [deleteConfirmation, setDeleteConfirmation] = useState<{ show: boolean, id: string | null }>({ show: false, id: null });
     const fileInputRef = useRef<HTMLInputElement>(null);
+
 
     // Fetch questionnaires
     const fetchQuestionnaires = async () => {
@@ -198,14 +226,19 @@ const Questionnaires: React.FC = () => {
         }
     };
 
-    const handleDelete = async (id: string) => {
-        if (window.confirm('Are you sure you want to delete this questionnaire?')) {
-            try {
-                await api.delete(`/questionnaires/${id}`);
-                fetchQuestionnaires(); // Refresh list to remove it
-            } catch (err: any) {
-                setError(err.response?.data?.message || 'Failed to delete questionnaire');
-            }
+    const handleDelete = (id: string) => {
+        setDeleteConfirmation({ show: true, id });
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteConfirmation.id) return;
+        try {
+            await api.delete(`/questionnaires/${deleteConfirmation.id}`);
+            fetchQuestionnaires(); // Refresh list to remove it
+            setDeleteConfirmation({ show: false, id: null });
+        } catch (err: any) {
+            setError(err.response?.data?.message || 'Failed to delete questionnaire');
+            setDeleteConfirmation({ show: false, id: null });
         }
     };
 
@@ -220,59 +253,150 @@ const Questionnaires: React.FC = () => {
         }
     };
 
+    const handleSetDefault = async (id: string) => {
+        try {
+            await api.put(`/questionnaires/${id}/set-default`);
+            fetchQuestionnaires(); // Refresh to show updated default badges
+        } catch (err: any) {
+            setError(err.response?.data?.message || 'Failed to set as default');
+        }
+    };
+
     // Handle File Import
     const handleImportClick = () => {
         fileInputRef.current?.click();
     };
 
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
 
+        // Store the file and open the import configuration modal
+        setImportFile(file);
+        setImportFormData({
+            title: file.name.replace(/\.[^/.]+$/, ""), // Use filename without extension as default title
+            description: '',
+            type: 'Custom',
+            estimatedTime: 30,
+            usageType: 'Vendor'
+        });
+        setIsImportOpen(true);
+        e.target.value = ''; // Reset input for future selections
+    };
+
+    const handleImportSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!importFile) return;
+
         try {
             setUploading(true);
-            const formData = new FormData();
-            formData.append('file', file);
-            // Optional: User could provide title/description in a modal, but for MVP we auto-generate or use defaults
-            formData.append('title', `Imported ${file.name.replace(/\.[^/.]+$/, "")}`);
+            const formDataPayload = new FormData();
+            formDataPayload.append('file', importFile);
+            formDataPayload.append('title', importFormData.title);
+            formDataPayload.append('description', importFormData.description);
+            formDataPayload.append('type', importFormData.type);
+            formDataPayload.append('usageType', importFormData.usageType);
+            formDataPayload.append('estimatedTime', importFormData.estimatedTime.toString());
 
-            // Do NOT manually set Content-Type for FormData; Axios/Browser handles it with boundary
-            await api.post('/questionnaires/import', formData);
+            await api.post('/questionnaires/import', formDataPayload);
 
+            setIsImportOpen(false);
+            setImportFile(null);
             fetchQuestionnaires();
-            alert('Questionnaire imported successfully!');
+            showToast('Questionnaire imported successfully!', 'success');
         } catch (err: any) {
             console.error(err);
             setError(err.response?.data?.message || 'Failed to import questionnaire');
+            showToast('Failed to import questionnaire', 'error');
         } finally {
             setUploading(false);
-            e.target.value = ''; // Reset input
         }
+    };
+
+    const handleImportChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        setImportFormData(prev => ({
+            ...prev,
+            [name]: name === 'estimatedTime' ? parseInt(value) || 0 : value
+        }));
+    };
+
+    const handleImportSelectChange = (name: string, value: string) => {
+        setImportFormData(prev => ({ ...prev, [name]: value }));
     };
 
     // Download Sample Template
     const downloadSample = () => {
-        const headers = ['Question Text', 'Type', 'Required', 'Category', 'Weight', 'Options', 'Help Text'];
+        const headers = ['Question Text', 'Type', 'Required', 'Is Scored', 'Category', 'Weight', 'Options', 'Help Text'];
         const sampleRows = [
-            ['Do you have an Information Security Policy?', 'Yes/No', 'Yes', 'Security', '3', '', 'Attach policy doc'],
-            ['List your encryption standards', 'Free Text', 'Yes', 'Data Protection', '2', '', 'e.g., AES-256'],
-            ['Select your compliance certifications', 'Multiple-Select', 'No', 'Compliance', '1', 'SOC2, ISO27001, PCI-DSS', ''],
+            ['Do you have a documented Information Security Policy?', 'Yes/No', 'Yes', 'Yes', 'Governance', '3', '', 'Upload policy document if available'],
+            ['What encryption standards do you use for data at rest?', 'Free Text', 'Yes', 'No', 'Data Protection', '2', '', 'e.g., AES-256, RSA-2048'],
+            ['Select all applicable compliance certifications', 'Multiple-Select', 'No', 'Yes', 'Compliance', '1', 'SOC2, ISO27001, PCI-DSS, HIPAA, GDPR', 'Select all that your organization holds'],
+            ['What is your primary data center location?', 'Single-Select', 'Yes', 'Yes', 'Infrastructure', '2', 'US, EU, Asia, Australia, Other', 'Primary location where customer data is stored'],
+            ['When was your last security audit conducted?', 'Date', 'No', 'No', 'Audit', '1', '', 'Enter date of most recent third-party audit'],
+            ['How many full-time security staff do you employ?', 'Numeric', 'No', 'Yes', 'Staffing', '1', '', 'Include only dedicated security personnel'],
+            ['Upload your SOC2 Report', 'File Upload', 'No', 'No', 'Documents', '1', '', 'Type I or Type II accepted'],
         ];
 
         const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+
+        // Set column widths for better readability
+        ws['!cols'] = [
+            { wch: 50 },  // Question Text
+            { wch: 15 },  // Type
+            { wch: 10 },  // Required
+            { wch: 10 },  // Is Scored
+            { wch: 15 },  // Category
+            { wch: 8 },   // Weight
+            { wch: 40 },  // Options
+            { wch: 40 },  // Help Text
+        ];
+
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Template");
-        XLSX.writeFile(wb, "Questionnaire_Template.xlsx");
+        XLSX.writeFile(wb, "Questionnaire_Import_Template.xlsx");
     };
 
-    const handleCreateFromTemplate = async (templateId: string) => {
+    const handleTemplateSelect = (templateId: string) => {
+        const template = TEMPLATES.find(t => t.id === templateId);
+        if (!template) return;
+
+        setSelectedTemplateId(templateId);
+        setTemplateFormData({
+            title: template.title,
+            description: template.desc,
+            type: template.type, // Map template ID to type if needed, or just use 'Custom'
+            estimatedTime: 30, // Default or from template
+            usageType: template.type as 'Inherent' | 'Vendor' | 'Offboard'
+        });
+        setIsTemplateConfigOpen(true);
+        setShowTemplateModal(false);
+    };
+
+    const handleTemplateConfigChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        setTemplateFormData(prev => ({
+            ...prev,
+            [name]: name === 'estimatedTime' ? parseInt(value) || 0 : value
+        }));
+    };
+
+    const handleTemplateSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedTemplateId) return;
+
         try {
-            await api.post('/questionnaires/from-template', { templateId });
-            setShowTemplateModal(false);
+            await api.post('/questionnaires/from-template', {
+                templateId: selectedTemplateId,
+                ...templateFormData
+            });
+            setIsTemplateConfigOpen(false);
+            setSelectedTemplateId(null);
             fetchQuestionnaires();
-            alert('Questionnaire created from template successfully!');
+            showToast('Questionnaire created from template successfully!', 'success');
         } catch (err: any) {
             setError(err.response?.data?.message || 'Failed to create from template');
+            showToast('Failed to create from template', 'error');
         }
     };
 
@@ -284,283 +408,520 @@ const Questionnaires: React.FC = () => {
     }
 
     return (
-        <div className="flex flex-col h-full space-y-6 overflow-hidden">
-            <div className="shrink-0 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-background p-1">
-                <div>
-                    <TypographyH2 className="border-none pb-0">Questionnaire Templates</TypographyH2>
-                    <TypographyMuted>Manage and organize your assessment templates</TypographyMuted>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Select value={filterStatus} onValueChange={setFilterStatus}>
-                        <SelectTrigger className="w-[140px] h-9">
-                            <SelectValue placeholder="Status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="active">Active Only</SelectItem>
-                            <SelectItem value="all">Show All</SelectItem>
-                        </SelectContent>
-                    </Select>
+        <div className="h-full flex flex-col bg-slate-50 dark:bg-slate-900/50">
+            <Container className="py-6 flex-1 flex flex-col min-h-0">
+                <VStack gap={6} className="flex-1 min-h-0">
+                    <div className="flex flex-col gap-4">
+                        <PageHeader
+                            title="Questionnaire Templates"
+                            subtitle="Manage and organize your assessment templates"
+                            breadcrumbs={[{ label: 'Home', href: '/dashboard' }, { label: 'Questionnaires' }]}
+                            actions={
+                                <div className="flex items-center gap-2">
+                                    <Select value={filterStatus} onValueChange={setFilterStatus}>
+                                        <SelectTrigger className="w-[140px] h-9">
+                                            <SelectValue placeholder="Status" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="active">Active Only</SelectItem>
+                                            <SelectItem value="all">Show All</SelectItem>
+                                        </SelectContent>
+                                    </Select>
 
-                    {hasRole('Administrator', 'Risk Manager') && (
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="file"
-                                ref={fileInputRef}
-                                style={{ display: 'none' }}
-                                accept=".xlsx, .xls"
-                                onChange={handleFileChange}
-                            />
+                                    {hasRole('Administrator', 'Risk Manager') && (
+                                        <>
+                                            <input
+                                                type="file"
+                                                ref={fileInputRef}
+                                                style={{ display: 'none' }}
+                                                accept=".xlsx, .xls"
+                                                onChange={handleFileChange}
+                                            />
 
-                            <Button variant="outline" size="sm" onClick={() => setShowTemplateModal(true)}>
-                                <Book className="mr-2 h-4 w-4" />Library
-                            </Button>
+                                            <Button variant="outline" size="sm" onClick={() => setShowTemplateModal(true)}>
+                                                <Book className="mr-2 h-4 w-4" />Library
+                                            </Button>
 
-                            <Button variant="outline" size="sm" onClick={downloadSample} title="Download Sample Excel">
-                                <Download className="mr-2 h-4 w-4" />Sample
-                            </Button>
+                                            <Button variant="outline" size="sm" onClick={downloadSample} title="Download Sample Excel">
+                                                <Download className="mr-2 h-4 w-4" />Sample
+                                            </Button>
 
-                            <Button variant="outline" size="sm" onClick={handleImportClick} disabled={uploading}>
-                                {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                                Import
-                            </Button>
+                                            <Button variant="outline" size="sm" onClick={handleImportClick} disabled={uploading}>
+                                                {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                                Import
+                                            </Button>
 
-                            <Button size="sm" onClick={handleOpenCreateModal}>
-                                <Plus className="mr-2 h-4 w-4" />New
-                            </Button>
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            {error && (
-                <div className="bg-destructive/15 text-destructive p-3 rounded-md border border-destructive/20 text-sm font-medium">
-                    {error}
-                </div>
-            )}
-
-            {/* Content area: Table should take remaining space and be scrollable */}
-            <Card className="flex-1 overflow-hidden flex flex-col min-h-0">
-                <CardContent className="p-0 flex-1 overflow-auto relative">
-                    <Table>
-                        <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
-                            <TableRow>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('title')}>
-                                    <div className="flex items-center gap-1">
-                                        Title
-                                        <SortIcon columnKey="title" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('type')}>
-                                    <div className="flex items-center gap-1">
-                                        Type
-                                        <SortIcon columnKey="type" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('version')}>
-                                    <div className="flex items-center gap-1">
-                                        Version
-                                        <SortIcon columnKey="version" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('questions')}>
-                                    <div className="flex items-center gap-1">
-                                        Questions
-                                        <SortIcon columnKey="questions" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('estTime')}>
-                                    <div className="flex items-center gap-1">
-                                        Est. Time
-                                        <SortIcon columnKey="estTime" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('status')}>
-                                    <div className="flex items-center gap-1">
-                                        Status
-                                        <SortIcon columnKey="status" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {loading ? (
-                                <TableRow>
-                                    <TableCell colSpan={7} className="h-24 text-center">
-                                        <div className="flex justify-center items-center">
-                                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            ) : questionnaires.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={7} className="h-24 text-center">
-                                        <TypographyMuted>No questionnaires found</TypographyMuted>
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                sortedQuestionnaires.map(q => (
-                                    <TableRow key={q._id}>
-                                        <TableCell>
-                                            <div className="flex flex-col">
-                                                <Link to={`/questionnaires/${q._id}`} className="font-medium text-primary hover:underline">
-                                                    {q.title}
-                                                </Link>
-                                                {q.description && (
-                                                    <span className="text-xs text-muted-foreground truncate w-64">
-                                                        {q.description}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant="secondary" className="bg-blue-50 text-blue-700 hover:bg-blue-50">
-                                                {q.type}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-muted-foreground">{q.version}</TableCell>
-                                        <TableCell>{q.questions?.length || 0} questions</TableCell>
-                                        <TableCell>{q.estimatedTime} min</TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center gap-2">
-                                                <Switch
-                                                    checked={q.isActive}
-                                                    onCheckedChange={() => handleStatusToggle(q._id, q.isActive || false)}
-                                                    disabled={!hasRole('Administrator', 'Risk Manager')}
-                                                />
-                                                <span className="text-xs text-muted-foreground">{q.isActive ? 'Active' : 'Inactive'}</span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            {hasRole('Administrator', 'Risk Manager') && (
-                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(q._id)}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-
-            {/* New Questionnaire Dialog */}
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Create New Questionnaire</DialogTitle>
-                        <DialogDescription>
-                            Create a new blank template. Sample questions will be added automatically.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={handleCreate} className="space-y-4 py-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="title">Title *</Label>
-                            <Input
-                                id="title"
-                                name="title"
-                                value={formData.title}
-                                onChange={handleChange}
-                                required
-                                placeholder="e.g., Security Assessment Questionnaire"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="description">Description</Label>
-                            <textarea
-                                className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                name="description"
-                                value={formData.description}
-                                onChange={handleChange}
-                                rows={2}
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="type">Type</Label>
-                                <Select value={formData.type} onValueChange={(val: string) => handleSelectChange('type', val)}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select Type" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="SIG Lite">SIG Lite</SelectItem>
-                                        <SelectItem value="SIG Core">SIG Core</SelectItem>
-                                        <SelectItem value="Security Assessment">Security Assessment</SelectItem>
-                                        <SelectItem value="Privacy Assessment">Privacy Assessment</SelectItem>
-                                        <SelectItem value="Compliance Review">Compliance Review</SelectItem>
-                                        <SelectItem value="Due Diligence">Due Diligence</SelectItem>
-                                        <SelectItem value="Custom">Custom</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="usageType">Usage Type</Label>
-                                <Select value={formData.usageType} onValueChange={(val: 'Inherent' | 'Vendor') => handleSelectChange('usageType', val)}>
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Vendor">Vendor Assessment</SelectItem>
-                                        <SelectItem value="Inherent">Inherent Risk</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="estimatedTime">Est. Time (min)</Label>
-                                <Input
-                                    id="estimatedTime"
-                                    type="number"
-                                    name="estimatedTime"
-                                    value={formData.estimatedTime}
-                                    onChange={handleChange}
-                                    min={5}
-                                />
-                            </div>
-                        </div>
-                        <div className="bg-blue-50 text-blue-700 p-3 rounded-md text-sm border border-blue-100 flex items-center gap-2">
-                            <FileType className="h-4 w-4" />
-                            Sample questions will be added. You can edit them after creation.
-                        </div>
-
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-                            <Button type="submit">Create</Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            {/* Template Library Dialog */}
-            <Dialog open={showTemplateModal} onOpenChange={setShowTemplateModal}>
-                <DialogContent className="max-w-4xl">
-                    <DialogHeader>
-                        <DialogTitle>Standard Template Library</DialogTitle>
-                        <DialogDescription>
-                            Select a template to start with.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 py-4">
-                        {TEMPLATES.map(t => (
-                            <Card key={t.id} className="cursor-pointer hover:border-primary transition-colors">
-                                <CardContent className="p-4 flex flex-col h-full">
-                                    <div className="mb-3 text-primary bg-primary/10 w-fit p-2 rounded-lg">
-                                        <Book className="h-6 w-6" />
-                                    </div>
-                                    <TypographyH3 className="text-base font-semibold mb-1">{t.title}</TypographyH3>
-                                    <TypographyMuted className="text-sm mb-4 flex-grow">{t.desc}</TypographyMuted>
-                                    <Button variant="outline" size="sm" className="w-full mt-auto" onClick={() => handleCreateFromTemplate(t.id)}>
-                                        Use Template
-                                    </Button>
-                                </CardContent>
-                            </Card>
-                        ))}
+                                            <Button size="sm" onClick={handleOpenCreateModal}>
+                                                <Plus className="mr-2 h-4 w-4" />New
+                                            </Button>
+                                        </>
+                                    )}
+                                </div>
+                            }
+                        />
                     </div>
-                </DialogContent>
-            </Dialog>
+
+                    <div className="flex-1 overflow-hidden pb-6 flex flex-col min-h-0 space-y-6">
+
+                        {error && (
+                            <div className="bg-destructive/15 text-destructive p-3 rounded-md border border-destructive/20 text-sm font-medium">
+                                {error}
+                            </div>
+                        )}
+
+                        {/* Content area: Table should take remaining space and be scrollable */}
+                        <Card className="flex-1 overflow-hidden flex flex-col min-h-0">
+                            <CardContent className="p-0 flex-1 overflow-auto relative">
+                                <Table>
+                                    <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
+                                        <TableRow>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('title')}>
+                                                <div className="flex items-center gap-1">
+                                                    Title
+                                                    <SortIcon columnKey="title" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('type')}>
+                                                <div className="flex items-center gap-1">
+                                                    Type
+                                                    <SortIcon columnKey="type" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('version')}>
+                                                <div className="flex items-center gap-1">
+                                                    Version
+                                                    <SortIcon columnKey="version" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('questions')}>
+                                                <div className="flex items-center gap-1">
+                                                    Questions
+                                                    <SortIcon columnKey="questions" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('estTime')}>
+                                                <div className="flex items-center gap-1">
+                                                    Est. Time
+                                                    <SortIcon columnKey="estTime" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('status')}>
+                                                <div className="flex items-center gap-1">
+                                                    Status
+                                                    <SortIcon columnKey="status" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="text-right">Actions</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {loading ? (
+                                            <TableRow>
+                                                <TableCell colSpan={7} className="h-24 text-center">
+                                                    <div className="flex justify-center items-center">
+                                                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : questionnaires.length === 0 ? (
+                                            <TableRow>
+                                                <TableCell colSpan={7} className="h-24 text-center">
+                                                    <TypographyMuted>No questionnaires found</TypographyMuted>
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : (
+                                            sortedQuestionnaires.map(q => (
+                                                <TableRow key={q._id}>
+                                                    <TableCell>
+                                                        <div className="flex flex-col">
+                                                            <div className="flex items-center gap-2">
+                                                                <Link to={`/questionnaires/${q._id}`} className="font-medium text-primary hover:underline">
+                                                                    {q.title}
+                                                                </Link>
+                                                                {q.isDefault && (
+                                                                    <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
+                                                                        Default
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            {q.description && (
+                                                                <span className="text-xs text-muted-foreground truncate w-64">
+                                                                    {q.description}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge variant="secondary" className="bg-blue-50 text-blue-700 hover:bg-blue-50">
+                                                            {q.type}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell className="text-muted-foreground">{q.version}</TableCell>
+                                                    <TableCell>{q.questions?.length || 0} questions</TableCell>
+                                                    <TableCell>{q.estimatedTime} min</TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-2">
+                                                            <Switch
+                                                                checked={q.isActive}
+                                                                onCheckedChange={() => handleStatusToggle(q._id, q.isActive || false)}
+                                                                disabled={!hasRole('Administrator', 'Risk Manager')}
+                                                            />
+                                                            <span className="text-xs text-muted-foreground">{q.isActive ? 'Active' : 'Inactive'}</span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <div className="flex items-center justify-end gap-1">
+                                                            {hasRole('Administrator', 'Risk Manager') && !q.isDefault && (
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    className="h-7 text-xs"
+                                                                    onClick={() => handleSetDefault(q._id)}
+                                                                    title="Set as default for this type"
+                                                                >
+                                                                    Set Default
+                                                                </Button>
+                                                            )}
+                                                            {hasRole('Administrator', 'Risk Manager') && (
+                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(q._id)}>
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                </Button>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+
+                        {/* New Questionnaire Dialog */}
+                        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Create New Questionnaire</DialogTitle>
+                                    <DialogDescription>
+                                        Create a new blank template. Sample questions will be added automatically.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <form onSubmit={handleCreate} className="space-y-4 py-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="title">Title *</Label>
+                                        <Input
+                                            id="title"
+                                            name="title"
+                                            value={formData.title}
+                                            onChange={handleChange}
+                                            required
+                                            placeholder="e.g., Security Assessment Questionnaire"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="description">Description</Label>
+                                        <textarea
+                                            className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                            name="description"
+                                            value={formData.description}
+                                            onChange={handleChange}
+                                            rows={2}
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="type">Type</Label>
+                                            <Select value={formData.type} onValueChange={(val: string) => handleSelectChange('type', val)}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select Type" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="SIG Lite">SIG Lite</SelectItem>
+                                                    <SelectItem value="SIG Core">SIG Core</SelectItem>
+                                                    <SelectItem value="Security Assessment">Security Assessment</SelectItem>
+                                                    <SelectItem value="Privacy Assessment">Privacy Assessment</SelectItem>
+                                                    <SelectItem value="Compliance Review">Compliance Review</SelectItem>
+                                                    <SelectItem value="Due Diligence">Due Diligence</SelectItem>
+                                                    <SelectItem value="Custom">Custom</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="usageType">Usage Type</Label>
+                                            <Select value={formData.usageType} onValueChange={(val: 'Inherent' | 'Vendor' | 'Offboard') => handleSelectChange('usageType', val)}>
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Vendor">Vendor Assessment</SelectItem>
+                                                    <SelectItem value="Inherent">Inherent Risk</SelectItem>
+                                                    <SelectItem value="Offboard">Offboard Assessment</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="estimatedTime">Est. Time (min)</Label>
+                                            <Input
+                                                id="estimatedTime"
+                                                type="number"
+                                                name="estimatedTime"
+                                                value={formData.estimatedTime}
+                                                onChange={handleChange}
+                                                min={5}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="bg-blue-50 text-blue-700 p-3 rounded-md text-sm border border-blue-100 flex items-center gap-2">
+                                        <FileType className="h-4 w-4" />
+                                        Sample questions will be added. You can edit them after creation.
+                                    </div>
+
+                                    <DialogFooter>
+                                        <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+                                        <Button type="submit">Create</Button>
+                                    </DialogFooter>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
+
+                        {/* Template Library Dialog */}
+                        <Dialog open={showTemplateModal} onOpenChange={setShowTemplateModal}>
+                            <DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto">
+                                <DialogHeader>
+                                    <DialogTitle>Standard Template Library</DialogTitle>
+                                    <DialogDescription>
+                                        Choose from industry-standard questionnaire templates based on SIG, ISO 27001, and CAIQ frameworks.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 py-4">
+                                    {TEMPLATES.map(t => (
+                                        <Card key={t.id} className="cursor-pointer hover:border-primary hover:shadow-md transition-all">
+                                            <CardContent className="p-4 flex flex-col h-full">
+                                                <div className="flex items-start justify-between mb-3">
+                                                    <div className="text-primary bg-primary/10 w-fit p-2 rounded-lg">
+                                                        <Book className="h-6 w-6" />
+                                                    </div>
+                                                    <Badge variant={t.type === 'Vendor' ? 'default' : 'secondary'} className="text-xs">
+                                                        {t.type}
+                                                    </Badge>
+                                                </div>
+                                                <TypographyH3 className="text-base font-semibold mb-1">{t.title}</TypographyH3>
+                                                <TypographyMuted className="text-sm mb-3 flex-grow">{t.desc}</TypographyMuted>
+                                                <div className="flex items-center justify-between mt-auto">
+                                                    <TypographySmall className="text-muted-foreground">{t.questions} questions</TypographySmall>
+                                                    <Button variant="outline" size="sm" onClick={() => handleTemplateSelect(t.id)}>
+                                                        Use Template
+                                                    </Button>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    ))}
+                                </div>
+                            </DialogContent>
+                        </Dialog>
+
+                        {/* Template Configuration Dialog */}
+                        <Dialog open={isTemplateConfigOpen} onOpenChange={setIsTemplateConfigOpen}>
+                            <DialogContent className="max-w-lg">
+                                <DialogHeader>
+                                    <DialogTitle>Configure Template</DialogTitle>
+                                    <DialogDescription>
+                                        Set the details for your new questionnaire.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <form onSubmit={handleTemplateSubmit} className="space-y-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="templateTitle">Title</Label>
+                                        <Input
+                                            id="templateTitle"
+                                            name="title"
+                                            value={templateFormData.title}
+                                            onChange={handleTemplateConfigChange}
+                                            required
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="templateDescription">Description</Label>
+                                        <Textarea
+                                            id="templateDescription"
+                                            name="description"
+                                            value={templateFormData.description}
+                                            onChange={handleTemplateConfigChange}
+                                            rows={3}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="templateType">Type</Label>
+                                        <Input
+                                            id="templateType"
+                                            name="type"
+                                            value={templateFormData.type}
+                                            onChange={handleTemplateConfigChange}
+                                            disabled
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="templateUsageType">Usage Type</Label>
+                                            <Select
+                                                value={templateFormData.usageType}
+                                                onValueChange={(value: 'Inherent' | 'Vendor' | 'Offboard') => setTemplateFormData({ ...templateFormData, usageType: value })}
+                                                disabled
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Vendor">Vendor Assessment</SelectItem>
+                                                    <SelectItem value="Inherent">Inherent Risk</SelectItem>
+                                                    <SelectItem value="Offboard">Offboard Assessment</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="templateEstimatedTime">Est. Time (min)</Label>
+                                            <Input
+                                                id="templateEstimatedTime"
+                                                type="number"
+                                                name="estimatedTime"
+                                                value={templateFormData.estimatedTime}
+                                                onChange={handleTemplateConfigChange}
+                                                min={5}
+                                            />
+                                        </div>
+                                    </div>
+                                    <DialogFooter>
+                                        <Button type="button" variant="outline" onClick={() => setIsTemplateConfigOpen(false)}>Cancel</Button>
+                                        <Button type="submit">Create Questionnaire</Button>
+                                    </DialogFooter>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
+
+                        {/* Import Configuration Dialog */}
+                        <Dialog open={isImportOpen} onOpenChange={(open) => {
+                            setIsImportOpen(open);
+                            if (!open) setImportFile(null);
+                        }}>
+                            <DialogContent className="max-w-lg">
+                                <DialogHeader>
+                                    <DialogTitle>Import Questionnaire</DialogTitle>
+                                    <DialogDescription>
+                                        Configure the imported questionnaire details. Questions will be extracted from your file.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <form onSubmit={handleImportSubmit} className="space-y-4">
+                                    {importFile && (
+                                        <div className="bg-muted/50 p-3 rounded-md border text-sm flex items-center gap-2">
+                                            <FileType className="h-4 w-4 text-primary" />
+                                            <span className="font-medium">{importFile.name}</span>
+                                            <span className="text-muted-foreground">({(importFile.size / 1024).toFixed(1)} KB)</span>
+                                        </div>
+                                    )}
+                                    <div className="space-y-2">
+                                        <Label htmlFor="import-title">Title *</Label>
+                                        <Input
+                                            id="import-title"
+                                            name="title"
+                                            value={importFormData.title}
+                                            onChange={handleImportChange}
+                                            placeholder="e.g., Security Assessment Questionnaire"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="import-description">Description</Label>
+                                        <textarea
+                                            id="import-description"
+                                            name="description"
+                                            value={importFormData.description}
+                                            onChange={handleImportChange}
+                                            placeholder="Brief description of the questionnaire..."
+                                            className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="import-type">Type</Label>
+                                            <Select value={importFormData.type} onValueChange={(val: string) => handleImportSelectChange('type', val)} disabled>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select Type" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="SIG Lite">SIG Lite</SelectItem>
+                                                    <SelectItem value="SIG Core">SIG Core</SelectItem>
+                                                    <SelectItem value="Security Assessment">Security Assessment</SelectItem>
+                                                    <SelectItem value="Privacy Assessment">Privacy Assessment</SelectItem>
+                                                    <SelectItem value="Compliance Review">Compliance Review</SelectItem>
+                                                    <SelectItem value="Due Diligence">Due Diligence</SelectItem>
+                                                    <SelectItem value="Custom">Custom</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="import-usageType">Usage Type</Label>
+                                            <Select value={importFormData.usageType} onValueChange={(val: 'Inherent' | 'Vendor' | 'Offboard') => handleImportSelectChange('usageType', val)}>
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Vendor">Vendor Assessment</SelectItem>
+                                                    <SelectItem value="Inherent">Inherent Risk</SelectItem>
+                                                    <SelectItem value="Offboard">Offboard Assessment</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="import-estimatedTime">Est. Time (min)</Label>
+                                            <Input
+                                                id="import-estimatedTime"
+                                                type="number"
+                                                name="estimatedTime"
+                                                value={importFormData.estimatedTime}
+                                                onChange={handleImportChange}
+                                                min={5}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="bg-blue-50 text-blue-700 p-3 rounded-md text-sm border border-blue-100 flex items-center gap-2">
+                                        <Upload className="h-4 w-4" />
+                                        Questions from your Excel file will be imported automatically.
+                                    </div>
+
+                                    <DialogFooter>
+                                        <Button type="button" variant="outline" onClick={() => { setIsImportOpen(false); setImportFile(null); }}>Cancel</Button>
+                                        <Button type="submit" disabled={uploading}>
+                                            {uploading ? (
+                                                <>
+                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                    Importing...
+                                                </>
+                                            ) : (
+                                                'Import Questionnaire'
+                                            )}
+                                        </Button>
+                                    </DialogFooter>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
+
+                    </div>
+                </VStack>
+            </Container>
+
+            <ConfirmationModal
+                show={deleteConfirmation.show}
+                onHide={() => setDeleteConfirmation({ show: false, id: null })}
+                onConfirm={confirmDelete}
+                title="Delete Questionnaire"
+                message="Are you sure you want to delete this questionnaire? This action cannot be undone if it has not been used, otherwise it will be archived."
+                variant="danger"
+                confirmText="Delete"
+            />
         </div>
     );
 };

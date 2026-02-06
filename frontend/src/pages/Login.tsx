@@ -8,11 +8,11 @@ import { Label } from '../components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '../components/ui/card';
 import { Separator } from '../components/ui/separator';
 import {
-    TypographyH2,
     TypographyP,
     TypographySmall,
     TypographyMuted
 } from '../components/ui/typography';
+import { VStack } from '../components/ui/layout';
 
 const Login: React.FC = () => {
     const navigate = useNavigate();
@@ -31,8 +31,14 @@ const Login: React.FC = () => {
         setLoading(true);
 
         try {
-            await login(email, password);
-            navigate('/dashboard');
+            const response = await login(email, password);
+
+            // Check if user is super admin (based on the flag we added to AuthContext/backend)
+            if (response.data.user.isSuperAdmin) {
+                navigate('/super-admin');
+            } else {
+                navigate('/dashboard');
+            }
         } catch (err: any) {
             setError(err.response?.data?.message || 'Login failed. Please try again.');
         } finally {
@@ -55,69 +61,69 @@ const Login: React.FC = () => {
                             <Shield className="h-8 w-8 text-primary-foreground" />
                         </div>
                     </div>
-                    <CardTitle className="tracking-tight">
-                        <TypographyH2 className="border-none pb-0 text-2xl">Welcome back</TypographyH2>
+                    <CardTitle className="tracking-tight text-2xl">
+                        Welcome back
                     </CardTitle>
                     <CardDescription>
-                        <TypographyMuted>Sign in to your TPRM Enterprise account</TypographyMuted>
+                        Sign in to your TPRM Enterprise account
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        {error && (
-                            <div className="bg-destructive/15 text-destructive text-sm p-3 rounded-md border border-destructive/20 text-center font-medium">
-                                {error}
-                            </div>
-                        )}
-
-                        <div className="space-y-2">
-                            <Label htmlFor="email">Email Address</Label>
-                            <div className="relative">
-                                <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    placeholder="name@company.com"
-                                    className="pl-14-important"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="password">Password</Label>
-                                <Link to="#" className="text-xs text-primary hover:underline font-medium">Forgot password?</Link>
-                            </div>
-                            <div className="relative">
-                                <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="password"
-                                    type="password"
-                                    placeholder="••••••••"
-                                    className="pl-14-important"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        <Button type="submit" className="w-full shadow-lg shadow-primary/20" disabled={loading}>
-                            {loading ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Signing in...
-                                </>
-                            ) : (
-                                <>
-                                    Sign In
-                                    <ArrowRight className="ml-2 h-4 w-4" />
-                                </>
+                    <form onSubmit={handleSubmit}>
+                        <VStack gap={4}>
+                            {error && (
+                                <div className="bg-destructive/15 text-destructive text-sm p-3 rounded-md border border-destructive/20 text-center font-medium">
+                                    {error}
+                                </div>
                             )}
-                        </Button>
+
+                            <VStack gap={2}>
+                                <Label htmlFor="email">Email Address</Label>
+                                <div className="relative">
+                                    <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        placeholder="name@company.com"
+                                        className="pl-10"
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                            </VStack>
+
+                            <VStack gap={2}>
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="password">Password</Label>
+                                    <Link to="#" className="text-xs text-primary hover:underline font-medium">Forgot password?</Link>
+                                </div>
+                                <div className="relative">
+                                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        id="password"
+                                        type="password"
+                                        placeholder="••••••••"
+                                        className="pl-10"
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                            </VStack>
+
+                            <Button type="submit" className="w-full" disabled={loading}>
+                                {loading ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...
+                                    </>
+                                ) : (
+                                    <>
+                                        Sign in <ArrowRight className="ml-2 h-4 w-4" />
+                                    </>
+                                )}
+                            </Button>
+                        </VStack>
                     </form>
 
                     <div className="mt-6">

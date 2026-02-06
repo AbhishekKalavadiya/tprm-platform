@@ -12,7 +12,6 @@
  */
 
 const jwt = require('jsonwebtoken');
-const { User } = require('../models');
 
 /**
  * Protect route - Verify JWT token and attach user to request
@@ -22,15 +21,12 @@ const protect = async (req, res, next) => {
     try {
         let token;
 
-        // Check for token in Authorization header
-        // Expected format: "Bearer <token>"
         if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-            // Extract token from "Bearer <token>"
             token = req.headers.authorization.split(' ')[1];
         }
 
-        // If no token found, return unauthorized error
         if (!token) {
+            console.log('Auth Failed: No token provided');
             return res.status(401).json({
                 success: false,
                 message: 'Not authorized to access this route. Please login.'
@@ -38,35 +34,47 @@ const protect = async (req, res, next) => {
         }
 
         try {
-            // Verify the token using our secret key
+            // Verify token
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-            // Find user by ID from token payload and attach to request
-            // We exclude password from the result
-            req.user = await User.findById(decoded.id).select('-password');
-
-            // If user not found (deleted after token issued)
-            if (!req.user) {
-                return res.status(401).json({
-                    success: false,
-                    message: 'User no longer exists'
-                });
-            }
-
-            // Check if user is active
-            if (!req.user.isActive) {
-                return res.status(401).json({
-                    success: false,
-                    message: 'User account has been deactivated'
-                });
-            }
-
-            // Attach tenant ID from token for easy access
             req.tenantId = decoded.tenantId;
 
-            next();
+            // Attach tenant DB connection
+            const { attachTenantDb } = require('./tenantDb');
+            await attachTenantDb(req, res, async () => {
+                try {
+                    // Get User model for this tenant
+                    const { getTenantModels } = require('../utils/modelHelper');
+                    const { User } = getTenantModels(req);
+
+                    req.user = await User.findById(decoded.id).select('-password');
+
+                    if (!req.user) {
+                        console.log('Auth Failed: User not found in DB', decoded.id);
+                        return res.status(401).json({
+                            success: false,
+                            message: 'User no longer exists'
+                        });
+                    }
+
+                    if (!req.user.isActive) {
+                        console.log('Auth Failed: User is inactive', req.user.email);
+                        return res.status(401).json({
+                            success: false,
+                            message: 'User account has been deactivated'
+                        });
+                    }
+
+                    next();
+                } catch (err) {
+                    console.error('User fetch error:', err);
+                    return res.status(500).json({
+                        success: false,
+                        message: 'Error fetching user profile'
+                    });
+                }
+            });
         } catch (err) {
-            // Token verification failed (expired, tampered, etc.)
+            console.log('Auth Failed: Token verification failed', err.message);
             return res.status(401).json({
                 success: false,
                 message: 'Token is invalid or has expired'
@@ -93,8 +101,15 @@ const protect = async (req, res, next) => {
  */
 const authorize = (...roles) => {
     return (req, res, next) => {
+        // Normalize roles to lowercase for comparison
+        const allowedRoles = roles.map(r => r.toLowerCase());
+        const userRole = req.user.role ? req.user.role.toLowerCase() : '';
+
+        console.log(`[Auth] Checking role for user ${req.user.email}: Role='${req.user.role}' (normalized='${userRole}'), Allowed=${JSON.stringify(allowedRoles)}`);
+
         // Check if user's role is in the allowed roles list
-        if (!roles.includes(req.user.role)) {
+        if (!allowedRoles.includes(userRole)) {
+            console.log(`[Auth] Access Denied: User role '${req.user.role}' not in ${JSON.stringify(roles)}`);
             return res.status(403).json({
                 success: false,
                 message: `User role '${req.user.role}' is not authorized to access this route`

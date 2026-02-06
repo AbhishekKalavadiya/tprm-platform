@@ -19,9 +19,9 @@ interface Notification {
     _id: string;
     title: string;
     message: string;
-    isRead: boolean;
+    read: boolean; // Backend uses 'read', frontend used 'isRead'
     createdAt: string;
-    resourceId?: string;
+    vendorId?: string;
 }
 
 const NotificationBell: React.FC = () => {
@@ -50,12 +50,12 @@ const NotificationBell: React.FC = () => {
         return () => clearInterval(interval);
     }, []);
 
-    const markAsRead = async (id: string, resourceId?: string) => {
+    const markAsRead = async (id: string, vendorId?: string) => {
         try {
             await api.put(`/notifications/${id}/read`);
             fetchNotifications();
-            if (resourceId) {
-                navigate(`/assessments/${resourceId}`);
+            if (vendorId) {
+                navigate(`/vendors/${vendorId}`); // Fix navigation to Core Vendor route
             }
         } catch (error) {
             console.error('Error marking as read', error);
@@ -113,12 +113,12 @@ const NotificationBell: React.FC = () => {
                                     key={notif._id}
                                     className={cn(
                                         "flex flex-col items-start px-4 py-3 cursor-pointer focus:bg-slate-50 dark:focus:bg-slate-800/50",
-                                        !notif.isRead && "bg-slate-50/50 dark:bg-slate-800/20"
+                                        !notif.read && "bg-slate-50/50 dark:bg-slate-800/20"
                                     )}
-                                    onClick={() => markAsRead(notif._id, notif.resourceId)}
+                                    onClick={() => markAsRead(notif._id, notif.vendorId)}
                                 >
                                     <div className="flex w-full justify-between items-start mb-1">
-                                        <p className={cn("text-sm font-medium leading-none", !notif.isRead && "text-primary")}>
+                                        <p className={cn("text-sm font-medium leading-none", !notif.read && "text-primary")}>
                                             {notif.title}
                                         </p>
                                         <span className="text-[10px] text-slate-400 shrink-0 ml-2">
@@ -128,7 +128,7 @@ const NotificationBell: React.FC = () => {
                                     <p className="text-xs text-slate-500 line-clamp-2 w-full">
                                         {notif.message}
                                     </p>
-                                    {!notif.isRead && (
+                                    {!notif.read && (
                                         <div className="mt-2 h-1.5 w-1.5 rounded-full bg-primary" />
                                     )}
                                 </DropdownMenuItem>

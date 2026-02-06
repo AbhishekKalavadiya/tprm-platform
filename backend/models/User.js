@@ -23,14 +23,6 @@ const jwt = require('jsonwebtoken');
 // User Schema Definition
 // =============================================================================
 const UserSchema = new mongoose.Schema({
-    // Tenant ID - For multi-tenancy support
-    // Each company (tenant) has isolated data
-    tenantId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Tenant',
-        required: [true, 'Tenant ID is required']
-    },
-
     // User's full name
     name: {
         type: String,
@@ -39,7 +31,7 @@ const UserSchema = new mongoose.Schema({
         maxlength: [100, 'Name cannot exceed 100 characters']
     },
 
-    // Email - Used for login (must be unique within tenant)
+    // Email - Used for login (must be unique within tenant database)
     email: {
         type: String,
         required: [true, 'Email is required'],
@@ -139,30 +131,16 @@ UserSchema.methods.matchPassword = async function (enteredPassword) {
     return await bcrypt.compare(enteredPassword, this.password);
 };
 
-/**
- * Generate JWT token for authentication
- * @returns {string} - Signed JWT token
- */
-UserSchema.methods.getSignedJwtToken = function () {
-    return jwt.sign(
-        {
-            id: this._id,
-            tenantId: this.tenantId,
-            role: this.role
-        },
-        process.env.JWT_SECRET,
-        { expiresIn: process.env.JWT_EXPIRE || '7d' }
-    );
-};
+// Note: JWT token generation is now handled in routes with master tenant ID
+// The token includes: { id: user._id, tenantId: masterTenant._id, role: user.role }
 
 // =============================================================================
 // Static Methods
 // =============================================================================
 
 /**
- * Find user by email within a specific tenant
+ * Find user by email
  * @param {string} email - User's email
- * @param {string} tenantId - Tenant ID
  * @returns {User} - User document
  */
 UserSchema.statics.findByEmail = function (email) {

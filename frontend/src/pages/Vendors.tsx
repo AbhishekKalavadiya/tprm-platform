@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import PageHeader from '../components/PageHeader';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Edit2, Trash2, Search, Filter, Loader2, ArrowRight, ArrowDownAZ, ArrowUpZA, ArrowUpDown, FilterX, MoreVertical } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Filter, Loader2, ArrowRight, ArrowDownAZ, ArrowUpZA, ArrowUpDown, FilterX, MoreVertical, RefreshCw, Download } from 'lucide-react';
 import FilterBuilder, { FilterCondition } from '../components/FilterBuilder';
 import ConfirmationModal from '../components/ConfirmationModal';
 import { Vendor, User } from '../types';
@@ -43,12 +44,15 @@ import {
 import { MultiSelect, Option } from '../components/ui/multi-select';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
+import { TagsInput } from '../components/TagsInput';
+import CustomAttributeFields from '../components/CustomAttributeFields';
 import {
     TypographyH2,
     TypographyP,
     TypographyMuted,
     TypographySmall
 } from '../components/ui/typography';
+import { Container, Grid, VStack, HStack } from "../components/ui/layout";
 
 // Risk tier badge colors
 const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
@@ -77,6 +81,12 @@ const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
     if (status === 'Inherent Assessment') className = "bg-sky-100 text-sky-800 border-sky-200";
     if (status === 'Rejected') className = "bg-red-100 text-red-800 border-red-200";
     if (status === 'Under Review') className = "bg-yellow-100 text-yellow-800 border-yellow-200";
+    if (status === 'Onboarding') className = "bg-indigo-100 text-indigo-800 border-indigo-200";
+    if (status === 'Offboarded') className = "bg-slate-200 text-slate-700 border-slate-300";
+    if (status === 'Pending Questionnaire' || status === 'Pending Approval') className = "bg-orange-100 text-orange-800 border-orange-200";
+    if (status === 'Active') className = "bg-emerald-100 text-emerald-800 border-emerald-200";
+    if (status === 'Pending Onboarding') className = "bg-indigo-50 text-indigo-700 border-indigo-200";
+    if (status === 'On Hold') className = "bg-amber-100 text-amber-800 border-amber-200";
 
     return <Badge variant="outline" className={`font-normal ${className}`}>{status}</Badge>;
 };
@@ -94,10 +104,23 @@ interface VendorFormData {
     internalOwner: string;
     assessorId: string;
     dataElements: string[];
+    tags: string[];
+    customAttributes: Record<string, any>;
+    // Contract fields
+    contractValue: string;
+    contractStartDate: string;
+    contractEndDate: string;
+    contractRenewalDate: string;
+    paymentTerms: string;
 }
+
+import { useToast } from '../context/ToastContext';
+
+// ... (existing imports)
 
 const Vendors: React.FC = () => {
     const { hasRole } = useAuth();
+    const { showToast } = useToast();
     const [vendors, setVendors] = useState<Vendor[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>('');
@@ -134,7 +157,14 @@ const Vendors: React.FC = () => {
         contactPhone: '', website: '', industry: 'Other', riskTier: 'Medium',
         internalOwner: '',
         assessorId: '',
-        dataElements: []
+        dataElements: [],
+        tags: [],
+        customAttributes: {},
+        contractValue: '',
+        contractStartDate: '',
+        contractEndDate: '',
+        contractRenewalDate: '',
+        paymentTerms: ''
     });
 
     // Fetch vendors
@@ -182,11 +212,49 @@ const Vendors: React.FC = () => {
         }
     };
 
+    const [searchParams, setSearchParams] = useSearchParams();
+    const navigate = useNavigate();
+
     useEffect(() => {
         fetchVendors();
         fetchInternalOwners();
         fetchSettings();
     }, [search, filterRisk, filterStatus]);
+
+    // Handle edit query param from VendorDetail page
+    useEffect(() => {
+        const editId = searchParams.get('edit');
+        if (editId && vendors.length > 0) {
+            const vendorToEdit = vendors.find(v => v._id === editId);
+            if (vendorToEdit) {
+                setEditingVendor(vendorToEdit);
+                setFormData({
+                    name: vendorToEdit.name,
+                    department: vendorToEdit.department || '',
+                    description: vendorToEdit.description || '',
+                    contactName: vendorToEdit.contactName || '',
+                    contactEmail: vendorToEdit.contactEmail,
+                    contactPhone: vendorToEdit.contactPhone || '',
+                    website: vendorToEdit.website || '',
+                    industry: vendorToEdit.industry || 'Other',
+                    riskTier: vendorToEdit.riskTier || 'Medium',
+                    internalOwner: typeof vendorToEdit.internalOwner === 'object' ? vendorToEdit.internalOwner?._id || '' : vendorToEdit.internalOwner || '',
+                    assessorId: typeof vendorToEdit.assessorId === 'object' ? vendorToEdit.assessorId?._id || '' : vendorToEdit.assessorId || '',
+                    dataElements: vendorToEdit.dataElements || [],
+                    tags: vendorToEdit.tags || [],
+                    customAttributes: (vendorToEdit as any).customAttributes || {},
+                    contractValue: (vendorToEdit as any).contract?.value?.toString() || '',
+                    contractStartDate: (vendorToEdit as any).contract?.startDate ? new Date((vendorToEdit as any).contract.startDate).toISOString().split('T')[0] : '',
+                    contractEndDate: (vendorToEdit as any).contract?.endDate ? new Date((vendorToEdit as any).contract.endDate).toISOString().split('T')[0] : '',
+                    contractRenewalDate: (vendorToEdit as any).contract?.renewalDate ? new Date((vendorToEdit as any).contract.renewalDate).toISOString().split('T')[0] : '',
+                    paymentTerms: (vendorToEdit as any).contract?.paymentTerms || ''
+                });
+                setIsDialogOpen(true);
+                // Clear the query param to prevent re-opening on refresh
+                setSearchParams({});
+            }
+        }
+    }, [searchParams, vendors]);
 
     const sortedVendors = useMemo(() => {
         let result = [...vendors];
@@ -316,7 +384,14 @@ const Vendors: React.FC = () => {
             contactPhone: '', website: '', industry: 'Other', riskTier: '',
             internalOwner: '',
             assessorId: '',
-            dataElements: []
+            dataElements: [],
+            tags: [],
+            customAttributes: {},
+            contractValue: '',
+            contractStartDate: '',
+            contractEndDate: '',
+            contractRenewalDate: '',
+            paymentTerms: ''
         });
         setIsDialogOpen(true);
     };
@@ -324,6 +399,7 @@ const Vendors: React.FC = () => {
     // Open modal for edit
     const handleEdit = (vendor: Vendor) => {
         setEditingVendor(vendor);
+        const vendorAny = vendor as any;
         setFormData({
             name: vendor.name, department: vendor.department || '', description: vendor.description || '',
             contactName: vendor.contactName, contactEmail: vendor.contactEmail,
@@ -331,7 +407,14 @@ const Vendors: React.FC = () => {
             industry: vendor.industry || 'Other', riskTier: vendor.riskTier || 'Medium',
             internalOwner: typeof vendor.internalOwner === 'object' ? vendor.internalOwner?._id : (vendor.internalOwner || ''),
             assessorId: typeof vendor.assessorId === 'object' ? vendor.assessorId?._id : (vendor.assessorId || ''),
-            dataElements: vendor.dataElements || []
+            dataElements: vendor.dataElements || [],
+            tags: vendor.tags || [],
+            customAttributes: vendorAny.customAttributes || {},
+            contractValue: vendorAny.contract?.value?.toString() || '',
+            contractStartDate: vendorAny.contract?.startDate ? new Date(vendorAny.contract.startDate).toISOString().split('T')[0] : '',
+            contractEndDate: vendorAny.contract?.endDate ? new Date(vendorAny.contract.endDate).toISOString().split('T')[0] : '',
+            contractRenewalDate: vendorAny.contract?.renewalDate ? new Date(vendorAny.contract.renewalDate).toISOString().split('T')[0] : '',
+            paymentTerms: vendorAny.contract?.paymentTerms || ''
         });
         setIsDialogOpen(true);
     };
@@ -341,6 +424,23 @@ const Vendors: React.FC = () => {
         e.preventDefault();
         try {
             const payload: any = { ...formData };
+
+            // Restructure contract fields into contract object
+            const contract: any = {};
+            if (formData.contractValue) contract.value = parseFloat(formData.contractValue);
+            if (formData.contractStartDate) contract.startDate = new Date(formData.contractStartDate);
+            if (formData.contractEndDate) contract.endDate = new Date(formData.contractEndDate);
+            if (formData.contractRenewalDate) contract.renewalDate = new Date(formData.contractRenewalDate);
+            if (formData.paymentTerms) contract.paymentTerms = formData.paymentTerms;
+
+            // Remove flat contract fields and add structured contract object
+            delete payload.contractValue;
+            delete payload.contractStartDate;
+            delete payload.contractEndDate;
+            delete payload.contractRenewalDate;
+            delete payload.paymentTerms;
+            if (Object.keys(contract).length > 0) payload.contract = contract;
+
             Object.keys(payload).forEach(key => {
                 if (payload[key] === '') {
                     delete payload[key];
@@ -428,389 +528,552 @@ const Vendors: React.FC = () => {
     };
 
     return (
-        <div className="flex flex-col h-full space-y-6 overflow-hidden">
-            <div className="shrink-0 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <TypographyH2 className="border-none pb-0">Vendor Management</TypographyH2>
-                    <TypographyMuted>Manage your vendor inventory and risk lifecycles.</TypographyMuted>
-                </div>
-                {hasRole('Administrator', 'Risk Manager') && (
-                    <Button onClick={handleAdd} className="shadow-sm">
-                        <Plus className="mr-2 h-4 w-4" /> Add Vendor
-                    </Button>
-                )}
-            </div>
+        <div className="h-full overflow-hidden flex flex-col">
+            <Container className="py-6">
+                <PageHeader
+                    title="Vendor Management"
+                    subtitle="Manage your vendor inventory and risk lifecycles."
+                    breadcrumbs={[{ label: 'Home' }, { label: 'Vendors' }]}
+                    actions={
+                        hasRole('Administrator', 'Risk Manager') && (
+                            <HStack gap={2}>
+                                <Button
+                                    variant="outline"
+                                    onClick={async () => {
+                                        try {
+                                            setLoading(true);
+                                            await api.post('/vendors/calculate-all-risks');
+                                            await fetchVendors(); // Refresh list to show new scores
+                                            showToast('Risk scores calculated successfully for all vendors', 'success');
+                                        } catch (err: any) {
+                                            setError(err.response?.data?.message || 'Failed to calculate risks');
+                                            showToast('Failed to calculate risks', 'error');
+                                        } finally {
+                                            setLoading(false);
+                                        }
+                                    }}
+                                    disabled={loading}
+                                    size="sm"
+                                >
+                                    <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                                    Calculate All Risks
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                        import('../utils/pdfGenerator').then(({ generatePortfolioReport }) => {
+                                            generatePortfolioReport(vendors);
+                                        });
+                                    }}
+                                    size="sm"
+                                >
+                                    <Download className="mr-2 h-4 w-4" />
+                                    Export Portfolio
+                                </Button>
+                                <Button onClick={handleAdd} className="shadow-sm" size="sm">
+                                    <Plus className="mr-2 h-4 w-4" /> Add Vendor
+                                </Button>
+                            </HStack>
+                        )
+                    }
+                />
+            </Container>
 
-            {/* Filters */}
-            <Card className="shrink-0">
-                <CardContent className="p-4">
-                    <div className="flex flex-col md:flex-row gap-4 relative">
-                        <div className="flex-1 relative flex items-center border border-input rounded-md bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 ring-offset-background h-10 overflow-hidden shadow-sm transition-shadow">
-                            <Search className="ml-3 h-4 w-4 text-muted-foreground shrink-0" />
-                            <input
-                                placeholder="Search vendors..."
-                                className="flex-1 bg-transparent px-3 py-2 text-sm focus:outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                            />
-                        </div>
-                        <div className="w-full md:w-[160px]">
-                            <Select value={filterRisk} onValueChange={setFilterRisk}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Risk Tier" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Tiers</SelectItem>
-                                    <SelectItem value="Critical">Critical</SelectItem>
-                                    <SelectItem value="High">High</SelectItem>
-                                    <SelectItem value="Medium">Medium</SelectItem>
-                                    <SelectItem value="Low">Low</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="w-full md:w-[160px]">
-                            <Select value={filterStatus} onValueChange={setFilterStatus}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Status</SelectItem>
-                                    <SelectItem value="Onboarding">Onboarding</SelectItem>
-                                    <SelectItem value="Inherent Assessment">Inherent Assessment</SelectItem>
-                                    <SelectItem value="Vendor In-Progress">Vendor In-Progress</SelectItem>
-                                    <SelectItem value="Under Review">Under Review</SelectItem>
-                                    <SelectItem value="Completed">Completed</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <Button
-                            variant={isFilterBuilderOpen || advancedFilters.length > 0 ? "secondary" : "outline"}
-                            className="w-full md:w-auto gap-1"
-                            onClick={() => setIsFilterBuilderOpen(!isFilterBuilderOpen)}
-                        >
-                            <Filter className="h-4 w-4" />
-                            {advancedFilters.length > 0 && (
-                                <Badge variant="default" className="ml-1 h-5 w-5 p-0 flex items-center justify-center rounded-full text-[10px]">
-                                    {advancedFilters.length}
-                                </Badge>
-                            )}
-                            Filters
-                        </Button>
+            <div className="flex-1 overflow-hidden flex flex-col min-h-0">
+                <Container className="pb-8 h-full flex flex-col">
+                    <VStack gap={6} className="h-full">
+                        {/* Filters */}
+                        <Card className="shrink-0">
+                            <CardContent className="p-4">
+                                <div className="flex flex-col md:flex-row gap-4 relative">
+                                    <div className="flex-1 relative flex items-center border border-input rounded-md bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 ring-offset-background h-10 overflow-hidden shadow-sm transition-shadow">
+                                        <Search className="ml-3 h-4 w-4 text-muted-foreground shrink-0" />
+                                        <input
+                                            placeholder="Search vendors..."
+                                            className="flex-1 bg-transparent px-3 py-2 text-sm focus:outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                                            value={search}
+                                            onChange={(e) => setSearch(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="w-full md:w-[160px]">
+                                        <Select value={filterRisk} onValueChange={setFilterRisk}>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Risk Tier" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="all">All Tiers</SelectItem>
+                                                <SelectItem value="Critical">Critical</SelectItem>
+                                                <SelectItem value="High">High</SelectItem>
+                                                <SelectItem value="Medium">Medium</SelectItem>
+                                                <SelectItem value="Low">Low</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="w-full md:w-[160px]">
+                                        <Select value={filterStatus} onValueChange={setFilterStatus}>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Status" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="all">All Status</SelectItem>
+                                                <SelectItem value="Onboarding">Onboarding</SelectItem>
+                                                <SelectItem value="Inherent Assessment">Inherent Assessment</SelectItem>
+                                                <SelectItem value="Vendor In-Progress">Vendor In-Progress</SelectItem>
+                                                <SelectItem value="Under Review">Under Review</SelectItem>
+                                                <SelectItem value="Completed">Completed</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <Button
+                                        variant={isFilterBuilderOpen || advancedFilters.length > 0 ? "secondary" : "outline"}
+                                        className="w-full md:w-auto gap-1"
+                                        onClick={() => setIsFilterBuilderOpen(!isFilterBuilderOpen)}
+                                    >
+                                        <Filter className="h-4 w-4" />
+                                        {advancedFilters.length > 0 && (
+                                            <Badge variant="default" className="ml-1 h-5 w-5 p-0 flex items-center justify-center rounded-full text-[10px]">
+                                                {advancedFilters.length}
+                                            </Badge>
+                                        )}
+                                        Filters
+                                    </Button>
 
-                        {isFilterBuilderOpen && (
-                            <div className="absolute top-full right-0 mt-2 z-50 w-full sm:w-[450px] md:w-[500px]">
-                                <FilterBuilder
-                                    fields={FILTERABLE_FIELDS}
-                                    filters={advancedFilters}
-                                    onFiltersChange={setAdvancedFilters}
-                                    onClose={() => setIsFilterBuilderOpen(false)}
-                                />
+                                    {isFilterBuilderOpen && (
+                                        <div className="absolute top-full right-0 mt-2 z-50 w-full sm:w-[450px] md:w-[500px]">
+                                            <FilterBuilder
+                                                fields={FILTERABLE_FIELDS}
+                                                filters={advancedFilters}
+                                                onFiltersChange={setAdvancedFilters}
+                                                onClose={() => setIsFilterBuilderOpen(false)}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        {error && (
+                            <div className="shrink-0 bg-destructive/15 text-destructive p-3 rounded-md border border-destructive/20 text-sm font-medium">
+                                {error}
                             </div>
                         )}
-                    </div>
-                </CardContent>
-            </Card>
 
-            {error && (
-                <div className="shrink-0 bg-destructive/15 text-destructive p-3 rounded-md border border-destructive/20 text-sm font-medium">
-                    {error}
-                </div>
-            )}
+                        {/* Vendors Table */}
+                        <Card className="flex-1 overflow-hidden flex flex-col min-h-0 min-w-0">
+                            <CardContent className="p-0 flex-1 overflow-auto relative">
+                                <Table>
+                                    <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
+                                        <TableRow>
+                                            <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('name')}>
+                                                <div className="flex items-center gap-1">
+                                                    Vendor
+                                                    <SortIcon columnKey="name" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('department')}>
+                                                <div className="flex items-center gap-1">
+                                                    Dept
+                                                    <SortIcon columnKey="department" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('internalOwner')}>
+                                                <div className="flex items-center gap-1">
+                                                    Owner
+                                                    <SortIcon columnKey="internalOwner" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="p-4">Data Elements</TableHead>
+                                            <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('assessor')}>
+                                                <div className="flex items-center gap-1">
+                                                    Assessor
+                                                    <SortIcon columnKey="assessor" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="p-4">Contact</TableHead>
+                                            <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('industry')}>
+                                                <div className="flex items-center gap-1">
+                                                    Industry
+                                                    <SortIcon columnKey="industry" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('riskTier')}>
+                                                <div className="flex items-center gap-1">
+                                                    Risk
+                                                    <SortIcon columnKey="riskTier" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('status')}>
+                                                <div className="flex items-center gap-1">
+                                                    Status
+                                                    <SortIcon columnKey="status" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="p-4 text-right">Actions</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {loading ? (
+                                            <TableRow>
+                                                <TableCell colSpan={10} className="h-24 text-center">
+                                                    <div className="flex justify-center items-center">
+                                                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : sortedVendors.length === 0 ? (
+                                            <TableRow>
+                                                <TableCell colSpan={10} className="h-24 text-center">
+                                                    <TypographyMuted>No vendors found matching your criteria.</TypographyMuted>
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : (
+                                            sortedVendors.map(vendor => (
+                                                <TableRow key={vendor._id}>
+                                                    <TableCell className="p-4 max-w-[180px]">
+                                                        <div className="flex flex-col gap-1">
+                                                            <Link to={`/vendors/${vendor._id}`} className="font-medium text-primary hover:underline truncate">
+                                                                {vendor.name}
+                                                            </Link>
+                                                            {vendor.description && (
+                                                                <span className="text-xs text-muted-foreground truncate w-full">
+                                                                    {vendor.description}
+                                                                </span>
+                                                            )}
+                                                            {vendor.tags && vendor.tags.length > 0 && (
+                                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                                    {vendor.tags.slice(0, 2).map(tag => (
+                                                                        <Badge key={tag} variant="outline" className="text-[9px] px-1 h-4 font-normal bg-blue-50 text-blue-700 border-blue-200">
+                                                                            {tag}
+                                                                        </Badge>
+                                                                    ))}
+                                                                    {vendor.tags.length > 2 && (
+                                                                        <Badge variant="outline" className="text-[9px] px-1 h-4 font-normal">
+                                                                            +{vendor.tags.length - 2}
+                                                                        </Badge>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="p-4">
+                                                        {vendor.department ? (
+                                                            <Badge variant="outline" className="font-normal text-[10px] px-1.5 h-5">{vendor.department}</Badge>
+                                                        ) : (
+                                                            <span className="text-muted-foreground italic text-xs">-</span>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="p-4 max-w-[140px]">
+                                                        {/* @ts-ignore */}
+                                                        {typeof vendor.internalOwner === 'object' && vendor.internalOwner ? (
+                                                            <div className="flex flex-col">
+                                                                {/* @ts-ignore */}
+                                                                <span className="text-sm truncate" title={vendor.internalOwner.name}>{vendor.internalOwner.name}</span>
+                                                                {/* @ts-ignore */}
+                                                                <span className="text-xs text-muted-foreground truncate" title={vendor.internalOwner.email}>{vendor.internalOwner.email}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-muted-foreground italic text-xs">Unassigned</span>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="p-4 max-w-[150px]">
+                                                        {vendor.dataElements && vendor.dataElements.length > 0 ? (
+                                                            <div className="flex flex-wrap gap-1">
+                                                                {vendor.dataElements.slice(0, 3).map((element: string) => (
+                                                                    <Badge key={element} variant="outline" className="font-normal text-[10px] px-1.5 h-5">{element}</Badge>
+                                                                ))}
+                                                                {vendor.dataElements.length > 3 && (
+                                                                    <Badge variant="outline" className="text-[10px] px-1.5 h-5">+{vendor.dataElements.length - 3}</Badge>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-muted-foreground italic text-xs">None</span>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="p-4 max-w-[140px]">
+                                                        {/* @ts-ignore */}
+                                                        {typeof vendor.assessorId === 'object' && vendor.assessorId ? (
+                                                            <div className="flex flex-col">
+                                                                {/* @ts-ignore */}
+                                                                <span className="text-sm truncate" title={vendor.assessorId.name}>{vendor.assessorId.name}</span>
+                                                                {/* @ts-ignore */}
+                                                                <span className="text-xs text-muted-foreground truncate" title={vendor.assessorId.email}>{vendor.assessorId.email}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-muted-foreground italic text-xs">Unassigned</span>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="p-4 max-w-[140px]">
+                                                        <div className="flex flex-col">
+                                                            <span className="text-sm truncate" title={vendor.contactName}>{vendor.contactName}</span>
+                                                            <span className="text-xs text-muted-foreground truncate" title={vendor.contactEmail}>{vendor.contactEmail}</span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="p-4 text-xs max-w-[100px] truncate" title={vendor.industry}>{vendor.industry}</TableCell>
+                                                    <TableCell className="p-4">
+                                                        <div className="flex flex-col gap-1">
+                                                            <RiskBadge tier={vendor.riskTier || 'Unassessed'} />
+                                                            {vendor.riskScore != null && (
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    Score: {vendor.riskScore}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="p-4">
+                                                        <StatusBadge status={(() => {
+                                                            if (vendor.offboardingStatus && vendor.offboardingStatus !== 'Approved') return 'Offboarded';
+                                                            if (vendor.status === 'Active') return 'Completed';
+                                                            if (vendor.status === 'Pending Onboarding') return 'Onboarding';
+                                                            return vendor.status;
+                                                        })()} />
+                                                    </TableCell>
+                                                    <TableCell className="p-4 text-right">
+                                                        <div className="flex justify-end gap-2">
+                                                            {(vendor.status === 'Onboarding' || vendor.status === 'Pending Onboarding') && hasRole('Administrator', 'Risk Manager') && (
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    className="h-8 px-2 text-green-600 hover:text-green-700 hover:bg-green-50 border-green-200"
+                                                                    title="Start Onboarding"
+                                                                    onClick={() => handleStartOnboarding(vendor)}
+                                                                >
+                                                                    <Loader2 className="h-3 w-3 mr-1" /> Start
+                                                                </Button>
+                                                            )}
 
-            {/* Vendors Table */}
-            <Card className="flex-1 overflow-hidden flex flex-col min-h-0 min-w-0">
-                <CardContent className="p-0 flex-1 overflow-auto relative">
-                    <Table>
-                        <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
-                            <TableRow>
-                                <TableHead className="p-2 sm:p-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('name')}>
-                                    <div className="flex items-center gap-1">
-                                        Vendor
-                                        <SortIcon columnKey="name" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="p-2 sm:p-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('department')}>
-                                    <div className="flex items-center gap-1">
-                                        Dept
-                                        <SortIcon columnKey="department" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="p-2 sm:p-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('internalOwner')}>
-                                    <div className="flex items-center gap-1">
-                                        Owner
-                                        <SortIcon columnKey="internalOwner" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="p-2 sm:p-3">Data Elements</TableHead>
-                                <TableHead className="p-2 sm:p-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('assessor')}>
-                                    <div className="flex items-center gap-1">
-                                        Assessor
-                                        <SortIcon columnKey="assessor" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="p-2 sm:p-3">Contact</TableHead>
-                                <TableHead className="p-2 sm:p-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('industry')}>
-                                    <div className="flex items-center gap-1">
-                                        Industry
-                                        <SortIcon columnKey="industry" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="p-2 sm:p-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('riskTier')}>
-                                    <div className="flex items-center gap-1">
-                                        Risk
-                                        <SortIcon columnKey="riskTier" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="p-2 sm:p-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('status')}>
-                                    <div className="flex items-center gap-1">
-                                        Status
-                                        <SortIcon columnKey="status" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="p-2 sm:p-3 text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {loading ? (
-                                <TableRow>
-                                    <TableCell colSpan={10} className="h-24 text-center">
-                                        <div className="flex justify-center items-center">
-                                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                                            {hasRole('Administrator', 'Risk Manager') && (
+                                                                <DropdownMenu>
+                                                                    <DropdownMenuTrigger asChild>
+                                                                        <Button size="icon" variant="ghost" className="h-8 w-8">
+                                                                            <MoreVertical className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </DropdownMenuTrigger>
+                                                                    <DropdownMenuContent align="end">
+                                                                        <DropdownMenuItem onClick={() => handleEdit(vendor)}>
+                                                                            <Edit2 className="h-4 w-4 mr-2" />
+                                                                            Edit
+                                                                        </DropdownMenuItem>
+                                                                        <DropdownMenuItem
+                                                                            onClick={() => handleDelete(vendor._id)}
+                                                                            className="text-destructive focus:text-destructive"
+                                                                        >
+                                                                            <Trash2 className="h-4 w-4 mr-2" />
+                                                                            Delete
+                                                                        </DropdownMenuItem>
+                                                                    </DropdownMenuContent>
+                                                                </DropdownMenu>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+
+                        {/* Add/Edit Dialog */}
+                        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                            <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+                                <DialogHeader>
+                                    <DialogTitle>{editingVendor ? 'Edit Vendor' : 'Add New Vendor'}</DialogTitle>
+                                    <DialogDescription>
+                                        Enter the details for the vendor entity.
+                                    </DialogDescription>
+                                </DialogHeader>
+
+                                <form onSubmit={handleSave} className="py-2">
+                                    <Grid cols={3} gap={4}>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="name">Vendor Name *</Label>
+                                            <Input id="name" name="name" value={formData.name} onChange={handleChange} required />
                                         </div>
-                                    </TableCell>
-                                </TableRow>
-                            ) : sortedVendors.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={10} className="h-24 text-center">
-                                        <TypographyMuted>No vendors found matching your criteria.</TypographyMuted>
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                sortedVendors.map(vendor => (
-                                    <TableRow key={vendor._id}>
-                                        <TableCell className="p-2 sm:p-3 max-w-[180px]">
-                                            <div className="flex flex-col">
-                                                <Link to={`/vendors/${vendor._id}`} className="font-medium text-primary hover:underline truncate">
-                                                    {vendor.name}
-                                                </Link>
-                                                {vendor.description && (
-                                                    <span className="text-xs text-muted-foreground truncate w-full">
-                                                        {vendor.description}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="p-2 sm:p-3">
-                                            {vendor.department ? (
-                                                <Badge variant="outline" className="font-normal text-[10px] px-1.5 h-5">{vendor.department}</Badge>
-                                            ) : (
-                                                <span className="text-muted-foreground italic text-xs">-</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="p-2 sm:p-3 max-w-[140px]">
-                                            {/* @ts-ignore */}
-                                            {typeof vendor.internalOwner === 'object' && vendor.internalOwner ? (
-                                                <div className="flex flex-col">
-                                                    {/* @ts-ignore */}
-                                                    <span className="text-sm truncate" title={vendor.internalOwner.name}>{vendor.internalOwner.name}</span>
-                                                    {/* @ts-ignore */}
-                                                    <span className="text-xs text-muted-foreground truncate" title={vendor.internalOwner.email}>{vendor.internalOwner.email}</span>
-                                                </div>
-                                            ) : (
-                                                <span className="text-muted-foreground italic text-xs">Unassigned</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="p-2 sm:p-3 max-w-[150px]">
-                                            {vendor.dataElements && vendor.dataElements.length > 0 ? (
-                                                <div className="flex flex-wrap gap-1">
-                                                    {vendor.dataElements.slice(0, 3).map((element: string) => (
-                                                        <Badge key={element} variant="outline" className="font-normal text-[10px] px-1.5 h-5">{element}</Badge>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="department">Department</Label>
+                                            <Input id="department" name="department" value={formData.department} onChange={handleChange} placeholder="e.g. IT, Legal, HR" />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="industry">Industry</Label>
+                                            <Select value={formData.industry} onValueChange={(val: string) => handleSelectChange('industry', val)}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select Industry" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="IT Services">IT Services</SelectItem>
+                                                    <SelectItem value="Cloud Provider">Cloud Provider</SelectItem>
+                                                    <SelectItem value="SaaS">SaaS</SelectItem>
+                                                    <SelectItem value="Financial Services">Financial Services</SelectItem>
+                                                    <SelectItem value="Healthcare">Healthcare</SelectItem>
+                                                    <SelectItem value="Other">Other</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label>Internal Business Owner</Label>
+                                            <Select value={formData.internalOwner} onValueChange={(val: string) => handleSelectChange('internalOwner', val)}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select Internal Owner" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {internalOwners.map((user: User) => (
+                                                        <SelectItem key={user._id} value={user._id}>
+                                                            {user.name} ({user.role})
+                                                        </SelectItem>
                                                     ))}
-                                                    {vendor.dataElements.length > 3 && (
-                                                        <Badge variant="outline" className="text-[10px] px-1.5 h-5">+{vendor.dataElements.length - 3}</Badge>
-                                                    )}
-                                                </div>
-                                            ) : (
-                                                <span className="text-muted-foreground italic text-xs">None</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="p-2 sm:p-3 max-w-[140px]">
-                                            {/* @ts-ignore */}
-                                            {typeof vendor.assessorId === 'object' && vendor.assessorId ? (
-                                                <div className="flex flex-col">
-                                                    {/* @ts-ignore */}
-                                                    <span className="text-sm truncate" title={vendor.assessorId.name}>{vendor.assessorId.name}</span>
-                                                    {/* @ts-ignore */}
-                                                    <span className="text-xs text-muted-foreground truncate" title={vendor.assessorId.email}>{vendor.assessorId.email}</span>
-                                                </div>
-                                            ) : (
-                                                <span className="text-muted-foreground italic text-xs">Unassigned</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="p-2 sm:p-3 max-w-[140px]">
-                                            <div className="flex flex-col">
-                                                <span className="text-sm truncate" title={vendor.contactName}>{vendor.contactName}</span>
-                                                <span className="text-xs text-muted-foreground truncate" title={vendor.contactEmail}>{vendor.contactEmail}</span>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label>Assessor (Optional)</Label>
+                                            <Select value={formData.assessorId} onValueChange={(val: string) => handleSelectChange('assessorId', val)}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select Assessor" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {assessors.map(user => (
+                                                        <SelectItem key={user._id} value={user._id}>
+                                                            {user.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label>Data Elements</Label>
+                                            <MultiSelect
+                                                options={dataElementOptions}
+                                                selected={formData.dataElements}
+                                                onChange={(selected) => setFormData({ ...formData, dataElements: selected })}
+                                                placeholder="Select Data Elements"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label>Risk Tier</Label>
+                                            <Select value={formData.riskTier} onValueChange={(val: string) => handleSelectChange('riskTier', val)}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select Risk Tier" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Critical">Critical</SelectItem>
+                                                    <SelectItem value="High">High</SelectItem>
+                                                    <SelectItem value="Medium">Medium</SelectItem>
+                                                    <SelectItem value="Low">Low</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label htmlFor="contactName">Vendor PoC Name *</Label>
+                                            <Input id="contactName" name="contactName" value={formData.contactName} onChange={handleChange} required />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="contactEmail">Vendor PoC Email *</Label>
+                                            <Input id="contactEmail" type="email" name="contactEmail" value={formData.contactEmail} onChange={handleChange} required />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="description">Description</Label>
+                                            <textarea
+                                                className="flex min-h-[40px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                                name="description"
+                                                value={formData.description}
+                                                onChange={handleChange}
+                                                rows={1}
+                                                style={{ height: '40px', resize: 'none' }}
+                                            />
+                                        </div>
+
+                                        <div className="space-y-2 md:col-span-2">
+                                            <Label>Tags/Labels</Label>
+                                            <TagsInput
+                                                tags={formData.tags}
+                                                onChange={(tags) => setFormData({ ...formData, tags })}
+                                                placeholder="Add tag (e.g., Critical, Cloud Provider, GDPR)"
+                                            />
+                                        </div>
+                                    </Grid>
+
+                                    {/* Contract Information Section */}
+                                    <div className="mt-4 pt-4 border-t">
+                                        <h3 className="text-sm font-semibold text-slate-700 mb-3">Contract Information</h3>
+                                        <Grid cols={2} gap={4}>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="contractValue">Contract Value ($)</Label>
+                                                <Input
+                                                    id="contractValue"
+                                                    name="contractValue"
+                                                    type="number"
+                                                    placeholder="e.g. 50000"
+                                                    value={formData.contractValue}
+                                                    onChange={handleChange}
+                                                />
                                             </div>
-                                        </TableCell>
-                                        <TableCell className="p-2 sm:p-3 text-xs max-w-[100px] truncate" title={vendor.industry}>{vendor.industry}</TableCell>
-                                        <TableCell className="p-2 sm:p-3">
-                                            <RiskBadge tier={vendor.riskTier || 'Unassessed'} />
-                                        </TableCell>
-                                        <TableCell className="p-2 sm:p-3">
-                                            <StatusBadge status={vendor.status} />
-                                        </TableCell>
-                                        <TableCell className="p-2 sm:p-3 text-right">
-                                            <div className="flex justify-end gap-2">
-                                                {(vendor.status === 'Onboarding' || vendor.status === 'Pending Onboarding') && hasRole('Administrator', 'Risk Manager') && (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        className="h-8 px-2 text-green-600 hover:text-green-700 hover:bg-green-50 border-green-200"
-                                                        title="Start Onboarding"
-                                                        onClick={() => handleStartOnboarding(vendor)}
-                                                    >
-                                                        <Loader2 className="h-3 w-3 mr-1" /> Start
-                                                    </Button>
-                                                )}
-
-                                                {hasRole('Administrator', 'Risk Manager') && (
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button size="icon" variant="ghost" className="h-8 w-8">
-                                                                <MoreVertical className="h-4 w-4" />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
-                                                            <DropdownMenuItem onClick={() => handleEdit(vendor)}>
-                                                                <Edit2 className="h-4 w-4 mr-2" />
-                                                                Edit
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem
-                                                                onClick={() => handleDelete(vendor._id)}
-                                                                className="text-destructive focus:text-destructive"
-                                                            >
-                                                                <Trash2 className="h-4 w-4 mr-2" />
-                                                                Delete
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                )}
+                                            <div className="space-y-2">
+                                                <Label htmlFor="paymentTerms">Payment Terms</Label>
+                                                <Input
+                                                    id="paymentTerms"
+                                                    name="paymentTerms"
+                                                    placeholder="e.g. Net 30, Monthly"
+                                                    value={formData.paymentTerms}
+                                                    onChange={handleChange}
+                                                />
                                             </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="contractStartDate">Start Date</Label>
+                                                <Input
+                                                    id="contractStartDate"
+                                                    name="contractStartDate"
+                                                    type="date"
+                                                    value={formData.contractStartDate}
+                                                    onChange={handleChange}
+                                                />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="contractEndDate">End Date</Label>
+                                                <Input
+                                                    id="contractEndDate"
+                                                    name="contractEndDate"
+                                                    type="date"
+                                                    value={formData.contractEndDate}
+                                                    onChange={handleChange}
+                                                />
+                                            </div>
+                                            <div className="space-y-2 md:col-span-2">
+                                                <Label htmlFor="contractRenewalDate">Renewal Date</Label>
+                                                <Input
+                                                    id="contractRenewalDate"
+                                                    name="contractRenewalDate"
+                                                    type="date"
+                                                    value={formData.contractRenewalDate}
+                                                    onChange={handleChange}
+                                                />
+                                            </div>
+                                        </Grid>
+                                    </div>
 
-            {/* Add/Edit Dialog */}
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <DialogTitle>{editingVendor ? 'Edit Vendor' : 'Add New Vendor'}</DialogTitle>
-                        <DialogDescription>
-                            Enter the details for the vendor entity.
-                        </DialogDescription>
-                    </DialogHeader>
+                                    {/* Custom Attributes Section */}
+                                    <div className="mt-4 pt-4 border-t">
+                                        <h3 className="text-sm font-semibold text-slate-700 mb-3">Custom Attributes</h3>
+                                        <CustomAttributeFields
+                                            entityType="Vendor"
+                                            values={formData.customAttributes}
+                                            onChange={(customAttributes) => setFormData({ ...formData, customAttributes })}
+                                        />
+                                    </div>
 
-                    <form onSubmit={handleSave} className="py-2">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="name">Vendor Name *</Label>
-                                <Input id="name" name="name" value={formData.name} onChange={handleChange} required />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="department">Department</Label>
-                                <Input id="department" name="department" value={formData.department} onChange={handleChange} placeholder="e.g. IT, Legal, HR" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="industry">Industry</Label>
-                                <Select value={formData.industry} onValueChange={(val: string) => handleSelectChange('industry', val)}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select Industry" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="IT Services">IT Services</SelectItem>
-                                        <SelectItem value="Cloud Provider">Cloud Provider</SelectItem>
-                                        <SelectItem value="SaaS">SaaS</SelectItem>
-                                        <SelectItem value="Financial Services">Financial Services</SelectItem>
-                                        <SelectItem value="Healthcare">Healthcare</SelectItem>
-                                        <SelectItem value="Other">Other</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                                    <DialogFooter className="mt-6">
+                                        <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+                                        <Button type="submit">{editingVendor ? 'Update' : 'Create'} Vendor</Button>
+                                    </DialogFooter>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
 
-                            <div className="space-y-2">
-                                <Label>Internal Business Owner</Label>
-                                <Select value={formData.internalOwner} onValueChange={(val: string) => handleSelectChange('internalOwner', val)}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select Internal Owner" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {internalOwners.map((user: User) => (
-                                            <SelectItem key={user._id} value={user._id}>
-                                                {user.name} ({user.role})
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Assessor (Optional)</Label>
-                                <Select value={formData.assessorId} onValueChange={(val: string) => handleSelectChange('assessorId', val)}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select Assessor" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {assessors.map(user => (
-                                            <SelectItem key={user._id} value={user._id}>
-                                                {user.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Data Elements</Label>
-                                <MultiSelect
-                                    options={dataElementOptions}
-                                    selected={formData.dataElements}
-                                    onChange={(selected) => setFormData({ ...formData, dataElements: selected })}
-                                    placeholder="Select Data Elements"
-                                />
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label htmlFor="contactName">Vendor PoC Name *</Label>
-                                <Input id="contactName" name="contactName" value={formData.contactName} onChange={handleChange} required />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="contactEmail">Vendor PoC Email *</Label>
-                                <Input id="contactEmail" type="email" name="contactEmail" value={formData.contactEmail} onChange={handleChange} required />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="description">Description</Label>
-                                <textarea
-                                    className="flex min-h-[40px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                    name="description"
-                                    value={formData.description}
-                                    onChange={handleChange}
-                                    rows={1}
-                                    style={{ height: '40px', resize: 'none' }}
-                                />
-                            </div>
-                        </div>
-
-                        <DialogFooter className="mt-6">
-                            <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-                            <Button type="submit">{editingVendor ? 'Update' : 'Create'} Vendor</Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+                    </VStack>
+                </Container>
+            </div>
 
             <ConfirmationModal
                 show={modalConfig.show}

@@ -3,11 +3,12 @@ export interface User {
     id?: string;
     name: string;
     email: string;
-    role: 'Administrator' | 'Collaborator' | 'Reviewer' | 'Assessor' | 'Business Owner' | 'Vendor' | 'Risk Manager' | 'Auditor';
+    role: 'Administrator' | 'Collaborator' | 'Reviewer' | 'Assessor' | 'Business Owner' | 'Vendor' | 'Risk Manager' | 'Auditor' | 'GlobalAdmin';
     features: string[];
     tenantId: string | { _id: string; name: string };
     vendorId?: string;
     isActive: boolean;
+    isSuperAdmin?: boolean;
     lastLogin?: string;
 }
 
@@ -22,12 +23,33 @@ export interface Vendor {
     website?: string;
     dataElements?: string[]; // Added dataElements
     riskTier?: 'Critical' | 'High' | 'Medium' | 'Low';
+    riskScore?: number; // Automated risk score (0-100)
+    tags?: string[]; // Added tags/labels
     status: 'Onboarding' | 'Pending Onboarding' | 'Active' | 'Under Review' | 'On Hold' | 'Rejected' | 'Offboarded' | 'Inherent Assessment' | 'Vendor In-Progress' | 'Completed' | 'Pending Approval';
     industry?: string;
     internalOwner?: string | User;
     businessOwnerId?: string | User;
     assessorId?: string | User;
     createdAt: string;
+    offboardedAt?: string;
+    offboardedBy?: string | User;
+    offboardingReason?: string;
+    offboardingNotes?: string;
+    offboardingStatus?: string;
+    isAutomatedArchive?: boolean;
+    lastActivityDate?: string;
+    scoringResults?: Record<string, {
+        score: number;
+        label: string;
+        color: string;
+        calculatedAt: string;
+    }>;
+    statusHistory?: Array<{
+        status: string;
+        changedBy: string | User;
+        changedAt: string;
+        reason?: string;
+    }>;
 }
 
 export interface Assessment {
@@ -44,6 +66,10 @@ export interface Assessment {
     submittedDate?: string;
     completedDate?: string;
     sentDate?: string;
+    startedDate?: string;
+    reviewStartedDate?: string;
+    reviewedBy?: string | User;
+    approvedBy?: string | User;
     invitedVendorEmail?: string;
     triggeredBy?: string;              // NEW: Parent inherent assessment ID
     triggeredAssessments?: string[];   // NEW: Child vendor assessment IDs
@@ -82,8 +108,14 @@ export interface Questionnaire {
     version?: number;
     estimatedTime?: number;
     isActive?: boolean;
-    usageType?: 'Inherent' | 'Vendor';  // NEW
-    triggerRules?: TriggerRule[];        // NEW
+    isDefault?: boolean;
+    usageType?: 'Inherent' | 'Vendor';
+    triggerRules?: TriggerRule[];
+    scoringConfig?: {
+        modelId?: string;
+        scoringMode?: 'Quantitative' | 'Qualitative';
+        formulaId?: string;
+    };
 }
 
 export interface QuestionOption {
@@ -98,6 +130,7 @@ export interface Question {
     options?: QuestionOption[];
     required?: boolean;
     isRequired?: boolean;
+    isScored?: boolean;
     weight?: number;
     helpText?: string;
     category?: string;
@@ -137,3 +170,157 @@ export interface ApiResponse<T> {
     data: T;
     message?: string;
 }
+
+// NEW: Tenant Config Types
+export interface RiskLevel {
+    _id?: string;
+    label: string;
+    value: number;
+    color: string;
+    minScore?: number;
+    maxScore?: number;
+    description?: string;
+}
+
+export interface ScoringModel {
+    _id: string;
+    name: string;
+    type: 'Quantitative' | 'Qualitative';
+    description?: string;
+    levels: RiskLevel[];
+    isDefault: boolean;
+}
+
+// Visual Formula Builder Token Types
+export interface FormulaToken {
+    id: string;
+    type: 'variable' | 'operator' | 'function' | 'value' | 'parenthesis';
+    value: string;
+    label: string;
+    color?: string;
+}
+
+export interface RiskFormula { // Formula config
+    _id: string;
+    name: string;
+    type: 'Weighted Average' | 'Max Value' | 'Sum' | 'Custom';
+    isActive?: boolean;   // New field
+    expression?: string;
+    tokens?: FormulaToken[]; // NEW: Visual token representation
+    variables?: Array<{
+        id: string;
+        type: 'Question' | 'Formula' | 'System';
+        label: string;
+    }>;
+    isVisibleOnVendorProfile?: boolean;
+    isDefault?: boolean;
+    ranges?: {
+        min: number;
+        max: number;
+        label: string;
+        color: string;
+    }[];
+}
+
+export interface TenantConfig {
+    _id: string;
+    tenantId: string;
+    scoringModels: ScoringModel[];
+    riskFormulas: RiskFormula[];
+    riskFactorWeights?: {
+        industry: number;
+        dataElements: number;
+        assessmentScore: number;
+        contractValue: number;
+        compliance: number;
+    };
+    updatedAt: string;
+}
+
+// ============================================================================= 
+// CM (Continuous Monitoring) Types
+// =============================================================================
+
+export interface CMVendor {
+    _id: string;
+    name: string;
+    primaryDomain: string;
+    description?: string;
+    tags?: string[];
+    monitoringStatus: 'active' | 'paused' | 'archived';
+    currentRiskScore?: number;
+    riskScore?: number; // Alias for UI
+    stats?: {
+        assetsDiscovered?: number;
+        lastScan?: string;
+    };
+    lastScoredAt?: string;
+    discoveredDomains?: Array<{
+        domain: string;
+        discoveredAt: string;
+    }>;
+    discoveredIps?: Array<{
+        ip: string;
+        asn?: string;
+        discoveredAt: string;
+    }>;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface CMFinding {
+    _id: string;
+    vendorId: string;
+    type: 'TECHNICAL' | 'BREACH' | 'NEWS_EVENT' | 'VULNERABILITY' | 'EXPOSURE';
+    eventCategory?: 'BREACH' | 'RANSOMWARE' | 'LAWSUIT' | 'FINANCIAL' | 'REGULATORY' | 'OTHER';
+    severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+    title: string;
+    description?: string;
+    evidenceRef?: string;
+    source?: {
+        connectorId?: string;
+        sourceName?: string;
+        sourceUrl?: string;
+        confidence?: number;
+    };
+    scoreImpact?: number;
+    status: 'OPEN' | 'RESOLVED' | 'SUPPRESSED' | 'FALSE_POSITIVE';
+    observedAt: string;
+    createdAt: string;
+    technicalDetails?: {
+        articleUrl?: string;
+        source?: string;
+        publishedDate?: string;
+        matchedKeyword?: string;
+        snippet?: string;
+        assetType?: string;
+        value?: string;
+        [key: string]: any;
+    };
+}
+
+export interface CMScore {
+    _id: string;
+    vendorId: string;
+    score: number;
+    breakdown?: {
+        technical?: number;
+        breach?: number;
+        news?: number;
+        vulnerability?: number;
+    };
+    scoreDelta?: number;
+    calculatedAt: string;
+}
+
+export interface CMConnector {
+    _id: string;
+    connectorKey: string;
+    name: string;
+    description?: string;
+    type: 'PULL_API' | 'STREAM' | 'SCRAPER' | 'FILE_FEED' | 'NEWS_MONITOR';
+    status: 'DRAFT' | 'CONFIGURED' | 'APPROVED' | 'ACTIVE' | 'DISABLED';
+    supportedTiers?: ('starter' | 'growth' | 'enterprise')[];
+    createdAt: string;
+}
+

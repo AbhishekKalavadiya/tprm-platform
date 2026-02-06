@@ -5,8 +5,9 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
+import PageHeader from '../components/PageHeader';
 import { Link } from 'react-router-dom';
-import { Plus, Send, AlertCircle, Search, ArrowDownAZ, ArrowUpZA, ArrowUpDown } from 'lucide-react';
+import { Plus, Send, AlertCircle, Search, ArrowDownAZ, ArrowUpZA, ArrowUpDown, Trash2, CheckCircle, Loader2 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Assessment, Vendor, Questionnaire } from '../types';
@@ -21,12 +22,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { cn } from '../lib/utils';
 import ConfirmationModal from '../components/ConfirmationModal';
+import { DueDateBadge } from '../components/DueDateBadge';
 import {
     TypographyH2,
     TypographyP,
     TypographyMuted,
     TypographySmall
 } from '../components/ui/typography';
+import { Container, VStack, HStack } from '../components/ui/layout';
 
 const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
     const styles: Record<string, string> = {
@@ -59,7 +62,18 @@ const Assessments: React.FC = () => {
     const [error, setError] = useState<string>('');
     const [showModal, setShowModal] = useState<boolean>(false);
     const [filterStatus, setFilterStatus] = useState<string>('all');
-    const [modalConfig, setModalConfig] = useState<any>({}); // { title, message, variant, onConfirm, showInput... }
+    const [modalConfig, setModalConfig] = useState<any>({});
+    const [cleanupLoading, setCleanupLoading] = useState<boolean>(false);
+    const [successMessage, setSuccessMessage] = useState<string>('');
+
+    // Clear success message after 3 seconds
+    useEffect(() => {
+        if (successMessage) {
+            const timer = setTimeout(() => setSuccessMessage(''), 3000);
+            return () => clearTimeout(timer);
+        }
+    }, [successMessage]);
+
     const [sortConfig, setSortConfig] = useState<{ key: string | null, direction: 'asc' | 'desc' | 'none' }>({ key: null, direction: 'none' });
 
     // Form state for new assessment
@@ -87,7 +101,6 @@ const Assessments: React.FC = () => {
                 setVendors(vendorRes.data.data.vendors);
             } catch (err) {
                 console.error('Failed to fetch vendors:', err);
-                // Don't block page load if this fails
             }
 
             // Fetch Questionnaires
@@ -197,186 +210,273 @@ const Assessments: React.FC = () => {
         }
     };
 
+    // Delete a single assessment
+    const handleDelete = async (id: string) => {
+        setModalConfig({
+            show: true,
+            title: 'Delete Assessment',
+            message: 'Are you sure you want to permanently delete this assessment? This action cannot be undone.',
+            variant: 'danger',
+            confirmText: 'Delete',
+            onConfirm: async () => {
+                try {
+                    await api.delete(`/assessments/${id}`);
+                    fetchData();
+                    handleModalClose();
+                } catch (err: any) {
+                    setError(err.response?.data?.message || 'Failed to delete assessment');
+                    handleModalClose();
+                }
+            }
+        });
+    };
+
+    // Cleanup all orphaned assessments
+    const handleCleanupOrphaned = async () => {
+        setModalConfig({
+            show: true,
+            title: 'Cleanup Orphaned Assessments',
+            message: 'This will permanently delete all assessments where the vendor has been deleted. Continue?',
+            variant: 'danger',
+            confirmText: 'Cleanup',
+            onConfirm: async () => {
+                handleModalClose(); // Close modal first
+                try {
+                    setCleanupLoading(true);
+                    setError('');
+                    const res = await api.delete('/assessments/cleanup/orphaned');
+
+                    if (res.data.data.deletedCount === 0) {
+                        setSuccessMessage('No orphaned assessments found.');
+                    } else {
+                        setSuccessMessage(`Successfully deleted ${res.data.data.deletedCount} orphaned assessments`);
+                        fetchData(); // Refresh list only if changes made
+                    }
+                } catch (err: any) {
+                    setError(err.response?.data?.message || 'Failed to cleanup orphaned assessments');
+                } finally {
+                    setCleanupLoading(false);
+                }
+            }
+        });
+    };
+
+    const handleClearFilters = () => {
+        setFilterStatus('all');
+    };
+
     const handleModalClose = () => {
         setModalConfig({ ...modalConfig, show: false });
     };
 
     return (
-        <div className="flex flex-col h-full space-y-6 overflow-hidden">
-            <div className="shrink-0 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <TypographyH2 className="border-none pb-0">Assessments</TypographyH2>
-                    <TypographyMuted>Manage and track vendor risk assessments</TypographyMuted>
-                </div>
-                {hasRole('Administrator', 'Risk Manager') && (
-                    <Button onClick={() => setShowModal(true)}>
-                        <Plus className="mr-2 h-4 w-4" /> New Assessment
-                    </Button>
-                )}
+        <div className="h-full overflow-hidden flex flex-col">
+            <Container className="py-6">
+                <PageHeader
+                    title="Assessments"
+                    subtitle="Manage and track vendor risk assessments"
+                    breadcrumbs={[{ label: 'Home' }, { label: 'Assessments' }]}
+                    actions={
+                        hasRole('Administrator', 'Risk Manager') && (
+                            <HStack gap={2}>
+                                <Button variant="outline" onClick={handleCleanupOrphaned} className="text-destructive hover:text-destructive hover:bg-destructive/10" size="sm">
+                                    <Trash2 className="mr-2 h-4 w-4" /> Cleanup Orphaned
+                                </Button>
+                                <Button onClick={() => setShowModal(true)} size="sm">
+                                    <Plus className="mr-2 h-4 w-4" /> New Assessment
+                                </Button>
+                            </HStack>
+                        )
+                    }
+                />
+            </Container>
+
+            <div className="flex-1 overflow-hidden flex flex-col min-h-0">
+                <Container className="pb-6 h-full flex flex-col">
+                    <VStack gap={6} className="h-full">
+                        {error && (
+                            <div className="shrink-0 bg-destructive/15 text-destructive p-3 rounded-md border border-destructive/20 text-sm font-medium flex items-center gap-2">
+                                <AlertCircle className="h-4 w-4" /> {error}
+                            </div>
+                        )}
+
+                        {successMessage && (
+                            <div className="shrink-0 bg-green-50 text-green-700 p-3 rounded-md border border-green-200 text-sm font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+                                <CheckCircle className="h-4 w-4" /> {successMessage}
+                            </div>
+                        )}
+
+                        {/* Filter */}
+                        <Card className="shrink-0">
+                            <CardContent className="p-4 flex items-center gap-4">
+                                <div className="grid w-full max-w-sm items-center gap-1.5">
+                                    <Label htmlFor="status-filter">Filter by Status</Label>
+                                    <Select value={filterStatus} onValueChange={setFilterStatus}>
+                                        <SelectTrigger id="status-filter" className="w-[180px]">
+                                            <SelectValue placeholder="All Statuses" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All Statuses</SelectItem>
+                                            <SelectItem value="Draft">Draft</SelectItem>
+                                            <SelectItem value="Sent">Sent</SelectItem>
+                                            <SelectItem value="In Progress">In Progress</SelectItem>
+                                            <SelectItem value="Submitted">Submitted</SelectItem>
+                                            <SelectItem value="Approved">Approved</SelectItem>
+                                            <SelectItem value="Rejected">Rejected</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {(filterStatus !== 'all') && (
+                                    <Button
+                                        variant="ghost"
+                                        onClick={handleClearFilters}
+                                        className="h-10 px-3 text-muted-foreground hover:text-destructive transition-colors"
+                                    >
+                                        Clear Filters
+                                    </Button>
+                                )}
+                            </CardContent>
+                        </Card>
+
+                        {/* Assessments Table */}
+                        <Card className="flex-1 overflow-hidden flex flex-col min-h-0">
+                            <CardContent className="p-0 flex-1 overflow-auto relative">
+                                <Table>
+                                    <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
+                                        <TableRow>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('name')}>
+                                                <div className="flex items-center gap-1">
+                                                    Assessment Name
+                                                    <SortIcon columnKey="name" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('vendor')}>
+                                                <div className="flex items-center gap-1">
+                                                    Vendor
+                                                    <SortIcon columnKey="vendor" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('questionnaire')}>
+                                                <div className="flex items-center gap-1">
+                                                    Questionnaire
+                                                    <SortIcon columnKey="questionnaire" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('status')}>
+                                                <div className="flex items-center gap-1">
+                                                    Status
+                                                    <SortIcon columnKey="status" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('dueDate')}>
+                                                <div className="flex items-center gap-1">
+                                                    Due Date
+                                                    <SortIcon columnKey="dueDate" />
+                                                </div>
+                                            </TableHead>
+                                            <TableHead className="text-right">Actions</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {loading ? (
+                                            <TableRow>
+                                                <TableCell colSpan={6} className="text-center h-24">Loading...</TableCell>
+                                            </TableRow>
+                                        ) : assessments.length === 0 ? (
+                                            <TableRow>
+                                                <TableCell colSpan={6} className="text-center h-24">
+                                                    <TypographyMuted>No assessments found.</TypographyMuted>
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : (
+                                            sortedAssessments.map(assessment => (
+                                                <TableRow key={assessment._id}>
+                                                    <TableCell>
+                                                        <div className="font-medium">
+                                                            <Link to={`/assessments/${assessment._id}`} className="hover:underline hover:text-primary">
+                                                                {assessment.name}
+                                                            </Link>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>{(assessment.vendorId && typeof assessment.vendorId === 'object' ? assessment.vendorId.name : 'Deleted Vendor')}</TableCell>
+                                                    <TableCell>{(assessment.questionnaireId && typeof assessment.questionnaireId === 'object' ? assessment.questionnaireId.title : 'N/A')}</TableCell>
+                                                    <TableCell><StatusBadge status={assessment.status} /></TableCell>
+                                                    <TableCell>
+                                                        <DueDateBadge dueDate={assessment.dueDate} />
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <div className="flex justify-end gap-1">
+                                                            {assessment.status === 'Draft' && hasRole('Administrator', 'Risk Manager') && (
+                                                                <Button size="sm" variant="outline" onClick={() => handleSend(assessment._id)} title="Send to Vendor">
+                                                                    <Send className="h-4 w-4 mr-1" /> Send
+                                                                </Button>
+                                                            )}
+                                                            {hasRole('Administrator', 'Risk Manager') && (
+                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(assessment._id)} title="Delete Assessment">
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                </Button>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+
+                        {/* New Assessment Dialog */}
+                        <Dialog open={showModal} onOpenChange={setShowModal}>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Create New Assessment</DialogTitle>
+                                </DialogHeader>
+                                <form onSubmit={handleCreate}>
+                                    <div className="grid gap-4 py-4">
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="name">Assessment Name *</Label>
+                                            <Input id="name" name="name" value={formData.name} onChange={handleChange} required placeholder="e.g., Annual Security Review 2025" />
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="vendor">Select Vendor *</Label>
+                                            <Select onValueChange={(val: string) => handleSelectChange('vendorId', val)} required>
+                                                <SelectTrigger id="vendor">
+                                                    <SelectValue placeholder="Choose a vendor..." />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {vendors.map(v => <SelectItem key={v._id} value={v._id}>{v.name}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="questionnaire">Select Questionnaire *</Label>
+                                            <Select onValueChange={(val: string) => handleSelectChange('questionnaireId', val)} required>
+                                                <SelectTrigger id="questionnaire">
+                                                    <SelectValue placeholder="Choose a questionnaire..." />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {questionnaires.map(q => <SelectItem key={q._id} value={q._id}>{q.title}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="dueDate">Due Date *</Label>
+                                            <Input type="date" id="dueDate" name="dueDate" value={formData.dueDate} onChange={handleChange} required min={new Date().toISOString().split('T')[0]} />
+                                        </div>
+                                    </div>
+                                    <DialogFooter>
+                                        <Button type="button" variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
+                                        <Button type="submit">Create Assessment</Button>
+                                    </DialogFooter>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
+
+                    </VStack>
+                </Container>
             </div>
-
-            {error && (
-                <div className="bg-destructive/15 text-destructive p-3 rounded-md border border-destructive/20 text-sm font-medium flex items-center gap-2">
-                    <AlertCircle className="h-4 w-4" /> {error}
-                </div>
-            )}
-
-            {/* Filter */}
-            <Card>
-                <CardContent className="p-4 flex items-center gap-4">
-                    <div className="grid w-full max-w-sm items-center gap-1.5">
-                        <Label htmlFor="status-filter">Filter by Status</Label>
-                        <Select value={filterStatus} onValueChange={setFilterStatus}>
-                            <SelectTrigger id="status-filter" className="w-[180px]">
-                                <SelectValue placeholder="All Statuses" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All Statuses</SelectItem>
-                                <SelectItem value="Draft">Draft</SelectItem>
-                                <SelectItem value="Sent">Sent</SelectItem>
-                                <SelectItem value="In Progress">In Progress</SelectItem>
-                                <SelectItem value="Submitted">Submitted</SelectItem>
-                                <SelectItem value="Approved">Approved</SelectItem>
-                                <SelectItem value="Rejected">Rejected</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* Assessments Table */}
-            <Card className="flex-1 overflow-hidden flex flex-col min-h-0">
-                <CardContent className="p-0 flex-1 overflow-auto relative">
-                    <Table>
-                        <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
-                            <TableRow>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('name')}>
-                                    <div className="flex items-center gap-1">
-                                        Assessment Name
-                                        <SortIcon columnKey="name" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('vendor')}>
-                                    <div className="flex items-center gap-1">
-                                        Vendor
-                                        <SortIcon columnKey="vendor" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('questionnaire')}>
-                                    <div className="flex items-center gap-1">
-                                        Questionnaire
-                                        <SortIcon columnKey="questionnaire" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('status')}>
-                                    <div className="flex items-center gap-1">
-                                        Status
-                                        <SortIcon columnKey="status" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('dueDate')}>
-                                    <div className="flex items-center gap-1">
-                                        Due Date
-                                        <SortIcon columnKey="dueDate" />
-                                    </div>
-                                </TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {loading ? (
-                                <TableRow>
-                                    <TableCell colSpan={6} className="text-center h-24">Loading...</TableCell>
-                                </TableRow>
-                            ) : assessments.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={6} className="text-center h-24">
-                                        <TypographyMuted>No assessments found.</TypographyMuted>
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                sortedAssessments.map(assessment => (
-                                    <TableRow key={assessment._id}>
-                                        <TableCell>
-                                            <div className="font-medium">
-                                                <Link to={`/assessments/${assessment._id}`} className="hover:underline hover:text-primary">
-                                                    {assessment.name}
-                                                </Link>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>{(typeof assessment.vendorId === 'object' ? assessment.vendorId.name : 'N/A')}</TableCell>
-                                        <TableCell>{(typeof assessment.questionnaireId === 'object' ? assessment.questionnaireId.title : 'N/A')}</TableCell>
-                                        <TableCell><StatusBadge status={assessment.status} /></TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center gap-2">
-                                                {new Date(assessment.dueDate).toLocaleDateString()}
-                                                {new Date(assessment.dueDate) < new Date() &&
-                                                    !['Approved', 'Rejected', 'Closed', 'Completed'].includes(assessment.status) && (
-                                                        <Badge variant="destructive" className="text-[10px] px-1 py-0 h-5">Overdue</Badge>
-                                                    )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            {assessment.status === 'Draft' && hasRole('Administrator', 'Risk Manager') && (
-                                                <Button size="sm" variant="outline" onClick={() => handleSend(assessment._id)} title="Send to Vendor">
-                                                    <Send className="h-4 w-4 mr-1" /> Send
-                                                </Button>
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-
-            {/* New Assessment Dialog */}
-            <Dialog open={showModal} onOpenChange={setShowModal}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Create New Assessment</DialogTitle>
-                    </DialogHeader>
-                    <form onSubmit={handleCreate}>
-                        <div className="grid gap-4 py-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Assessment Name *</Label>
-                                <Input id="name" name="name" value={formData.name} onChange={handleChange} required placeholder="e.g., Annual Security Review 2025" />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="vendor">Select Vendor *</Label>
-                                <Select onValueChange={(val: string) => handleSelectChange('vendorId', val)} required>
-                                    <SelectTrigger id="vendor">
-                                        <SelectValue placeholder="Choose a vendor..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {vendors.map(v => <SelectItem key={v._id} value={v._id}>{v.name}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="questionnaire">Select Questionnaire *</Label>
-                                <Select onValueChange={(val: string) => handleSelectChange('questionnaireId', val)} required>
-                                    <SelectTrigger id="questionnaire">
-                                        <SelectValue placeholder="Choose a questionnaire..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {questionnaires.map(q => <SelectItem key={q._id} value={q._id}>{q.title}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="dueDate">Due Date *</Label>
-                                <Input type="date" id="dueDate" name="dueDate" value={formData.dueDate} onChange={handleChange} required min={new Date().toISOString().split('T')[0]} />
-                            </div>
-                        </div>
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
-                            <Button type="submit">Create Assessment</Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
 
             <ConfirmationModal
                 show={modalConfig.show}

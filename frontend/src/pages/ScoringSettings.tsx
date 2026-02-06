@@ -1,0 +1,745 @@
+/**
+ * =============================================================================
+ * Scoring Settings Page
+ * =============================================================================
+ * Allows Tenant Admins to configure:
+ * 1. Formulations (Weighted Average, etc.) with Ranges
+ * 2. View Reference Risk Scale
+ */
+
+import React, { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
+import api from '../services/api';
+import { TenantConfig, RiskFormula, FormulaToken } from '../types';
+import { useToast } from '../context/ToastContext';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Plus, Trash2, Save, Edit2, ChevronRight, Loader2 } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Link } from 'react-router-dom';
+import { TypographyH1, TypographyH2, TypographyMuted } from '../components/ui/typography';
+import { FormulaBuilder, FormulaValidator } from '../components/FormulaBuilder';
+import { createToken, expressionToTokens, tokensToExpression } from '../utils/formulaParser';
+import { Container, Grid, VStack, HStack } from '../components/ui/layout';
+import ConfirmationModal from '../components/ConfirmationModal';
+
+interface ScoringSettingsProps {
+    embedded?: boolean;
+}
+
+export interface ScoringSettingsRef {
+    createNewFormula: () => void;
+}
+
+const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ embedded = false }, ref) => {
+    const { showToast } = useToast();
+    const [loading, setLoading] = useState(true);
+    const [config, setConfig] = useState<TenantConfig | null>(null);
+    const [activeTab, setActiveTab] = useState(embedded ? 'formulas' : 'weights');
+
+    const [editingFormula, setEditingFormula] = useState<RiskFormula | null>(null);
+    const [isNewFormula, setIsNewFormula] = useState(false);
+    // State for Inherent Questions
+    const [inherentQuestions, setInherentQuestions] = useState<any[]>([]);
+
+    const [deleteConfirmation, setDeleteConfirmation] = useState<{
+        show: boolean;
+        formulaId: string | null;
+        name: string;
+    }>({ show: false, formulaId: null, name: '' });
+
+    useEffect(() => {
+        fetchConfig();
+        fetchInherentQuestions();
+    }, []);
+
+    const fetchInherentQuestions = async () => {
+        try {
+            const res = await api.get('/questionnaires?usageType=Inherent&isActive=true');
+            if (res.data && res.data.data && res.data.data.questionnaires) {
+                const allQuestions = res.data.data.questionnaires.flatMap((q: any) =>
+                    (q.questions || []).map((qst: any) => ({
+                        ...qst,
+                        questionnaireTitle: q.title
+                    }))
+                );
+                setInherentQuestions(allQuestions);
+            }
+        } catch (err) {
+            console.error('Failed to fetch inherent questions', err);
+        }
+    };
+
+
+    const fetchConfig = async () => {
+        try {
+            setLoading(true);
+            const res = await api.get('/tenant-config');
+            setConfig(res.data.data);
+        } catch (err) {
+            console.error(err);
+            showToast('Failed to load settings', 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleSaveFormula = async () => {
+        if (!config || !editingFormula) return;
+
+        // Validation
+        if (!editingFormula.name) {
+            showToast('Formula name is required', 'error');
+            return;
+        }
+
+        try {
+            let updatedFormulas = [...(config.riskFormulas || [])];
+
+            // Prepare formula for save - remove temporary _id for new formulas
+            const formulaToSave = { ...editingFormula };
+            if (isNewFormula) {
+                // Remove the temporary _id so MongoDB generates a proper ObjectId
+                delete (formulaToSave as any)._id;
+                updatedFormulas.push(formulaToSave);
+            } else {
+                const index = updatedFormulas.findIndex(f => f._id === editingFormula._id);
+                if (index !== -1) updatedFormulas[index] = formulaToSave;
+            }
+
+            const res = await api.put('/tenant-config/formulas', { riskFormulas: updatedFormulas });
+            setConfig(prev => prev ? { ...prev, riskFormulas: res.data.data.riskFormulas } : null);
+            setEditingFormula(null);
+            setIsNewFormula(false);
+            showToast('Formula saved successfully', 'success');
+        } catch (err: any) {
+            console.error('Save formula error:', err);
+            showToast('Failed to save formula', 'error');
+        }
+    };
+
+    const handleSaveWeights = async () => {
+        if (!config || !config.riskFactorWeights) return;
+        try {
+            await api.put('/tenant-config/weights', { riskFactorWeights: config.riskFactorWeights });
+            showToast('Risk factor weights updated successfully', 'success');
+        } catch (err) {
+            console.error('Save weights error:', err);
+            showToast('Failed to save weights', 'error');
+        }
+    };
+
+    const updateWeight = (factor: string, value: number) => {
+        setConfig(prev => {
+            if (!prev) return null;
+            return {
+                ...prev,
+                riskFactorWeights: {
+                    ...(prev.riskFactorWeights || {
+                        industry: 20,
+                        dataElements: 25,
+                        assessmentScore: 30,
+                        contractValue: 15,
+                        compliance: 10
+                    }),
+                    [factor]: value
+                }
+            };
+        });
+    };
+
+    const handleSaveLevels = async () => {
+        if (!config || !config.scoringModels || config.scoringModels.length === 0) return;
+        try {
+            await api.put('/tenant-config/scoring', { scoringModels: config.scoringModels });
+            showToast('Risk level configurations updated successfully', 'success');
+        } catch (err) {
+            console.error('Save levels error:', err);
+            showToast('Failed to save risk levels', 'error');
+        }
+    };
+
+    const updateLevel = (index: number, field: string, value: any) => {
+        setConfig(prev => {
+            if (!prev || !prev.scoringModels || prev.scoringModels.length === 0) return null;
+            const updatedModels = [...prev.scoringModels];
+            const defaultModel = { ...(updatedModels.find(m => m.isDefault) || updatedModels[0]) };
+            const updatedLevels = [...(defaultModel.levels || [])];
+            updatedLevels[index] = { ...updatedLevels[index], [field]: value };
+            defaultModel.levels = updatedLevels;
+
+            const modelIndex = updatedModels.findIndex(m => m.isDefault) || 0;
+            updatedModels[modelIndex] = defaultModel;
+
+            return { ...prev, scoringModels: updatedModels };
+        });
+    };
+
+    const createNewFormula = () => {
+        const newFormula: RiskFormula = {
+            _id: Date.now().toString(),
+            name: 'New Formula',
+            type: 'Custom',
+            expression: '',
+            tokens: [],
+            isActive: true, // Default active
+            ranges: [
+                { min: 0, max: 1, label: 'Low', color: '#10b981' },
+                { min: 1.1, max: 2, label: 'Medium', color: '#3b82f6' },
+                { min: 2.1, max: 3, label: 'High', color: '#f59e0b' },
+                { min: 3.1, max: 4, label: 'Very High', color: '#ef4444' },
+                { min: 4.1, max: 5, label: 'Critical', color: '#dc2626' }
+            ],
+            isDefault: false
+        };
+        setEditingFormula(newFormula);
+        setIsNewFormula(true);
+    };
+
+    useImperativeHandle(ref, () => ({
+        createNewFormula
+    }));
+
+    const handleToggleActive = async (formula: RiskFormula) => {
+        if (!config) return;
+        try {
+            const updatedFormulas = config.riskFormulas.map(f =>
+                f._id === formula._id ? { ...f, isActive: !f.isActive } : f
+            );
+
+            const res = await api.put('/tenant-config/formulas', { riskFormulas: updatedFormulas });
+            setConfig(prev => prev ? { ...prev, riskFormulas: res.data.data.riskFormulas } : null);
+            showToast(`Formula marked as ${!formula.isActive ? 'Active' : 'Inactive'}`, 'success');
+        } catch (err) {
+            console.error('Toggle error:', err);
+            showToast('Failed to update status', 'error');
+        }
+    };
+
+    const handleDeleteFormula = (id: string, name?: string) => {
+        setDeleteConfirmation({
+            show: true,
+            formulaId: id,
+            name: name || 'Formula'
+        });
+    };
+
+    const confirmDeleteFormula = async () => {
+        if (!config || !deleteConfirmation.formulaId) return;
+
+        try {
+            const id = deleteConfirmation.formulaId;
+            const updatedFormulas = config.riskFormulas.filter(f => f._id !== id);
+
+            const res = await api.put('/tenant-config/formulas', { riskFormulas: updatedFormulas });
+            setConfig(prev => prev ? { ...prev, riskFormulas: res.data.data.riskFormulas } : null);
+
+            // If editing this one, close editor
+            if (editingFormula?._id === id) {
+                setEditingFormula(null);
+                setIsNewFormula(false);
+            }
+
+            showToast('Formula deleted', 'success');
+        } catch (err) {
+            console.error('Delete error:', err);
+            showToast('Failed to delete formula', 'error');
+        } finally {
+            setDeleteConfirmation({ show: false, formulaId: null, name: '' });
+        }
+    };
+
+    const renderFormulaEditor = () => {
+        if (!editingFormula) return null;
+
+        const addRange = () => {
+            setEditingFormula(prev => {
+                if (!prev) return null;
+                // Auto-increment logic for convenience
+                const lastRange = (prev.ranges || [])[(prev.ranges || []).length - 1];
+                const newMin = lastRange ? lastRange.max : 0;
+                const newMax = newMin + 1;
+                return { ...prev, ranges: [...(prev.ranges || []), { min: newMin, max: newMax, label: 'New Level', color: '#3b82f6' }] };
+            });
+        };
+
+        const updateRange = (index: number, field: string, value: any) => {
+            setEditingFormula(prev => {
+                if (!prev) return null;
+                const ranges = [...(prev.ranges || [])];
+                ranges[index] = { ...ranges[index], [field]: value };
+                return { ...prev, ranges };
+            });
+        };
+
+        const removeRange = (index: number) => {
+            setEditingFormula(prev => {
+                if (!prev) return null;
+                const ranges = [...(prev.ranges || [])];
+                ranges.splice(index, 1);
+                return { ...prev, ranges };
+            });
+        };
+
+        return (
+            <div className="space-y-4 border p-4 rounded-md">
+                <div className="flex justify-between items-center">
+                    <TypographyH2 className="text-lg">Score Ranges</TypographyH2>
+                    <Button size="sm" variant="outline" onClick={addRange}><Plus className="h-4 w-4 mr-2" /> Add Range</Button>
+                </div>
+                <div className="space-y-3">
+                    <div className="grid grid-cols-12 gap-2 text-sm font-medium text-muted-foreground px-2">
+                        <div className="col-span-1">Color</div>
+                        <div className="col-span-3">Score Range (Min - Max)</div>
+                        <div className="col-span-7">Label</div>
+                        <div className="col-span-1"></div>
+                    </div>
+                    {(editingFormula.ranges || []).map((r, i) => (
+                        <div key={i} className="grid grid-cols-12 gap-2 items-center p-2 bg-secondary/20 rounded border">
+                            <div className="col-span-1 flex items-center justify-center">
+                                <Input
+                                    type="color"
+                                    className="h-9 w-14 p-1 cursor-pointer"
+                                    value={r.color || '#808080'}
+                                    onChange={e => updateRange(i, 'color', e.target.value)}
+                                    title="Pick Color"
+                                />
+                            </div>
+
+                            <div className="col-span-3 flex items-center gap-1">
+                                <input
+                                    type="number"
+                                    className="h-8 w-16 text-center text-sm border rounded-md px-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    placeholder="Min"
+                                    value={r.min ?? ''}
+                                    onChange={e => updateRange(i, 'min', parseFloat(e.target.value) || 0)}
+                                />
+                                <span className="text-muted-foreground">-</span>
+                                <input
+                                    type="number"
+                                    className="h-8 w-16 text-center text-sm border rounded-md px-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    placeholder="Max"
+                                    value={r.max ?? ''}
+                                    onChange={e => updateRange(i, 'max', parseFloat(e.target.value) || 0)}
+                                />
+                            </div>
+
+                            <div className="col-span-7">
+                                <Input className="h-8" placeholder="Label (e.g. Critical)" value={r.label} onChange={e => updateRange(i, 'label', e.target.value)} />
+                            </div>
+
+                            <div className="col-span-1 flex justify-end">
+                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => removeRange(i)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+    };
+
+    // if (loading) return <div className="p-10">Loading settings...</div>; // Removed for non-blocking render
+
+    // Formula Builder UI - Insert variable as token
+    const insertVariable = (variableId: string, label: string) => {
+        if (!editingFormula) return;
+
+        // Create new token for the variable
+        const newToken = createToken('variable', variableId, variableId);
+
+        // Get existing tokens or convert from expression
+        const existingTokens = editingFormula.tokens ||
+            (editingFormula.expression ? expressionToTokens(editingFormula.expression) : []);
+
+        const newTokens = [...existingTokens, newToken];
+
+        // Track variable usage
+        const newVariables = [...(editingFormula.variables || [])];
+        if (!newVariables.find(v => v.id === variableId)) {
+            newVariables.push({ id: variableId, type: 'System', label });
+        }
+
+        setEditingFormula({
+            ...editingFormula,
+            tokens: newTokens,
+            expression: tokensToExpression(newTokens),
+            variables: newVariables
+        });
+    };
+
+    if (editingFormula) {
+        return (
+            <div className="space-y-6 container mx-auto py-8 max-w-5xl">
+                <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                        <Button variant="outline" onClick={() => { setEditingFormula(null); setIsNewFormula(false); }}>Cancel</Button>
+                        <TypographyH1>Edit Formula</TypographyH1>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    {/* Main Editor */}
+                    <div className="lg:col-span-2 space-y-6">
+                        <Card>
+                            <CardHeader><CardTitle>Formula Logic</CardTitle></CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label>Formula Name</Label>
+                                    <Input
+                                        value={editingFormula.name}
+                                        onChange={e => setEditingFormula({ ...editingFormula, name: e.target.value })}
+                                        placeholder="e.g., Total Vendor Risk Score"
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label>Formula Expression</Label>
+                                    <FormulaBuilder
+                                        tokens={editingFormula.tokens || []}
+                                        onTokensChange={(newTokens) => {
+                                            console.log('[ScoringSettings] Tokens changed:', newTokens.length);
+                                            setEditingFormula(prev => prev ? {
+                                                ...prev,
+                                                tokens: newTokens,
+                                                expression: tokensToExpression(newTokens)
+                                            } : null);
+                                        }}
+                                    />
+                                    <FormulaValidator
+                                        tokens={editingFormula.tokens || []}
+                                        sampleValues={{
+                                            'SumInherentScore': 10,
+                                            'TotalInherent': 3,
+                                            'QuestionnaireScore': 2.5
+                                        }}
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader><CardTitle>Output Output Scoring Ranges</CardTitle></CardHeader>
+                            <CardContent>
+                                {renderFormulaEditor()}
+                            </CardContent>
+                        </Card>
+
+                        <div className="flex justify-end">
+                            <Button onClick={handleSaveFormula} size="lg"><Save className="mr-2 h-4 w-4" /> Save Formula</Button>
+                        </div>
+                    </div>
+
+                    {/* Sidebar: Variable Picker */}
+                    <div className="lg:col-span-1">
+                        <Card className="h-full">
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base">Variables</CardTitle>
+                                <CardDescription>Select metrics to use</CardDescription>
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                <Tabs defaultValue="system" className="w-full">
+                                    <TabsList className="w-full flex border-b bg-transparent p-0">
+                                        <TabsTrigger value="system" className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 pt-2 text-xs sm:text-sm text-muted-foreground data-[state=active]:text-primary">System</TabsTrigger>
+                                        <TabsTrigger value="questions" className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 pt-2 text-xs sm:text-sm text-muted-foreground data-[state=active]:text-primary">Questions</TabsTrigger>
+                                        <TabsTrigger value="formulas" className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 pt-2 text-xs sm:text-sm text-muted-foreground data-[state=active]:text-primary">Formulas</TabsTrigger>
+                                    </TabsList>
+
+                                    <div className="p-4 space-y-2">
+                                        <TabsContent value="system" className="mt-0 space-y-2">
+                                            <TypographyMuted className="text-xs italic mb-2">System Variables</TypographyMuted>
+                                            <Button variant="outline" className="w-full justify-start font-mono text-xs h-8" onClick={() => insertVariable('SumInherentScore', 'Sum of Inherent Scores')}>
+                                                <Plus className="h-3 w-3 mr-2 text-muted-foreground" /> [SumInherentScore]
+                                            </Button>
+                                            <Button variant="outline" className="w-full justify-start font-mono text-xs h-8" onClick={() => insertVariable('TotalInherent', 'Total Inherent Risk')}>
+                                                <Plus className="h-3 w-3 mr-2 text-muted-foreground" /> [TotalInherent]
+                                            </Button>
+                                            <Button variant="outline" className="w-full justify-start font-mono text-xs h-8" onClick={() => insertVariable('QuestionnaireScore', 'Questionnaire Score')}>
+                                                <Plus className="h-3 w-3 mr-2 text-muted-foreground" /> [QuestionnaireScore]
+                                            </Button>
+                                            <div className="mt-3 p-2 bg-blue-50 rounded text-xs text-blue-700">
+                                                <strong>SumInherentScore</strong>: Sum of all inherent question scores (0-5 each, unanswered = 0)
+                                            </div>
+                                        </TabsContent>
+
+                                        <TabsContent value="questions" className="mt-0 space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                                            <TypographyMuted className="text-xs italic mb-2">Inherent Risk Questions</TypographyMuted>
+                                            {inherentQuestions.length > 0 ? (
+                                                inherentQuestions.map((q, idx) => (
+                                                    <Button
+                                                        key={`${q.questionId}-${idx}`}
+                                                        variant="outline"
+                                                        className="w-full justify-start font-mono text-xs h-auto py-2 whitespace-normal text-left"
+                                                        onClick={() => insertVariable(q.questionId, q.text ? q.text.substring(0, 30) + '...' : 'Question')}
+                                                        title={q.text}
+                                                    >
+                                                        <Plus className="h-3 w-3 mr-2 text-muted-foreground shrink-0" />
+                                                        <span className="truncate">[{q.questionId}] {q.text}</span>
+                                                    </Button>
+                                                ))
+                                            ) : (
+                                                <div className="text-xs text-muted-foreground p-2 border border-dashed rounded">
+                                                    No Inherent Risk questionnaires found. Creates one with usage type 'Inherent' to see questions here.
+                                                </div>
+                                            )}
+                                        </TabsContent>
+
+                                        <TabsContent value="formulas" className="mt-0 space-y-2">
+                                            <TypographyMuted className="text-xs italic mb-2">Other Active Formulas</TypographyMuted>
+                                            {config?.riskFormulas?.filter(f => f._id !== editingFormula._id).map(f => (
+                                                <Button key={f._id} variant="outline" className="w-full justify-start font-mono text-xs h-8 truncate" onClick={() => insertVariable(f._id, f.name)}>
+                                                    <Plus className="h-3 w-3 mr-2 text-muted-foreground" /> [{f.name}]
+                                                </Button>
+                                            ))}
+                                            {(!config?.riskFormulas || config.riskFormulas.length <= 1) && (
+                                                <div className="text-xs text-muted-foreground">No other formulas available.</div>
+                                            )}
+                                        </TabsContent>
+                                    </div>
+                                </Tabs>
+                            </CardContent>
+                        </Card>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    const MainContent = (
+        <React.Fragment>
+            {!embedded && (
+                <Container className={!embedded ? "py-6" : ""}>
+                    <div className="flex flex-col gap-1 mb-4">
+                        <div className="flex items-center gap-2 mb-1">
+                            <div className="flex items-center text-xs text-muted-foreground">
+                                <Link to="/settings" className="hover:text-slate-900 transition-colors">Settings</Link>
+                                <ChevronRight className="h-3 w-3 mx-1" />
+                                <span className="font-medium text-foreground">Risk Scoring</span>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <h1 className="text-xl font-bold text-slate-900 tracking-tight">Risk Scoring</h1>
+                                <p className="text-sm text-muted-foreground mt-0.5">Manage risk calculation formulas</p>
+                            </div>
+                            {/* Standard Risk Scale Legend */}
+                            <div className="flex gap-2 text-xs">
+                                <div className="px-2 py-1 bg-gray-200 rounded text-gray-800">0: Zero</div>
+                                <div className="px-2 py-1 bg-green-100 rounded text-green-800">1: Low</div>
+                                <div className="px-2 py-1 bg-yellow-100 rounded text-yellow-800">2: Medium</div>
+                                <div className="px-2 py-1 bg-red-100 rounded text-red-800">3: High</div>
+                                <div className="px-2 py-1 bg-red-500 rounded text-white">4: V. High</div>
+                                <div className="px-2 py-1 bg-red-900 rounded text-white">5: Critical</div>
+                            </div>
+                        </div>
+                    </div>
+                </Container>
+            )}
+
+            <Container className={embedded ? "p-0" : "pb-8"}>
+                {loading ? (
+                    <div className="flex-1 flex items-center justify-center min-h-[200px] text-muted-foreground">
+                        <Loader2 className="mr-2 h-6 w-6 animate-spin" /> Loading settings...
+                    </div>
+                ) : (
+                    <Tabs value={activeTab} onValueChange={setActiveTab}>
+                        {!embedded && (
+                            <TabsList>
+                                <TabsTrigger value="weights">Standard Weights</TabsTrigger>
+                                <TabsTrigger value="levels">Risk Levels</TabsTrigger>
+                            </TabsList>
+                        )}
+
+                        {!embedded && (
+                            <TabsContent value="levels" className="mt-6 space-y-6">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Global Risk Tiers & Ranges</CardTitle>
+                                        <CardDescription>
+                                            Configure the risk tiers used across the platform and the score ranges that define them.
+                                        </CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-6">
+                                        <div className="space-y-4">
+                                            <div className="grid grid-cols-12 gap-2 text-sm font-medium text-muted-foreground px-2">
+                                                <div className="col-span-1">Color</div>
+                                                <div className="col-span-3">Score Range (Min - Max)</div>
+                                                <div className="col-span-8">Label</div>
+                                            </div>
+                                            {((config?.scoringModels?.[0]?.levels) || []).map((level, i) => (
+                                                <div key={i} className="grid grid-cols-12 gap-2 items-center p-3 bg-slate-50 rounded border">
+                                                    <div className="col-span-1 flex items-center justify-center">
+                                                        <Input
+                                                            type="color"
+                                                            className="h-9 w-14 p-1 cursor-pointer"
+                                                            value={level.color || '#808080'}
+                                                            onChange={e => updateLevel(i, 'color', e.target.value)}
+                                                        />
+                                                    </div>
+                                                    <div className="col-span-3 flex items-center gap-2">
+                                                        <Input
+                                                            type="number"
+                                                            className="h-8 w-16 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                            value={level.minScore ?? ''}
+                                                            onChange={e => updateLevel(i, 'minScore', parseInt(e.target.value) || 0)}
+                                                        />
+                                                        <span className="text-muted-foreground">-</span>
+                                                        <Input
+                                                            type="number"
+                                                            className="h-8 w-16 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                            value={level.maxScore ?? ''}
+                                                            onChange={e => updateLevel(i, 'maxScore', parseInt(e.target.value) || 0)}
+                                                        />
+                                                    </div>
+                                                    <div className="col-span-8 flex gap-2">
+                                                        <Input
+                                                            className="h-8 flex-1"
+                                                            value={level.label}
+                                                            onChange={e => updateLevel(i, 'label', e.target.value)}
+                                                        />
+                                                        <Input
+                                                            type="number"
+                                                            className="h-8 w-16 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                            title="Numeric Value (1-5)"
+                                                            value={level.value ?? ''}
+                                                            onChange={e => updateLevel(i, 'value', parseInt(e.target.value) || 0)}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <div className="flex justify-end pt-4 border-t">
+                                            <Button onClick={handleSaveLevels}>
+                                                <Save className="mr-2 h-4 w-4" /> Save Risk Levels
+                                            </Button>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </TabsContent>
+                        )}
+
+                        {!embedded && (
+                            <TabsContent value="weights" className="mt-6 space-y-6">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Standard Risk Factor Weights</CardTitle>
+                                        <CardDescription>
+                                            Define how much each core factor contributes to the "Legacy" Master Risk Score.
+                                            The total weight does not need to equal 100, as it calculates a weighted average.
+                                        </CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-6">
+                                        <Grid cols={2} gap={6}>
+                                            {[
+                                                { id: 'industry', label: 'Industry Risk', desc: 'Risk based on vendor industry category' },
+                                                { id: 'dataElements', label: 'Data Sensitivity', desc: 'Risk based on types of data handled (PII, etc.)' },
+                                                { id: 'assessmentScore', label: 'Assessment Performance', desc: 'Risk based on the latest completed assessment score' },
+                                                { id: 'contractValue', label: 'Contract Value', desc: 'Risk based on the total dollar value of the contract' },
+                                                { id: 'compliance', label: 'Compliance Status', desc: 'Risk reduction based on certifications (SOC2, ISO, etc.)' }
+                                            ].map(factor => (
+                                                <div key={factor.id} className="space-y-2 p-3 border rounded-md bg-slate-50">
+                                                    <div className="flex justify-between items-center">
+                                                        <Label className="font-semibold text-sm">{factor.label}</Label>
+                                                        <div className="flex items-center gap-2">
+                                                            <Input
+                                                                type="number"
+                                                                className="w-16 h-8 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                value={config?.riskFactorWeights?.[factor.id as keyof typeof config.riskFactorWeights] ?? 0}
+                                                                onChange={(e) => updateWeight(factor.id, parseInt(e.target.value) || 0)}
+                                                            />
+                                                            <span className="text-xs text-muted-foreground">weight</span>
+                                                        </div>
+                                                    </div>
+                                                    <p className="text-xs text-muted-foreground">{factor.desc}</p>
+                                                </div>
+                                            ))}
+                                        </Grid>
+
+                                        <div className="flex justify-end pt-4 border-t">
+                                            <Button onClick={handleSaveWeights}>
+                                                <Save className="mr-2 h-4 w-4" /> Save Standard Weights
+                                            </Button>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </TabsContent>
+                        )}
+
+                        <TabsContent value="formulas" className={embedded ? "mt-0 space-y-4" : "mt-6 space-y-4"}>
+                            {!embedded && (
+                                <div className="flex justify-end mb-4">
+                                    <Button onClick={createNewFormula} variant="outline" size="sm"><Plus className="mr-2 h-4 w-4" /> New Formula</Button>
+                                </div>
+                            )}
+                            {config?.riskFormulas?.map(formula => (
+                                <Card key={formula._id}>
+                                    <CardHeader className="flex flex-row items-center justify-between pb-2">
+                                        <div className="space-y-1">
+                                            <div className="flex items-center gap-2">
+                                                <CardTitle className="text-base">{formula.name}</CardTitle>
+                                                <div
+                                                    className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase cursor-pointer border ${formula.isActive !== false ? 'bg-green-100 text-green-700 border-green-200' : 'bg-gray-100 text-gray-500 border-gray-200'}`}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleToggleActive(formula);
+                                                    }}
+                                                    title="Click to toggle status"
+                                                >
+                                                    {formula.isActive !== false ? 'Active' : 'Inactive'}
+                                                </div>
+                                            </div>
+                                            <CardDescription>{formula.type}</CardDescription>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <Button variant="outline" size="sm" onClick={() => setEditingFormula(formula)}>
+                                                <Edit2 className="h-4 w-4" />
+                                            </Button>
+                                            <Button variant="ghost" size="sm" onClick={() => handleDeleteFormula(formula._id, formula.name)}>
+                                                <Trash2 className="h-4 w-4 text-red-500" />
+                                            </Button>
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="text-sm">
+                                            <span className="font-semibold block mb-2">Defined Ranges:</span>
+                                            {formula.ranges && formula.ranges.map((r, i) => (
+                                                <div key={i} className="inline-block mr-3 mb-2 px-2 py-1 bg-muted rounded border text-xs" style={{ borderColor: r.color }}>
+                                                    <span className="w-2 h-2 rounded-full inline-block mr-1" style={{ backgroundColor: r.color || '#808080' }}></span>
+                                                    {r.min} - {r.max} = <b>{r.label}</b>
+                                                </div>
+                                            ))}
+                                            {(!formula.ranges || formula.ranges.length === 0) && <span className="text-muted-foreground italic">No ranges defined.</span>}
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            ))}
+                            {(!config?.riskFormulas || config?.riskFormulas.length === 0) && (
+                                <div className="text-center p-8 text-muted-foreground border rounded-md border-dashed">No custom formulas created.</div>
+                            )}
+                        </TabsContent>
+                    </Tabs>
+                )}
+            </Container>
+        </React.Fragment>
+    );
+
+    return (
+        <div className={embedded ? "" : "h-full flex flex-col overflow-hidden"}>
+            {MainContent}
+            <ConfirmationModal
+                show={deleteConfirmation.show}
+                onHide={() => setDeleteConfirmation({ show: false, formulaId: null, name: '' })}
+                onConfirm={confirmDeleteFormula}
+                title="Delete Risk Formula"
+                message={`Are you sure you want to delete the formula "${deleteConfirmation.name}"? This action cannot be undone.`}
+                variant="danger"
+                confirmText="Delete"
+            />
+        </div>
+    );
+});
+
+export default ScoringSettings;

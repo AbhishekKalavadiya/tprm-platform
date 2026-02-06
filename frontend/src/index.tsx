@@ -12,6 +12,7 @@ import App from './App';
 // Import Bootstrap CSS
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './index.css';
+import { ThemeProvider } from './components/ThemeProvider';
 
 // Create root element and render app
 const rootElement = document.getElementById('root');
@@ -20,8 +21,10 @@ const root = ReactDOM.createRoot(rootElement);
 
 root.render(
     <React.StrictMode>
-        <BrowserRouter>
-            <App />
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <ThemeProvider defaultTheme="light" storageKey="vite-ui-theme">
+                <App />
+            </ThemeProvider>
         </BrowserRouter>
     </React.StrictMode>
 );

@@ -37,7 +37,13 @@ const seedData = async () => {
             name: 'Acme Corporation',
             slug: 'acme-corp',
             industry: 'Technology',
-            contactEmail: 'admin@acme.com'
+            contactEmail: 'admin@acme.com',
+            modules: {
+                tprmEnabled: true,
+                cmEnabled: true,  // Enable CM for testing
+                cmTier: 'growth',
+                cmStartDate: new Date()
+            }
         });
         console.log('Created tenant:', tenant.name);
 

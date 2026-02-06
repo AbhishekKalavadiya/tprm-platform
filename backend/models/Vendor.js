@@ -20,13 +20,6 @@ const mongoose = require('mongoose');
 // Vendor Schema Definition
 // =============================================================================
 const VendorSchema = new mongoose.Schema({
-    // Tenant this vendor belongs to
-    tenantId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Tenant',
-        required: [true, 'Tenant ID is required']
-    },
-
     // Vendor company name
     name: {
         type: String,
@@ -40,6 +33,18 @@ const VendorSchema = new mongoose.Schema({
         type: String,
         maxlength: [2000, 'Description cannot exceed 2000 characters']
     },
+
+    // Department (e.g. IT, HR, Legal)
+    department: {
+        type: String,
+        trim: true
+    },
+
+    // Data Elements (e.g. PII, PHI) - linking to Frontend
+    dataElements: [{
+        type: String,
+        trim: true
+    }],
 
     // Primary contact information
     contactName: {
@@ -125,6 +130,14 @@ const VendorSchema = new mongoose.Schema({
         ],
         default: 'Onboarding'
     },
+
+    // Status Change History (Audit Trail)
+    statusHistory: [{
+        status: { type: String, required: true },
+        changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        changedAt: { type: Date, default: Date.now },
+        reason: { type: String, trim: true }
+    }],
 
     // Business owner (internal user responsible for this vendor)
     internalOwner: {
@@ -216,6 +229,53 @@ const VendorSchema = new mongoose.Schema({
     isActive: {
         type: Boolean,
         default: true
+    },
+
+    // Offboarding Information
+    offboardedAt: Date,
+    offboardedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    },
+    offboardingReason: String,
+    offboardingNotes: String,
+    isAutomatedArchive: {
+        type: Boolean,
+        default: false
+    },
+
+    // Activity Tracking (for lifecycle automation)
+    lastActivityDate: {
+        type: Date,
+        default: Date.now
+    },
+
+    // Tags/Labels for categorization and filtering
+    tags: [{
+        type: String,
+        trim: true,
+        maxlength: [50, 'Tag cannot exceed 50 characters']
+    }],
+
+    // Custom attributes (defined via Attribute Manager)
+    customAttributes: {
+        type: Map,
+        of: mongoose.Schema.Types.Mixed,
+        default: new Map()
+    },
+
+    // Calculated Formula Results (NEW)
+    // Stores the output of dynamic risk formulas
+    // Map of formulaId -> { score: Number, label: String, color: String }
+    scoringResults: {
+        type: Map,
+        of: {
+            score: Number,
+            label: String,
+            color: String,
+            calculatedAt: Date
+        },
+        default: new Map()
     }
 }, {
     timestamps: true
@@ -225,10 +285,10 @@ const VendorSchema = new mongoose.Schema({
 // Indexes for Performance
 // =============================================================================
 
-// Compound index for tenant-based queries
-VendorSchema.index({ tenantId: 1, name: 1 });
-VendorSchema.index({ tenantId: 1, status: 1 });
-VendorSchema.index({ tenantId: 1, riskTier: 1 });
+// Indexes for common queries
+VendorSchema.index({ name: 1 });
+VendorSchema.index({ status: 1 });
+VendorSchema.index({ riskTier: 1 });
 
 // =============================================================================
 // Virtual Properties

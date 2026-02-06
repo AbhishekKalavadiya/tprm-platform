@@ -8,7 +8,7 @@
  * =============================================================================
  */
 
-const { AuditLog } = require('../models');
+const AuditLogFactory = require('../src/modules/shared/models/AuditLog');
 
 /**
  * Map HTTP methods and paths to action types
@@ -56,6 +56,22 @@ const getActionType = (method, path) => {
         if (method === 'DELETE') return 'DOCUMENT_DELETE';
     }
 
+    // Custom Attribute actions
+    if (path.includes('/custom-attributes')) {
+        const isGroup = path.includes('/groups');
+        const prefix = isGroup ? 'ATTRIBUTE_GROUP' : 'ATTRIBUTE';
+
+        if (method === 'POST') return `${prefix}_CREATE`;
+        if (method === 'PUT' || method === 'PATCH') return `${prefix}_UPDATE`;
+        if (method === 'DELETE') return `${prefix}_DELETE`;
+    }
+
+    // Tenant actions
+    if (path.includes('/tenants')) {
+        if (path.includes('/settings')) return 'TENANT_SETTINGS_UPDATE';
+        if (method === 'PUT' || method === 'PATCH') return 'TENANT_UPDATE';
+    }
+
     return 'OTHER';
 };
 
@@ -69,6 +85,9 @@ const getResourceType = (path) => {
     if (path.includes('/assessments')) return 'Assessment';
     if (path.includes('/documents')) return 'Document';
     if (path.includes('/tenants')) return 'Tenant';
+    if (path.includes('/custom-attributes')) {
+        return path.includes('/groups') ? 'AttributeGroup' : 'Attribute';
+    }
     return 'System';
 };
 
@@ -100,6 +119,10 @@ const auditLogger = (req, res, next) => {
     res.on('finish', async () => {
         try {
             // Only log mutating operations and auth attempts
+            // Skip if no database connection (TenantResolver failed)
+            if (!req.db) return;
+
+            // Only log mutating operations and auth attempts
             // Skip GET requests except for specific cases
             if (req.method === 'GET' &&
                 !req.path.includes('/auth/') &&
@@ -125,11 +148,16 @@ const auditLogger = (req, res, next) => {
             // Build description
             let description = `${req.method} ${req.path}`;
             if (userEmail) {
-                description = `${userEmail} performed ${action} on ${resourceType}`;
+                if (action === 'OTHER') {
+                    description = `${userEmail} performed ${req.method} ${req.path} on ${resourceType}`;
+                } else {
+                    description = `${userEmail} performed ${action} on ${resourceType}`;
+                }
             }
 
             // Create audit log entry
-            await AuditLog.log({
+            const AuditLogModel = AuditLogFactory(req.db);
+            await AuditLogModel.log({
                 tenantId: tenantId || '000000000000000000000000', // Default for auth
                 userId,
                 userEmail,

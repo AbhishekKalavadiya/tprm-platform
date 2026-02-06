@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Info } from 'lucide-react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Info, ChevronRight } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Questionnaire, Question, QuestionOption } from '../types';
+import { Questionnaire, Question, QuestionOption, TenantConfig } from '../types';
+import { Container, VStack } from '../components/ui/layout';
 
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Label } from '../components/ui/label';
 import { Switch } from '../components/ui/switch';
@@ -45,6 +46,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { TriggerRulesBuilder } from '../components/TriggerRulesBuilder';
 
+import ConfirmationModal from '../components/ConfirmationModal';
+
 interface QuestionFormData {
     text: string;
     type: string;
@@ -52,6 +55,7 @@ interface QuestionFormData {
     weight: number;
     category: string;
     options: QuestionOption[];
+    isScored: boolean; // NEW: Toggle
     conditionalLogic: {
         triggerQuestionId: string;
         triggerOperator: string;
@@ -59,20 +63,27 @@ interface QuestionFormData {
     };
 }
 
+import { useToast } from '../context/ToastContext';
+
+// ...
+
 const QuestionnaireDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const { hasRole } = useAuth();
+    const { showToast } = useToast();
 
     const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null);
+    const [tenantConfig, setTenantConfig] = useState<TenantConfig | null>(null);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>('');
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
     const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null); // For editing
+    const [deleteConfirmation, setDeleteConfirmation] = useState<{ show: boolean, questionId: string | null }>({ show: false, questionId: null });
 
     // Question Form State
     const [qForm, setQForm] = useState<QuestionFormData>({
-        text: '', type: 'Yes/No', isRequired: true, weight: 1, category: 'General', options: [],
+        text: '', type: 'Yes/No', isRequired: true, isScored: true, weight: 1, category: 'General', options: [],
         conditionalLogic: { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' }
     });
     const [optionText, setOptionText] = useState<string>('');
@@ -83,12 +94,19 @@ const QuestionnaireDetail: React.FC = () => {
     const fetchQuestionnaire = async () => {
         try {
             setLoading(true);
-            const res = await api.get(`/questionnaires/${id}`);
-            if (res.data.success) {
-                setQuestionnaire(res.data.data.questionnaire);
+            const [qRes, cRes] = await Promise.all([
+                api.get(`/questionnaires/${id}`),
+                api.get('/tenant-config')
+            ]);
+
+            if (qRes.data.success) {
+                setQuestionnaire(qRes.data.data.questionnaire);
+            }
+            if (cRes.data.success) {
+                setTenantConfig(cRes.data.data);
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to load questionnaire');
+            setError(err.response?.data?.message || 'Failed to load data');
         } finally {
             setLoading(false);
         }
@@ -117,6 +135,7 @@ const QuestionnaireDetail: React.FC = () => {
                 text: question.text,
                 type: question.type,
                 isRequired: question.isRequired || false,
+                isScored: question.isScored !== undefined ? question.isScored : true, // Default true for legacy
                 weight: question.weight || 1,
                 category: question.category || 'General',
                 options: question.options || [],
@@ -125,7 +144,7 @@ const QuestionnaireDetail: React.FC = () => {
         } else {
             setCurrentQuestion(null);
             setQForm({
-                text: '', type: 'Yes/No', isRequired: true, weight: 1, category: 'General', options: [],
+                text: '', type: 'Yes/No', isRequired: true, isScored: true, weight: 1, category: 'General', options: [],
                 conditionalLogic: { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' }
             });
         }
@@ -141,7 +160,10 @@ const QuestionnaireDetail: React.FC = () => {
 
     // Add/Update Question
     const handleSaveQuestion = async () => {
-        if (!qForm.text) return alert('Question text is required');
+        if (!qForm.text) {
+            showToast('Question text is required', 'error');
+            return;
+        }
         if (!questionnaire) return;
 
         try {
@@ -173,24 +195,31 @@ const QuestionnaireDetail: React.FC = () => {
 
             setQuestionnaire({ ...questionnaire, questions: updatedQuestions });
             setIsDialogOpen(false);
+            showToast('Question saved successfully', 'success');
         } catch (err) {
             console.error(err);
-            alert('Failed to save question');
+            showToast('Failed to save question', 'error');
         }
     };
 
     // Delete Question
-    const handleDeleteQuestion = async (qId: string) => {
-        if (!window.confirm('Delete this question?')) return;
-        if (!questionnaire) return;
+    const handleDeleteQuestion = (qId: string) => {
+        setDeleteConfirmation({ show: true, questionId: qId });
+    };
+
+    const confirmDeleteQuestion = async () => {
+        if (!questionnaire || !deleteConfirmation.questionId) return;
 
         try {
-            const updatedQuestions = questionnaire.questions.filter(q => q.questionId !== qId);
+            const updatedQuestions = questionnaire.questions.filter(q => q.questionId !== deleteConfirmation.questionId);
             await api.put(`/questionnaires/${id}`, { questions: updatedQuestions });
             setQuestionnaire({ ...questionnaire, questions: updatedQuestions });
+            setDeleteConfirmation({ show: false, questionId: null });
+            showToast('Question deleted successfully', 'success');
         } catch (err) {
             console.error(err);
-            alert('Failed to delete question');
+            showToast('Failed to delete question', 'error');
+            setDeleteConfirmation({ show: false, questionId: null });
         }
     };
 
@@ -214,308 +243,407 @@ const QuestionnaireDetail: React.FC = () => {
     if (error) return <div className="p-4 text-red-500 bg-red-50 rounded-md border border-red-200">{error}</div>;
     if (!questionnaire) return <div className="p-4 text-yellow-500 bg-yellow-50 rounded-md border border-yellow-200">Questionnaire not found</div>;
 
+    if (!questionnaire) return <div className="p-4 text-yellow-500 bg-yellow-50 rounded-md border border-yellow-200">Questionnaire not found</div>;
+
     return (
-        <div className="h-full overflow-auto space-y-6 px-1">
-            <div className="mb-4 space-y-4">
-                <Button variant="ghost" className="pl-0 text-muted-foreground hover:text-foreground" onClick={() => navigate('/questionnaires')}>
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to Templates
-                </Button>
-                <div className="flex justify-between items-start">
-                    <div>
-                        <TypographyH2 className="border-none pb-0 mb-1">{questionnaire.title}</TypographyH2>
-                        <TypographyMuted className="mb-3">{questionnaire.description}</TypographyMuted>
-                        <div className="flex gap-2">
-                            <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary">
-                                {questionnaire.type}
-                            </Badge>
-                            <Badge variant="secondary">
-                                {questionnaire.estimatedTime} min
-                            </Badge>
-                            <Badge variant={questionnaire.usageType === 'Inherent' ? 'default' : 'outline'} className={questionnaire.usageType === 'Inherent' ? 'bg-purple-600' : ''}>
-                                {questionnaire.usageType || 'Vendor'} Assessment
-                            </Badge>
+        <div className="h-full flex flex-col bg-slate-50 dark:bg-slate-900/50">
+            <Container className="py-6 flex-1 flex flex-col min-h-0">
+                <VStack gap={6} className="h-full">
+                    <div className="flex flex-col gap-4">
+                        <div className="flex items-center gap-2 mb-1">
+                            <Button variant="ghost" size="sm" onClick={() => navigate('/questionnaires')} className="h-6 w-6 p-0 hover:bg-slate-100 rounded-full">
+                                <ArrowLeft className="h-4 w-4 text-slate-500" />
+                            </Button>
+                            <div className="flex items-center text-xs text-muted-foreground">
+                                <Link to="/dashboard" className="hover:text-slate-900 transition-colors">Home</Link>
+                                <ChevronRight className="h-3 w-3 mx-1" />
+                                <Link to="/questionnaires" className="hover:text-slate-900 transition-colors">Questionnaires</Link>
+                                <ChevronRight className="h-3 w-3 mx-1" />
+                                <span className="font-medium text-foreground">{questionnaire.title}</span>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <div className="flex items-center gap-2 scale-90 origin-left">
+                                    <h1 className="text-xl font-bold text-slate-900 tracking-tight">{questionnaire.title}</h1>
+                                    <div className="flex gap-2">
+                                        <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary">
+                                            {questionnaire.type}
+                                        </Badge>
+                                        <Badge variant="secondary">
+                                            {questionnaire.estimatedTime} min
+                                        </Badge>
+                                        <Badge variant={questionnaire.usageType === 'Inherent' ? 'default' : 'outline'} className={questionnaire.usageType === 'Inherent' ? 'bg-purple-600' : ''}>
+                                            {questionnaire.usageType || 'Vendor'} Assessment
+                                        </Badge>
+                                    </div>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground font-medium -mt-0.5 ml-0.5">{questionnaire.description}</p>
+                            </div>
+                            {hasRole('Administrator', 'Risk Manager') && (
+                                <Button onClick={() => openModal()} className="">
+                                    <Plus className="mr-2 h-4 w-4" /> Add Question
+                                </Button>
+                            )}
                         </div>
                     </div>
-                    {hasRole('Administrator', 'Risk Manager') && (
-                        <Button onClick={() => openModal()} className="">
-                            <Plus className="mr-2 h-4 w-4" /> Add Question
-                        </Button>
-                    )}
-                </div>
-            </div>
 
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid w-full grid-cols-2 max-w-md">
-                    <TabsTrigger value="questions">Questions</TabsTrigger>
-                    <TabsTrigger value="trigger-rules" disabled={questionnaire.usageType !== 'Inherent'}>
-                        Trigger Rules
-                        {questionnaire.usageType !== 'Inherent' && (
-                            <span className="ml-2 text-xs text-muted-foreground">(Inherent only)</span>
-                        )}
-                    </TabsTrigger>
-                </TabsList>
+                    <div className="flex-1 overflow-auto space-y-6">
 
-                <TabsContent value="questions" className="mt-6">
-                    <Card className="border shadow-sm">
-                        <CardHeader className="bg-muted/50 py-3 border-b">
-                            <CardTitle className="tracking-tight">
-                                <TypographyH4 className="text-base font-medium">Questions ({questionnaire.questions.length})</TypographyH4>
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-0">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-[5%]">#</TableHead>
-                                        <TableHead className="w-[45%]">Question</TableHead>
-                                        <TableHead className="w-[15%]">Type</TableHead>
-                                        <TableHead className="w-[10%]">Category</TableHead>
-                                        <TableHead className="w-[10%]">Weight</TableHead>
-                                        <TableHead className="w-[15%] text-right">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {questionnaire.questions.length === 0 ? (
-                                        <TableRow>
-                                            <TableCell colSpan={6} className="text-center h-24">
-                                                <TypographyMuted>No questions added yet.</TypographyMuted>
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : (
-                                        questionnaire.questions.map((q, idx) => (
-                                            <TableRow key={q.questionId}>
-                                                <TableCell>{idx + 1}</TableCell>
-                                                <TableCell>
-                                                    <div className="font-medium">{q.text}</div>
-                                                    {q.isRequired && (
-                                                        <Badge variant="outline" className="mt-1 text-xs border-red-200 text-red-600 bg-red-50">
-                                                            Required
-                                                        </Badge>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge variant="secondary" className="font-normal">
-                                                        {q.type}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>{q.category}</TableCell>
-                                                <TableCell>{q.weight}</TableCell>
-                                                <TableCell className="text-right">
-                                                    {hasRole('Administrator', 'Risk Manager') && (
-                                                        <div className="flex justify-end gap-1">
-                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openModal(q)}>
-                                                                <Edit2 className="h-4 w-4" />
-                                                            </Button>
-                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteQuestion(q.questionId)}>
-                                                                <Trash2 className="h-4 w-4" />
-                                                            </Button>
-                                                        </div>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
+
+
+                        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                            <TabsList className="w-full justify-start rounded-none border-b bg-transparent p-0 h-auto">
+                                <TabsTrigger
+                                    value="questions"
+                                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 font-medium text-muted-foreground data-[state=active]:text-primary data-[state=active]:shadow-none"
+                                >
+                                    Questions
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="trigger-rules"
+                                    disabled={questionnaire.usageType !== 'Inherent'}
+                                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 font-medium text-muted-foreground data-[state=active]:text-primary data-[state=active]:shadow-none"
+                                >
+                                    Trigger Rules
+                                    {questionnaire.usageType !== 'Inherent' && (
+                                        <span className="ml-2 text-xs text-muted-foreground">(Inherent only)</span>
                                     )}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                </TabsContent>
+                                </TabsTrigger>
+                            </TabsList>
 
-                <TabsContent value="trigger-rules" className="mt-6">
-                    {questionnaire.usageType === 'Inherent' ? (
-                        <TriggerRulesBuilder
-                            questionnaireId={questionnaire._id}
-                            questions={questionnaire.questions}
-                            triggerRules={questionnaire.triggerRules || []}
-                            onSave={(rules) => {
-                                setQuestionnaire({ ...questionnaire, triggerRules: rules });
-                            }}
-                        />
-                    ) : (
-                        <Card>
-                            <CardContent className="p-12 text-center">
-                                <TypographyMuted>
-                                    Trigger rules are only available for Inherent Risk Questionnaires.
-                                </TypographyMuted>
-                            </CardContent>
-                        </Card>
-                    )}
-                </TabsContent>
-            </Tabs>
 
-            {/* Question Dialog */}
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>{currentQuestion ? 'Edit Question' : 'Add New Question'}</DialogTitle>
-                    </DialogHeader>
-                    <div className="py-4 space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="text">Question Text *</Label>
-                            <textarea
-                                className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                name="text"
-                                id="text"
-                                rows={2}
-                                value={qForm.text}
-                                onChange={handleQChange}
-                                placeholder="Enter your question here..."
-                            />
-                        </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="type">Response Type</Label>
-                                <Select value={qForm.type} onValueChange={(val: string) => handleSelectChange('type', val)}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select type" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Yes/No">Yes / No</SelectItem>
-                                        <SelectItem value="Free Text">Free Text</SelectItem>
-                                        <SelectItem value="Single-Select">Single Select</SelectItem>
-                                        <SelectItem value="Multiple-Select">Multiple Select</SelectItem>
-                                        <SelectItem value="Numeric">Numeric</SelectItem>
-                                        <SelectItem value="Date">Date</SelectItem>
-                                        <SelectItem value="File Upload">File Upload</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="category">Category</Label>
-                                <Input
-                                    id="category"
-                                    name="category"
-                                    value={qForm.category}
-                                    onChange={handleQChange}
-                                    list="categories"
-                                />
-                                <datalist id="categories">
-                                    <option value="General" />
-                                    <option value="Security" />
-                                    <option value="Compliance" />
-                                    <option value="Privacy" />
-                                </datalist>
-                            </div>
-                        </div>
+                            <TabsContent value="questions" className="mt-6">
+                                <Card className="border shadow-sm">
+                                    <CardHeader className="bg-muted/50 py-3 border-b">
+                                        <CardTitle className="tracking-tight">
+                                            <TypographyH4 className="text-base font-medium">Questions ({questionnaire.questions.length})</TypographyH4>
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="p-0">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead className="w-[5%]">#</TableHead>
+                                                    <TableHead className="w-[45%]">Question</TableHead>
+                                                    <TableHead className="w-[15%]">Type</TableHead>
+                                                    <TableHead className="w-[10%]">Category</TableHead>
+                                                    <TableHead className="w-[10%]">Inherent Risk Score</TableHead>
+                                                    <TableHead className="w-[15%] text-right">Actions</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {questionnaire.questions.length === 0 ? (
+                                                    <TableRow>
+                                                        <TableCell colSpan={6} className="text-center h-24">
+                                                            <TypographyMuted>No questions added yet.</TypographyMuted>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ) : (
+                                                    questionnaire.questions.map((q, idx) => (
+                                                        <TableRow key={q.questionId}>
+                                                            <TableCell>{idx + 1}</TableCell>
+                                                            <TableCell>
+                                                                <div className="font-medium">{q.text}</div>
+                                                                {q.isRequired && (
+                                                                    <Badge variant="outline" className="mt-1 text-xs border-red-200 text-red-600 bg-red-50">
+                                                                        Required
+                                                                    </Badge>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <Badge variant="secondary" className="font-normal">
+                                                                    {q.type}
+                                                                </Badge>
+                                                            </TableCell>
+                                                            <TableCell>{q.category}</TableCell>
+                                                            <TableCell>{q.category}</TableCell>
+                                                            <TableCell>
+                                                                {q.isScored ? (
+                                                                    <Badge variant="secondary" className="bg-blue-50 text-blue-700 hover:bg-blue-100">
+                                                                        Score: {q.weight}
+                                                                    </Badge>
+                                                                ) : (
+                                                                    <span className="text-muted-foreground text-xs italic">Not Scored</span>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="text-right">
+                                                                {hasRole('Administrator', 'Risk Manager') && (
+                                                                    <div className="flex justify-end gap-1">
+                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openModal(q)}>
+                                                                            <Edit2 className="h-4 w-4" />
+                                                                        </Button>
+                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteQuestion(q.questionId)}>
+                                                                            <Trash2 className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </div>
+                                                                )}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ))
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </CardContent>
+                                </Card>
+                            </TabsContent>
 
-                        {(qForm.type === 'Single-Select' || qForm.type === 'Multiple-Select') && (
-                            <div className="space-y-2 p-3 bg-muted/40 rounded-md border">
-                                <Label>Answer Options</Label>
-                                <div className="flex gap-2">
-                                    <Input
-                                        placeholder="Option Label (e.g. ISO 27001)"
-                                        value={optionText}
-                                        onChange={(e) => setOptionText(e.target.value)}
-                                        onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addOption())}
+                            <TabsContent value="trigger-rules" className="mt-6">
+                                {questionnaire.usageType === 'Inherent' ? (
+                                    <TriggerRulesBuilder
+                                        questionnaireId={questionnaire._id}
+                                        questions={questionnaire.questions}
+                                        triggerRules={questionnaire.triggerRules || []}
+                                        onSave={(rules) => {
+                                            setQuestionnaire({ ...questionnaire, triggerRules: rules });
+                                        }}
                                     />
-                                    <Button variant="secondary" onClick={addOption}>Add</Button>
-                                </div>
-                                <div className="flex flex-wrap gap-2 mt-2">
-                                    {qForm.options.map((opt, i) => (
-                                        <Badge key={i} variant="secondary" className="flex items-center gap-1 bg-background border pl-2 pr-1 py-1">
-                                            {opt.label}
-                                            <button onClick={() => removeOption(i)} className="text-muted-foreground hover:text-destructive p-0.5 rounded-full">
-                                                <X className="h-3 w-3" />
-                                            </button>
-                                        </Badge>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
+                                ) : (
+                                    <Card>
+                                        <CardContent className="p-12 text-center">
+                                            <TypographyMuted>
+                                                Trigger rules are only available for Inherent Risk Questionnaires.
+                                            </TypographyMuted>
+                                        </CardContent>
+                                    </Card>
+                                )}
+                            </TabsContent>
+                        </Tabs>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                            <div className="space-y-2">
-                                <Label htmlFor="weight">Risk Weight (1-5)</Label>
-                                <Input
-                                    id="weight"
-                                    type="number"
-                                    name="weight"
-                                    value={qForm.weight}
-                                    onChange={handleQChange}
-                                    min={0}
-                                    max={10}
-                                />
-                            </div>
-                            <div className="space-y-2 pb-2">
-                                <div className="flex items-center gap-2">
-                                    <Switch
-                                        id="required-switch"
-                                        checked={qForm.isRequired}
-                                        onCheckedChange={handleSwitchChange}
-                                    />
-                                    <Label htmlFor="required-switch">Required Answer</Label>
-                                </div>
-                            </div>
-                        </div>
+                        {/* Question Dialog */}
+                        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                            <DialogContent className="max-w-2xl">
+                                <DialogHeader>
+                                    <DialogTitle>{currentQuestion ? 'Edit Question' : 'Add New Question'}</DialogTitle>
+                                </DialogHeader>
+                                <div className="py-4 space-y-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="text">Question Text *</Label>
+                                        <textarea
+                                            className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                            name="text"
+                                            id="text"
+                                            rows={2}
+                                            value={qForm.text}
+                                            onChange={handleQChange}
+                                            placeholder="Enter your question here..."
+                                        />
+                                    </div>
 
-                        <div className="space-y-3 p-3 bg-muted/20 rounded-md border">
-                            <div className="flex items-center gap-2 text-primary">
-                                <Info className="h-4 w-4" />
-                                <TypographyH4 className="text-sm font-semibold">Conditional Logic (Skip Logic)</TypographyH4>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                <div className="space-y-1">
-                                    <Label className="text-xs text-muted-foreground">Show only if Question:</Label>
-                                    <Select
-                                        value={qForm.conditionalLogic.triggerQuestionId}
-                                        onValueChange={(val: string) => handleLogicChange('triggerQuestionId', val)}
-                                    >
-                                        <SelectTrigger className="h-8 text-sm">
-                                            <SelectValue placeholder="-- Always Show --" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="always_show_sentinel">-- Always Show --</SelectItem>
-                                            {questionnaire?.questions
-                                                .filter(q => !currentQuestion || q.questionId !== currentQuestion.questionId)
-                                                .map(q => (
-                                                    <SelectItem key={q.questionId} value={q.questionId}>
-                                                        {q.text.substring(0, 20)}...
-                                                    </SelectItem>
-                                                ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                {qForm.conditionalLogic.triggerQuestionId && qForm.conditionalLogic.triggerQuestionId !== 'always_show_sentinel' && (
-                                    <>
-                                        <div className="space-y-1">
-                                            <Label className="text-xs text-muted-foreground">Operator:</Label>
-                                            <Select
-                                                value={qForm.conditionalLogic.triggerOperator}
-                                                onValueChange={(val: string) => handleLogicChange('triggerOperator', val)}
-                                            >
-                                                <SelectTrigger className="h-8 text-sm">
-                                                    <SelectValue />
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="type">Response Type</Label>
+                                            <Select value={qForm.type} onValueChange={(val: string) => handleSelectChange('type', val)}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select type" />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="equals">Equals</SelectItem>
-                                                    <SelectItem value="not_equals">Does Not Equal</SelectItem>
+                                                    <SelectItem value="Yes/No">Yes / No</SelectItem>
+                                                    <SelectItem value="Free Text">Free Text</SelectItem>
+                                                    <SelectItem value="Single-Select">Single Select</SelectItem>
+                                                    <SelectItem value="Multiple-Select">Multiple Select</SelectItem>
+                                                    <SelectItem value="Numeric">Numeric</SelectItem>
+                                                    <SelectItem value="Date">Date</SelectItem>
+                                                    <SelectItem value="File Upload">File Upload</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                        <div className="space-y-1">
-                                            <Label className="text-xs text-muted-foreground">Value:</Label>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="category">Category</Label>
                                             <Input
-                                                className="h-8 text-sm"
-                                                type="text"
-                                                value={qForm.conditionalLogic.triggerValue}
-                                                onChange={(e) => handleLogicChange('triggerValue', e.target.value)}
-                                                placeholder="Value (e.g. Yes)"
+                                                id="category"
+                                                name="category"
+                                                value={qForm.category}
+                                                onChange={handleQChange}
+                                                list="categories"
                                             />
+                                            <datalist id="categories">
+                                                <option value="General" />
+                                                <option value="Security" />
+                                                <option value="Compliance" />
+                                                <option value="Privacy" />
+                                            </datalist>
                                         </div>
-                                    </>
-                                )}
-                            </div>
-                        </div>
+                                    </div>
+
+                                    {(qForm.type === 'Single-Select' || qForm.type === 'Multiple-Select') && (
+                                        <div className="space-y-2 p-3 bg-muted/40 rounded-md border">
+                                            <Label>Answer Options</Label>
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    placeholder="Option Label (e.g. ISO 27001)"
+                                                    value={optionText}
+                                                    onChange={(e) => setOptionText(e.target.value)}
+                                                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addOption())}
+                                                />
+                                                <Button variant="secondary" onClick={addOption}>Add</Button>
+                                            </div>
+                                            <div className="flex flex-wrap gap-2 mt-2">
+                                                {qForm.options.map((opt, i) => (
+                                                    <Badge key={i} variant="secondary" className="flex items-center gap-1 bg-background border pl-2 pr-1 py-1">
+                                                        {opt.label}
+                                                        <button onClick={() => removeOption(i)} className="text-muted-foreground hover:text-destructive p-0.5 rounded-full">
+                                                            <X className="h-3 w-3" />
+                                                        </button>
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                                        <div className="space-y-4">
+                                            <div className="flex items-center gap-2">
+                                                <Switch
+                                                    id="scored-switch"
+                                                    checked={qForm.isScored}
+                                                    onCheckedChange={(checked) => setQForm({ ...qForm, isScored: checked })}
+                                                />
+                                                <Label htmlFor="scored-switch">Include in Inherent Risk Score?</Label>
+                                            </div>
+
+                                            {qForm.isScored && (
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="weight">Inherent Risk Score (1-5)</Label>
+                                                    <Select
+                                                        value={qForm.weight.toString()}
+                                                        onValueChange={(val) => setQForm({ ...qForm, weight: parseInt(val) })}
+                                                    >
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="Select Risk Score" />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="1">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-3 h-3 rounded-full bg-emerald-500 border border-emerald-600"></div>
+                                                                    <span>1 - Low</span>
+                                                                </div>
+                                                            </SelectItem>
+                                                            <SelectItem value="2">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-3 h-3 rounded-full bg-yellow-400 border border-yellow-500"></div>
+                                                                    <span>2 - Medium</span>
+                                                                </div>
+                                                            </SelectItem>
+                                                            <SelectItem value="3">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-3 h-3 rounded-full bg-orange-400 border border-orange-500"></div>
+                                                                    <span>3 - High</span>
+                                                                </div>
+                                                            </SelectItem>
+                                                            <SelectItem value="4">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-3 h-3 rounded-full bg-red-500 border border-red-600"></div>
+                                                                    <span>4 - Very High</span>
+                                                                </div>
+                                                            </SelectItem>
+                                                            <SelectItem value="5">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-3 h-3 rounded-full bg-red-900 border border-red-950"></div>
+                                                                    <span>5 - Critical</span>
+                                                                </div>
+                                                            </SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="space-y-2 pb-2">
+                                            <div className="flex items-center gap-2">
+                                                <Switch
+                                                    id="required-switch"
+                                                    checked={qForm.isRequired}
+                                                    onCheckedChange={handleSwitchChange}
+                                                />
+                                                <Label htmlFor="required-switch">Required Answer</Label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3 p-3 bg-muted/20 rounded-md border">
+                                        <div className="flex items-center gap-2 text-primary">
+                                            <Info className="h-4 w-4" />
+                                            <TypographyH4 className="text-sm font-semibold">Conditional Logic (Skip Logic)</TypographyH4>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                            <div className="space-y-1">
+                                                <Label className="text-xs text-muted-foreground">Show only if Question:</Label>
+                                                <Select
+                                                    value={qForm.conditionalLogic.triggerQuestionId}
+                                                    onValueChange={(val: string) => handleLogicChange('triggerQuestionId', val)}
+                                                >
+                                                    <SelectTrigger className="h-8 text-sm">
+                                                        <SelectValue placeholder="-- Always Show --" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="always_show_sentinel">-- Always Show --</SelectItem>
+                                                        {questionnaire?.questions
+                                                            .filter(q => !currentQuestion || q.questionId !== currentQuestion.questionId)
+                                                            .map(q => (
+                                                                <SelectItem key={q.questionId} value={q.questionId}>
+                                                                    {q.text.substring(0, 20)}...
+                                                                </SelectItem>
+                                                            ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            {qForm.conditionalLogic.triggerQuestionId && qForm.conditionalLogic.triggerQuestionId !== 'always_show_sentinel' && (
+                                                <>
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">Operator:</Label>
+                                                        <Select
+                                                            value={qForm.conditionalLogic.triggerOperator}
+                                                            onValueChange={(val: string) => handleLogicChange('triggerOperator', val)}
+                                                        >
+                                                            <SelectTrigger className="h-8 text-sm">
+                                                                <SelectValue />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                <SelectItem value="equals">Equals</SelectItem>
+                                                                <SelectItem value="not_equals">Does Not Equal</SelectItem>
+                                                                <SelectItem value="contains">Contains</SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">Value:</Label>
+                                                        <Input
+                                                            className="h-8 text-sm"
+                                                            type="text"
+                                                            value={qForm.conditionalLogic.triggerValue}
+                                                            onChange={(e) => handleLogicChange('triggerValue', e.target.value)}
+                                                            placeholder="Value (e.g. Yes)"
+                                                        />
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                                <DialogFooter>
+                                    <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+                                    <Button onClick={handleSaveQuestion}>
+                                        <Save className="mr-2 h-4 w-4" /> Save Question
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+
+                        <ConfirmationModal
+                            show={deleteConfirmation.show}
+                            onHide={() => setDeleteConfirmation({ show: false, questionId: null })}
+                            onConfirm={confirmDeleteQuestion}
+                            title="Delete Question"
+                            message="Are you sure you want to delete this question? This action cannot be undone."
+                            variant="danger"
+                            confirmText="Delete"
+                        />
                     </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-                        <Button onClick={handleSaveQuestion}>
-                            <Save className="mr-2 h-4 w-4" /> Save Question
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+
+                </VStack>
+            </Container>
         </div>
     );
 };

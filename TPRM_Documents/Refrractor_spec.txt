@@ -1,0 +1,153 @@
+# Antigravity Refactoring Specification: Entity-Wise Architecture & Security
+**Project:** TPRM Platform (Multi-Tenant)
+**Goal:** Decouple API routes into isolated Vertical Slices and enforce a "Security First" architecture.
+
+## 1. Architectural Pattern: Vertical Slices
+Currently, code is grouped by technical role (routes/controllers/models).
+**New Pattern:** Code must be grouped by **Business Domain (Entity)**.
+
+### The Core Modules
+1.  **`access_control`**: Tenant Auth, User Auth, RBAC.
+2.  **`vendors`**: Vendor Profile management, Contact info.
+3.  **`assessments`**: Questionnaires, Answers, Reviews.
+4.  **`risk_engine`**: *Pure Logic*. Scoring formulas, Tier calculations (Stateless).
+5.  **`monitoring`**: Automated scanning, Alerting jobs.
+
+---
+
+## 2. Directory Structure Blueprint
+Move code from flat `routes/` and `services/` folders into this structure:
+
+```text
+/backend
+  /src
+    /common              # Shared utilities (Logger, Errors)
+    /security            # Security Middleware (Gatekeepers)
+      /middleware        # TenantResolver, AuthGuard, ValidationMiddleware
+      /schemas           # Zod/Joi Validation Schemas
+    
+    /modules
+      /access_control    # (formerly users.js + login routes)
+         /routes
+         /services
+         /models
+      
+      /vendors           # (formerly vendors.js)
+         /routes         # Endpoints: GET /vendors, POST /vendors
+         /services       # Logic: createVendor(), updateVendor()
+         /models         # Schema: VendorSchema
+      
+      /assessments       # (formerly Assessment.js + parts of onboardingHelper)
+         /routes         # Endpoints: POST /submit, POST /review
+         /services       # Logic: processSubmission()
+         /models         # Schema: AssessmentSchema
+         
+      /risk_engine       # (formerly vendorRiskScoringService.js)
+         /services       # Logic: calculateTier(), computeResidualRisk()
+         /rules          # Logic: triggerRules configurations
+         # NOTE: This module rarely has its own DB models; it computes data from others.
+
+      /monitoring        # (formerly cm.js + alertService.js)
+         /jobs           # Cron jobs for daily scans
+         /services       # Logic: checkScoreDrops()
+
+```
+
+---
+
+## 3. Strict Rules for Data Flow
+
+### A. The "Tenant Context" Rule
+
+**Problem:** Code manually passing `tenantId` everywhere is error-prone.
+**Rule:**
+
+1. **Middleware:** A `TenantResolver` middleware must run *before* all routes. It identifies the tenant (via Subdomain or Header) and attaches a **Scoped Database Connection** to the Request object (`req.db`).
+2. **Service Layer:** Controllers MUST pass this `req.db` connection to Services.
+* *Bad:* `User.find({ tenant: id })`
+* *Good:* `req.db.model('User').find()`
+
+
+
+### B. The "Risk Engine" Isolation Rule
+
+The **Risk Engine** must treat other modules as "Clients."
+
+* **Triggering:** When `vendors` module creates a new vendor, it should emit an event or call the Risk Service explicitly. It should NOT contain the scoring logic inside the Vendor create function.
+* **Example Refactor:**
+* **Old:** `createVendor` route -> Validation -> DB Save -> Calculate Score -> Email.
+* **New:** `createVendor` route -> `VendorService.create()` -> `RiskService.calculateInitialTier()` -> `NotificationService.sendInvite()`.
+
+
+
+---
+
+## 4. Migration Map (Current -> New)
+
+| Current File | Logic Description | New Location (Module) |
+| --- | --- | --- |
+| `routes/vendors.js` | CRUD endpoints | `modules/vendors/routes.js` |
+| `utils/onboardingHelper.js` | Creating questionnaires | `modules/assessments/services/onboarding.service.js` |
+| `services/vendorRiskScoringService.js` | Scoring logic | `modules/risk_engine/services/scoring.service.js` |
+| `routes/cm.js` | Monitoring endpoints | `modules/monitoring/routes.js` |
+| `models/TenantConfig.js` | Custom weights | `modules/access_control/models/TenantConfig.js` |
+
+---
+
+## 5. Success Criteria
+
+1. **Zero Circular Dependencies:** The `vendors` module should run even if `monitoring` is deleted.
+2. **Testability:** We must be able to unit test the `risk_engine` formulas without connecting to the Database.
+3. **Security Gates:** Every route must be protected by the 3 gates defined below.
+
+---
+
+## 6. Security-First Implementation Rules (MANDATORY)
+
+**"Defense in Depth" Strategy:**
+Every module MUST adhere to the "Three Gates" principle. No controller logic is allowed to run until these three gates are passed.
+
+### Gate 1: Context & Identity (Middleware)
+
+* **Middleware:** `TenantResolver` & `AuthGuard`
+* **Requirement:** Every request must have `req.user` and `req.tenant` attached.
+* **Failure:** If no tenant is found in the subdomain/header, return `404 Not Found` (do not reveal that the system exists).
+
+### Gate 2: Authorization (RBAC)
+
+* **Pattern:** Decorator or Higher-Order Function.
+* **Requirement:** Every route must define the required permission explicitly.
+* **Example:**
+```javascript
+// ALLOWED
+@RequirePermission('vendor:create')
+createVendor(req, res) { ... }
+
+// BANNED
+createVendor(req, res) {
+   if (req.user.role === 'admin') { ... } // Do not hardcode roles inside logic
+}
+
+```
+
+
+
+### Gate 3: Input Sanitization (Validation)
+
+* **Tool:** Use a schema validator (e.g., Zod or Joi).
+* **Requirement:** Every POST/PUT request must validate `req.body` against a strict Schema *before* reaching the controller.
+* **Rule:** Strip unknown fields automatically to prevent "Mass Assignment" attacks.
+
+### Security Checklist for Refactoring
+
+When generating code, you must:
+
+1. [ ] Create a `security/` folder in `common/` or `src/` for these middleware.
+2. [ ] Ensure database queries ALWAYS use the `req.tenant` scope (never query the global DB for tenant data).
+3. [ ] Log security failures (e.g., "Failed Auth Attempt") to the `common/Logger`.
+
+```
+
+Now that you have the file ready to go, what is the very first thing you want to ask Antigravity to do with it? (We usually start with creating the folder structure to set the foundation).
+
+```

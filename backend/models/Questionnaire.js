@@ -56,11 +56,18 @@ const QuestionSchema = new mongoose.Schema({
     options: [{
         value: String,
         label: String,
-        score: Number  // For risk scoring
+        score: Number,  // Numeric score for Quantitative
+        riskLevelId: String // ID of the Risk Level from TenantConfig (for Qualitative)
     }],
 
     // Is this question required?
     isRequired: {
+        type: Boolean,
+        default: true
+    },
+
+    // Should this question be included in the risk score?
+    isScored: {
         type: Boolean,
         default: true
     },
@@ -109,13 +116,6 @@ const QuestionSchema = new mongoose.Schema({
 // Questionnaire Schema Definition
 // =============================================================================
 const QuestionnaireSchema = new mongoose.Schema({
-    // Tenant this questionnaire belongs to
-    tenantId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Tenant',
-        required: [true, 'Tenant ID is required']
-    },
-
     // Questionnaire title
     title: {
         type: String,
@@ -148,6 +148,22 @@ const QuestionnaireSchema = new mongoose.Schema({
         default: 'Custom'
     },
 
+    // Scoring Configuration for this Questionnaire
+    scoringConfig: {
+        // Reference to a configured Scoring Model in TenantConfig
+        modelId: String,
+
+        // Mode snapshot
+        scoringMode: {
+            type: String,
+            enum: ['Quantitative', 'Qualitative'],
+            default: 'Quantitative'
+        },
+
+        // Formula to use
+        formulaId: String
+    },
+
     // Usage Type: Is this for Internal (Inherent Risk) or External (Vendor) use?
     usageType: {
         type: String,
@@ -171,6 +187,23 @@ const QuestionnaireSchema = new mongoose.Schema({
         order: Number
     }],
 
+    // Logic Rules for triggering other questionnaires (Inherent Risk Logic)
+    triggerRules: [{
+        id: String,
+        name: String,
+        vendorQuestionnaireId: String,
+        conditions: [{
+            questionId: String,
+            operator: String,
+            value: mongoose.Schema.Types.Mixed // Can be string, number, etc.
+        }],
+        logicalOperator: {
+            type: String,
+            enum: ['AND', 'OR'],
+            default: 'AND'
+        }
+    }],
+
     // Estimated time to complete (in minutes)
     estimatedTime: {
         type: Number,
@@ -187,6 +220,12 @@ const QuestionnaireSchema = new mongoose.Schema({
     isActive: {
         type: Boolean,
         default: true
+    },
+
+    // Is this the default questionnaire for its usageType? (Inherent or Vendor)
+    isDefault: {
+        type: Boolean,
+        default: false
     },
 
     // Created by user
@@ -207,9 +246,9 @@ const QuestionnaireSchema = new mongoose.Schema({
 // =============================================================================
 // Indexes
 // =============================================================================
-QuestionnaireSchema.index({ tenantId: 1, title: 1 });
-QuestionnaireSchema.index({ tenantId: 1, type: 1 });
-QuestionnaireSchema.index({ tenantId: 1, isTemplate: 1 });
+QuestionnaireSchema.index({ title: 1 });
+QuestionnaireSchema.index({ type: 1 });
+QuestionnaireSchema.index({ isTemplate: 1 });
 
 // =============================================================================
 // Instance Methods

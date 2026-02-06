@@ -4,7 +4,7 @@
  * Checks if the authenticated user has the required permission either via
  * explicit features array or via role default permissions defined in AuthContext.
  */
-const { User } = require('../models');
+// const { User } = require('../models'); // Removed unused import avoiding broken index.js
 const rolePermissions = require('../config/rolePermissions');
 
 const authorizePermission = (...permissions) => {

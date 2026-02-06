@@ -24,7 +24,17 @@ import Questionnaires from './pages/Questionnaires';
 import QuestionnaireDetail from './pages/QuestionnaireDetail';
 import Users from './pages/Users';
 import Settings from './pages/Settings';
+import EmailSettings from './pages/EmailSettings';
+
+import ScoringSettings from './pages/ScoringSettings';
 import AuditLogs from './pages/AuditLogs';
+import SuperAdminDashboard from './pages/SuperAdminDashboard';
+import CMVendors from './pages/CMVendors';
+import CMVendorDetails from './pages/CMVendorDetails'; // CM Module
+import CMDashboard from './pages/CMDashboard';
+import AutomationRules from './pages/AutomationRules';
+import AttributeManager from './pages/AttributeManager';
+import NotFound from './pages/NotFound';
 
 const App: React.FC = () => {
     return (
@@ -40,6 +50,7 @@ const App: React.FC = () => {
                     <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                         <Route path="/" element={<Navigate to="/dashboard" replace />} />
                         <Route path="/dashboard" element={<Dashboard />} />
+                        <Route path="/super-admin" element={<SuperAdminDashboard />} />
 
                         <Route path="/vendors" element={<Vendors />} />
                         <Route path="/vendors/:id" element={<VendorDetail />} />
@@ -53,11 +64,21 @@ const App: React.FC = () => {
 
                         <Route path="/users" element={<Users />} />
                         <Route path="/settings" element={<Settings />} />
+                        <Route path="/settings/email" element={<EmailSettings />} />
+                        <Route path="/settings/scoring" element={<ScoringSettings />} />
+                        <Route path="/settings/automation" element={<AutomationRules />} />
+                        <Route path="/attribute-manager" element={<AttributeManager />} />
                         <Route path="/audit-logs" element={<AuditLogs />} />
+
+                        {/* CM Routes */}
+                        <Route path="/cm" element={<CMDashboard />} />
+                        <Route path="/cm/vendors" element={<Navigate to="/cm" replace />} /> {/* Redirect legacy */}
+                        <Route path="/cm/vendors/:id" element={<CMVendorDetails />} />
+                        <Route path="/cm/integrations" element={<Navigate to="/cm" replace />} /> {/* Redirect legacy */}
                     </Route>
 
                     {/* Fallback */}
-                    <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                    <Route path="*" element={<NotFound />} />
                 </Routes>
             </ToastProvider>
         </AuthProvider>

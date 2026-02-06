@@ -6,7 +6,7 @@
 
 const express = require('express');
 const router = express.Router();
-const { Notification } = require('../models');
+const { getTenantModels } = require('../utils/modelHelper');
 const { protect } = require('../middleware/auth');
 
 router.use(protect);
@@ -14,6 +14,8 @@ router.use(protect);
 // GET /api/notifications - Get all notifications for current user
 router.get('/', async (req, res) => {
     try {
+        const { Notification } = getTenantModels(req);
+
         const notifications = await Notification.find({
             tenantId: req.tenantId,
             recipient: req.user._id
@@ -36,8 +38,10 @@ router.get('/', async (req, res) => {
 // PUT /api/notifications/read-all - Mark all as read
 router.put('/read-all', async (req, res) => {
     try {
+        const { Notification } = getTenantModels(req);
+
         await Notification.updateMany(
-            { tenantId: req.tenantId, recipient: req.user._id, isRead: false },
+            { recipient: req.user._id, isRead: false },
             { isRead: true }
         );
         res.status(200).json({ success: true, message: 'All notifications marked as read' });
@@ -49,6 +53,8 @@ router.put('/read-all', async (req, res) => {
 // PUT /api/notifications/:id/read - Mark single as read
 router.put('/:id/read', async (req, res) => {
     try {
+        const { Notification } = getTenantModels(req);
+
         const notification = await Notification.findOne({ _id: req.params.id, recipient: req.user._id });
         if (!notification) return res.status(404).json({ success: false, message: 'Notification not found' });
 
@@ -62,3 +68,6 @@ router.put('/:id/read', async (req, res) => {
 });
 
 module.exports = router;
+
+
+

@@ -24,7 +24,7 @@ interface TriggerRulesBuilderProps {
     onSave: (rules: TriggerRule[]) => void;
 }
 
-const OPERATORS = [
+const ALL_OPERATORS = [
     { value: 'equals', label: 'Equals' },
     { value: 'not_equals', label: 'Not Equals' },
     { value: 'contains', label: 'Contains' },
@@ -130,7 +130,12 @@ export const TriggerRulesBuilder: React.FC<TriggerRulesBuilderProps> = ({
         setRules(rules.map(rule => {
             if (rule.id === ruleId) {
                 const newConditions = [...rule.conditions];
-                newConditions[conditionIndex] = { ...newConditions[conditionIndex], questionId };
+                // Reset operator and value when question changes to avoid type mismatches
+                newConditions[conditionIndex] = {
+                    questionId,
+                    operator: 'equals',
+                    value: ''
+                };
                 return { ...rule, conditions: newConditions };
             }
             return rule;
@@ -157,6 +162,104 @@ export const TriggerRulesBuilder: React.FC<TriggerRulesBuilderProps> = ({
             }
             return rule;
         }));
+    };
+
+    const getQuestionType = (questionId: string) => {
+        const question = questions.find(q => q.questionId === questionId);
+        return question?.type || 'Free Text';
+    };
+
+    const getOperatorsForType = (type: string) => {
+        switch (type) {
+            case 'Numeric':
+            case 'Date':
+                return ALL_OPERATORS.filter(op => ['equals', 'not_equals', 'greater_than', 'less_than'].includes(op.value));
+            case 'Multiple-Select':
+            case 'Multiple Select':
+            case 'Multiple Choice':
+                return ALL_OPERATORS.filter(op => ['contains', 'not_equals', 'equals'].includes(op.value));
+            case 'Yes/No':
+            case 'Single Select':
+            case 'Single-Select':
+            case 'Select':
+                return ALL_OPERATORS.filter(op => ['equals', 'not_equals'].includes(op.value));
+            default: // Free Text, etc.
+                return ALL_OPERATORS.filter(op => ['equals', 'not_equals', 'contains'].includes(op.value));
+        }
+    };
+
+    const renderConditionInput = (ruleId: string, conditionIndex: number, condition: RuleCondition) => {
+        const question = questions.find(q => q.questionId === condition.questionId);
+        if (!question) return <Input disabled placeholder="Select a question first" />;
+
+        const type = question.type;
+
+        if (type === 'Yes/No') {
+            return (
+                <Select
+                    value={condition.value}
+                    onValueChange={(val) => updateConditionValue(ruleId, conditionIndex, val)}
+                >
+                    <SelectTrigger>
+                        <SelectValue placeholder="Select Answer" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="Yes">Yes</SelectItem>
+                        <SelectItem value="No">No</SelectItem>
+                    </SelectContent>
+                </Select>
+            );
+        }
+
+        if (['Single Select', 'Single-Select', 'Multiple Select', 'Multiple-Select', 'Multiple Choice', 'Select'].includes(type)) {
+            return (
+                <Select
+                    value={condition.value}
+                    onValueChange={(val) => updateConditionValue(ruleId, conditionIndex, val)}
+                >
+                    <SelectTrigger>
+                        <SelectValue placeholder="Select Option" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {question.options?.map((opt, idx) => (
+                            <SelectItem key={idx} value={opt.value}>
+                                {opt.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            );
+        }
+
+        if (type === 'Numeric') {
+            return (
+                <Input
+                    type="number"
+                    placeholder="Enter number"
+                    value={condition.value}
+                    onChange={(e) => updateConditionValue(ruleId, conditionIndex, e.target.value)}
+                />
+            );
+        }
+
+        if (type === 'Date') {
+            return (
+                <Input
+                    type="date"
+                    value={condition.value}
+                    onChange={(e) => updateConditionValue(ruleId, conditionIndex, e.target.value)}
+                />
+            );
+        }
+
+        // Default Free Text
+        return (
+            <Input
+                placeholder="Value"
+                value={condition.value}
+                onChange={(e) => updateConditionValue(ruleId, conditionIndex, e.target.value)}
+            />
+        );
     };
 
     const handleSave = async () => {
@@ -300,61 +403,63 @@ export const TriggerRulesBuilder: React.FC<TriggerRulesBuilderProps> = ({
                                 </div>
                             )}
 
-                            {rule.conditions.map((condition, condIndex) => (
-                                <div key={condIndex} className="flex gap-2 items-start p-3 bg-muted/30 rounded-md">
-                                    <div className="flex-1 grid grid-cols-3 gap-2">
-                                        {/* Question Selection */}
-                                        <Select
-                                            value={condition.questionId}
-                                            onValueChange={(val) => updateConditionQuestion(rule.id, condIndex, val)}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select question" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {questions.map(q => (
-                                                    <SelectItem key={q.questionId} value={q.questionId}>
-                                                        {q.text.substring(0, 50)}{q.text.length > 50 ? '...' : ''}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                            {rule.conditions.map((condition, condIndex) => {
+                                const questionType = getQuestionType(condition.questionId);
+                                const availableOperators = getOperatorsForType(questionType);
 
-                                        {/* Operator Selection */}
-                                        <Select
-                                            value={condition.operator}
-                                            onValueChange={(val) => updateConditionOperator(rule.id, condIndex, val)}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {OPERATORS.map(op => (
-                                                    <SelectItem key={op.value} value={op.value}>
-                                                        {op.label}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                return (
+                                    <div key={condIndex} className="flex gap-2 items-start p-3 bg-muted/30 rounded-md">
+                                        <div className="flex-1 grid grid-cols-3 gap-2">
+                                            {/* Question Selection */}
+                                            <Select
+                                                value={condition.questionId}
+                                                onValueChange={(val) => updateConditionQuestion(rule.id, condIndex, val)}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select question" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {questions.map(q => (
+                                                        <SelectItem key={q.questionId} value={q.questionId}>
+                                                            {q.text.substring(0, 50)}{q.text.length > 50 ? '...' : ''}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
 
-                                        {/* Value Input */}
-                                        <Input
-                                            placeholder="Value"
-                                            value={condition.value}
-                                            onChange={(e) => updateConditionValue(rule.id, condIndex, e.target.value)}
-                                        />
+                                            {/* Operator Selection */}
+                                            <Select
+                                                value={condition.operator}
+                                                onValueChange={(val) => updateConditionOperator(rule.id, condIndex, val)}
+                                                disabled={!condition.questionId}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {availableOperators.map(op => (
+                                                        <SelectItem key={op.value} value={op.value}>
+                                                            {op.label}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+
+                                            {/* Value Input */}
+                                            {renderConditionInput(rule.id, condIndex, condition)}
+                                        </div>
+
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => deleteCondition(rule.id, condIndex)}
+                                            className="shrink-0"
+                                        >
+                                            <X className="h-4 w-4" />
+                                        </Button>
                                     </div>
-
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        onClick={() => deleteCondition(rule.id, condIndex)}
-                                        className="shrink-0"
-                                    >
-                                        <X className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            ))}
+                                );
+                            })}
 
                             {rule.conditions.length > 0 && (
                                 <Button

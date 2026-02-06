@@ -6,16 +6,18 @@
 
 const express = require('express');
 const router = express.Router();
-const { AuditLog } = require('../models');
 const { protect } = require('../middleware/auth');
 const { authorizePermission } = require('../middleware/authorizePermission');
+const { getTenantModels } = require('../utils/modelHelper');
 
 router.use(protect);
 
 // GET /api/audit-logs - Get audit logs (Admin and Auditor only)
 router.get('/', authorizePermission('reports_view'), async (req, res) => {
     try {
-        const query = { tenantId: req.tenantId };
+        const { AuditLog, User } = getTenantModels(req);
+
+        const query = {};
 
         // Filter by action type
         if (req.query.action) query.action = req.query.action;
@@ -66,8 +68,9 @@ router.get('/', authorizePermission('reports_view'), async (req, res) => {
 // GET /api/audit-logs/resource/:type/:id - Get logs for specific resource
 router.get('/resource/:type/:id', authorizePermission('reports_view'), async (req, res) => {
     try {
+        const { AuditLog, User } = getTenantModels(req);
+
         const logs = await AuditLog.find({
-            tenantId: req.tenantId,
             resourceType: req.params.type,
             resourceId: req.params.id
         })
@@ -84,7 +87,9 @@ router.get('/resource/:type/:id', authorizePermission('reports_view'), async (re
 // GET /api/audit-logs/actions - Get list of action types
 router.get('/actions', authorizePermission('reports_view'), async (req, res) => {
     try {
-        const actions = await AuditLog.distinct('action', { tenantId: req.tenantId });
+        const { AuditLog, User } = getTenantModels(req);
+
+        const actions = await AuditLog.distinct('action', {});
         res.status(200).json({ success: true, data: { actions } });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Error retrieving actions', error: error.message });
@@ -92,3 +97,5 @@ router.get('/actions', authorizePermission('reports_view'), async (req, res) => 
 });
 
 module.exports = router;
+
+

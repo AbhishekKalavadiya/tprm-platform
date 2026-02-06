@@ -11,6 +11,7 @@ import {
     TypographyH2,
     TypographyMuted
 } from '../components/ui/typography';
+import { VStack } from '../components/ui/layout';
 
 const SetupAccount: React.FC = () => {
     const { token } = useParams<{ token: string }>();
@@ -89,40 +90,42 @@ const SetupAccount: React.FC = () => {
                         </div>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="password">New Password</Label>
-                            <Input
-                                id="password"
-                                type="password"
-                                placeholder="Enter strong password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                required
-                            />
-                        </div>
+                    <form onSubmit={handleSubmit}>
+                        <VStack gap={4}>
+                            <VStack gap={2}>
+                                <Label htmlFor="password">New Password</Label>
+                                <Input
+                                    id="password"
+                                    type="password"
+                                    placeholder="Enter strong password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    required
+                                />
+                            </VStack>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="confirmPassword">Confirm Password</Label>
-                            <Input
-                                id="confirmPassword"
-                                type="password"
-                                placeholder="Confirm password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                required
-                            />
-                        </div>
+                            <VStack gap={2}>
+                                <Label htmlFor="confirmPassword">Confirm Password</Label>
+                                <Input
+                                    id="confirmPassword"
+                                    type="password"
+                                    placeholder="Confirm password"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    required
+                                />
+                            </VStack>
 
-                        <Button type="submit" className="w-full" disabled={loading}>
-                            {loading ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Setting up...
-                                </>
-                            ) : (
-                                'Set Password & Login'
-                            )}
-                        </Button>
+                            <Button type="submit" className="w-full" disabled={loading}>
+                                {loading ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Setting up...
+                                    </>
+                                ) : (
+                                    'Set Password & Login'
+                                )}
+                            </Button>
+                        </VStack>
                     </form>
                 </CardContent>
             </Card>

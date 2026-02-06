@@ -17,6 +17,10 @@ interface AuthContextType {
     hasRole: (...roles: string[]) => boolean | null;
     hasPermission: (permission: string) => boolean | null;
     isAuthenticated: boolean;
+    // CM Module flags
+    cmEnabled: boolean;
+    cmTier: 'starter' | 'growth' | 'enterprise' | null;
+    tprmEnabled: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -35,10 +39,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             if (token) {
                 try {
                     const response = await api.get('/auth/me');
-                    setUser(response.data.data.user);
-                } catch (error) {
-                    localStorage.removeItem('token');
-                    setUser(null);
+                    const { user: userData, tenant } = response.data.data;
+                    // API now provides isSuperAdmin property
+                    // Merge tenant into user object so accessing user.tenant works
+                    setUser({ ...userData, tenant });
+                } catch (error: any) {
+                    // Only clear token if it's an auth error
+                    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+                        localStorage.removeItem('token');
+                        localStorage.removeItem('tenantId');
+                        setUser(null);
+                    }
+                    // For other errors (500, network), keep token but maybe show offline state
+                    console.error('Auth verification failed:', error);
                 }
             }
             setLoading(false);
@@ -51,6 +64,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const { token, user } = response.data.data;
 
         localStorage.setItem('token', token);
+        if (user.tenantId) {
+            localStorage.setItem('tenantId', user.tenantId);
+        }
         setUser(user);
 
         return response.data;
@@ -61,6 +77,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const { token, user } = response.data.data;
 
         localStorage.setItem('token', token);
+        // Register return might have different structure, check user object
+        if (user.tenantId || user.tenant) {
+            localStorage.setItem('tenantId', user.tenantId || user.tenant);
+        }
         setUser(user);
 
         return response.data;
@@ -73,6 +93,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             // Ignore error
         }
         localStorage.removeItem('token');
+        localStorage.removeItem('tenantId');
         setUser(null);
     };
 
@@ -85,14 +106,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             return user.features.includes(permission);
         }
 
+        // Role permissions - must match backend/config/rolePermissions.js
         const rolePermissions: Record<string, string[]> = {
-            'Risk Manager': ['dashboard_view', 'vendors_manage', 'vendors_view', 'assessments_manage', 'assessments_view', 'reports_view', 'questionnaires_manage', 'users_manage'],
+            'Risk Manager': ['dashboard_view', 'vendors_manage', 'vendors_view', 'assessments_manage', 'assessments_view', 'reports_view', 'questionnaires_manage', 'users_manage', 'attributes_manage', 'cm_view', 'cm_manage'],
             'Reviewer': ['dashboard_view', 'assessments_view', 'vendors_view'],
             'Collaborator': ['dashboard_view', 'assessments_view'],
-            'Business Owner': ['dashboard_view', 'vendors_view', 'assessments_view'],
-            'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view'],
+            'Business Owner': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage'],
+            'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage'],
             'Vendor': ['dashboard_view', 'assessments_view'],
-            'Auditor': ['dashboard_view', 'vendors_view', 'assessments_view', 'reports_view']
+            'Auditor': ['dashboard_view', 'vendors_view', 'assessments_view', 'reports_view', 'cm_view']
         };
 
         const defaults = rolePermissions[user.role] || [];
@@ -103,6 +125,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return user && roles.includes(user.role);
     };
 
+    // Extract CM flags from user's tenant (when backend sends it)
+    // For now, default to false until backend is updated
+    const cmEnabled = (user as any)?.tenant?.modules?.cmEnabled || false;
+    const cmTier = (user as any)?.tenant?.modules?.cmTier || null;
+    const tprmEnabled = (user as any)?.tenant?.modules?.tprmEnabled !== false; // Default true
+
     const value: AuthContextType = {
         user,
         loading,
@@ -111,7 +139,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         logout,
         hasRole,
         hasPermission,
-        isAuthenticated: !!user
+        isAuthenticated: !!user,
+        cmEnabled,
+        cmTier,
+        tprmEnabled
     };
 
     return (

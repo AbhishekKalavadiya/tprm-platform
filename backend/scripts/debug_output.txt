@@ -1,0 +1,39 @@
+Checking Tenant DB: tprm_acme-inc
+FOUND Vendor in tprm_acme-inc: Netflix
+Found Vendor: Netflix (netflix.com)
+
+--- EXECUTING SCAN LOGIC ---
+
+--- RESULT ---
+Findings Count: 1
+Total Findings: 25
+New Risk Score: 84
+
+--- DETAILED FINDINGS ---
+[SUPPLY_CHAIN] Supply Chain Scanner (INFO) - Detected usage of React (FRAMEWORK) on the homepage.
+   -> Compliance: NIST-800-53:SA-1
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: nflx03.access.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: nflx02.access.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: nflx01.access.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: access.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: bivl-staging15.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: aa.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: api-user.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: www.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: image.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: delta.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: pcr.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: research.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: nrd.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: wvpn.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: usairways.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: ftp.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: airmail.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: widgets.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: nccp-ironman.netflix.com
+[ASSET_DISCOVERY] crt.sh (INFO) - Discovered public subdomain: ftl.netflix.com
+[VULNERABILITY] Mock Scanner (HIGH) - SSL Certificate for netflix.com expires in < 10 days
+[TECHNICAL] Mock Scanner (MEDIUM) - Port 80 (HTTP) is open on netflix.com
+[ASSET_DISCOVERY] Mock Scanner (INFO) - Discovered subdomain: api.netflix.com
+[TECHNICAL] crt.sh (LOW) - crt.sh scan failed: Request failed with status code 503
+   -> Compliance: NIST-800-53:SA-1

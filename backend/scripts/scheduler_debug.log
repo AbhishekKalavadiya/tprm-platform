@@ -1,0 +1,66 @@
+
+--- NEW SCAN: Netflix ---
+Connectors: mock-discovery, crtsh, observatory, otx, safe-browsing, google-dorks, abuse-ch, html-scraper, news-monitor
+[CM Scheduler] running connector: mock-discovery
+[CM Scheduler] mock-discovery returned 2 findings
+[CM Scheduler] running connector: crtsh
+[CM Scheduler] crtsh returned 20 findings
+[CM Scheduler] running connector: observatory
+[CM Scheduler] observatory returned 0 findings
+[CM Scheduler] running connector: otx
+[CM Scheduler] otx returned 1 findings
+[CM Scheduler] running connector: safe-browsing
+[CM Scheduler] safe-browsing returned 0 findings
+[CM Scheduler] running connector: google-dorks
+[CM Scheduler] google-dorks returned 0 findings
+[CM Scheduler] running connector: abuse-ch
+[CM Scheduler] abuse-ch returned 0 findings
+[CM Scheduler] running connector: html-scraper
+[CM Scheduler] html-scraper returned 1 findings
+[CM Scheduler] running connector: news-monitor
+[CM Scheduler] news-monitor returned 0 findings
+
+--- NEW SCAN: Netflix ---
+Connectors: mock-discovery, crtsh, observatory, otx, safe-browsing, google-dorks, abuse-ch, html-scraper, news-monitor
+[CM Scheduler] running connector: mock-discovery
+[CM Scheduler] mock-discovery returned 3 findings
+[CM Scheduler] running connector: crtsh
+[CM Scheduler] crtsh returned 20 findings
+[CM Scheduler] running connector: observatory
+[CM Scheduler] observatory returned 0 findings
+[CM Scheduler] running connector: otx
+[CM Scheduler] otx returned 1 findings
+[CM Scheduler] running connector: safe-browsing
+[CM Scheduler] safe-browsing returned 0 findings
+[CM Scheduler] running connector: google-dorks
+[CM Scheduler] google-dorks returned 0 findings
+[CM Scheduler] running connector: abuse-ch
+[CM Scheduler] abuse-ch returned 0 findings
+[CM Scheduler] running connector: html-scraper
+[CM Scheduler] html-scraper returned 1 findings
+[CM Scheduler] running connector: news-monitor
+[CM Scheduler] news-monitor returned 0 findings
+[CM Scheduler] Save failed for THREAT_INTEL: CMFinding validation failed: type: `THREAT_INTEL` is not a valid enum value for path `type`.
+[CM Scheduler] Save failed for SUPPLY_CHAIN: CMFinding validation failed: type: `SUPPLY_CHAIN` is not a valid enum value for path `type`.
+
+--- NEW SCAN: Netflix ---
+Connectors: mock-discovery, crtsh, observatory, otx, safe-browsing, google-dorks, abuse-ch, html-scraper, news-monitor
+[CM Scheduler] running connector: mock-discovery
+[CM Scheduler] mock-discovery returned 3 findings
+[CM Scheduler] running connector: crtsh
+[CM Scheduler] crtsh returned 20 findings
+[CM Scheduler] running connector: observatory
+[CM Scheduler] observatory returned 0 findings
+[CM Scheduler] running connector: otx
+[CM Scheduler] otx returned 1 findings
+[CM Scheduler] running connector: safe-browsing
+[CM Scheduler] safe-browsing returned 0 findings
+[CM Scheduler] running connector: google-dorks
+[CM Scheduler] google-dorks returned 0 findings
+[CM Scheduler] running connector: abuse-ch
+[CM Scheduler] abuse-ch returned 0 findings
+[CM Scheduler] running connector: html-scraper
+[CM Scheduler] html-scraper returned 1 findings
+[CM Scheduler] running connector: news-monitor
+[CM Scheduler] news-monitor returned 0 findings
+[CM Scheduler] Save failed for THREAT_INTEL: CMFinding validation failed: type: `THREAT_INTEL` is not a valid enum value for path `type`.

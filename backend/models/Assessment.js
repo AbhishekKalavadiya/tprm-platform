@@ -99,13 +99,6 @@ const ResponseSchema = new mongoose.Schema({
 // Assessment Schema Definition
 // =============================================================================
 const AssessmentSchema = new mongoose.Schema({
-    // Tenant this assessment belongs to
-    tenantId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Tenant',
-        required: [true, 'Tenant ID is required']
-    },
-
     // Vendor being assessed
     vendorId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -292,7 +285,14 @@ const AssessmentSchema = new mongoose.Schema({
             type: Date,
             default: Date.now
         }
-    }]
+    }],
+
+    // Custom attributes (defined via Attribute Manager)
+    customAttributes: {
+        type: Map,
+        of: mongoose.Schema.Types.Mixed,
+        default: new Map()
+    }
 }, {
     timestamps: true
 });
@@ -300,9 +300,9 @@ const AssessmentSchema = new mongoose.Schema({
 // =============================================================================
 // Indexes
 // =============================================================================
-AssessmentSchema.index({ tenantId: 1, status: 1 });
-AssessmentSchema.index({ tenantId: 1, vendorId: 1 });
-AssessmentSchema.index({ tenantId: 1, dueDate: 1 });
+AssessmentSchema.index({ status: 1 });
+AssessmentSchema.index({ vendorId: 1 });
+AssessmentSchema.index({ dueDate: 1 });
 AssessmentSchema.index({ assignedTo: 1, status: 1 });
 
 // =============================================================================
@@ -334,37 +334,197 @@ AssessmentSchema.set('toObject', { virtuals: true });
 /**
  * Calculate risk score based on responses
  */
+// Load mathjs for safe evaluation
+let math;
+try {
+    math = require('mathjs');
+} catch (e) {
+    console.warn('mathjs not found, falling back to simple evaluation');
+}
+
+/**
+ * Calculate risk score based on responses AND Tenant Config Formula
+ */
 AssessmentSchema.methods.calculateRiskScore = async function () {
-    const Questionnaire = mongoose.model('Questionnaire');
-    const questionnaire = await Questionnaire.findById(this.questionnaireId);
+    // FIX: Use this.constructor.db to get the generic specific for this tenant
+    const db = this.constructor.db;
+    const Questionnaire = db.model('Questionnaire');
+    const Assessment = db.model('Assessment');
+
+    // Robustly get TenantConfig model
+    let TenantConfig;
+    try {
+        TenantConfig = db.model('TenantConfig');
+    } catch (e) {
+        // Fallback for testing environments
+        try {
+            const TenantConfigSchema = require('./TenantConfig');
+            TenantConfig = db.model('TenantConfig', TenantConfigSchema);
+        } catch (err) { }
+    }
+
+    // Fetch dependencies
+    const [questionnaire, tenantConfig] = await Promise.all([
+        Questionnaire.findById(this.questionnaireId),
+        TenantConfig ? TenantConfig.findOne({}) : null
+    ]);
 
     if (!questionnaire) return null;
 
+    // --- STEP 1: CALCULATE STANDARD QUESTIONNAIRE SCORE (Base Metric) ---
     let totalScore = 0;
     let totalWeight = 0;
 
     for (const response of this.responses) {
-        const question = questionnaire.questions.find(
-            q => q.questionId === response.questionId
-        );
+        const question = questionnaire.questions.find(q => q.questionId === response.questionId);
+        // Default isScored to true
+        const isScored = question && question.isScored !== undefined ? question.isScored : true;
 
-        if (question && response.score !== null) {
-            totalScore += response.score * question.weight;
-            totalWeight += question.weight;
+        if (!question || !isScored || response.score === null || response.score === undefined) continue;
+
+        const weight = question.weight || 1;
+        totalScore += response.score * weight;
+        totalWeight += weight;
+    }
+
+    // Result: 0 to 5
+    const questionnaireScore = totalWeight > 0 ? (totalScore / totalWeight) : 0;
+    this.riskScore = Math.round(questionnaireScore * 100) / 100; // Default value
+
+    // --- STEP 2: LOAD & RESOLVE FORMULA ---
+    // If no config or formulas, we stick with the standard score calculated above.
+    if (!tenantConfig || !tenantConfig.riskFormulas || tenantConfig.riskFormulas.length === 0) {
+        // Fallback Mapping
+        this.riskLevel = this.mapScoreToLevel(this.riskScore);
+        return this.riskScore;
+    }
+
+    // Find Active Formula
+    let selectedFormula = null;
+    if (questionnaire.scoringConfig?.formulaId) {
+        selectedFormula = tenantConfig.riskFormulas.find(f => f._id.toString() === questionnaire.scoringConfig.formulaId);
+    }
+    if (!selectedFormula) {
+        selectedFormula = tenantConfig.riskFormulas.find(f => f.isDefault) || tenantConfig.riskFormulas[0];
+    }
+
+    // If formula type is NOT Custom, use standard logic or simple weighted average
+    if (selectedFormula.type !== 'Custom' || !selectedFormula.expression) {
+        // Just use the calculated questionnaire score and map to ranges
+        this.riskScore = Math.round(questionnaireScore * 100) / 100;
+        this.riskLevel = this.mapScoreToLevel(this.riskScore, selectedFormula);
+        return this.riskScore;
+    }
+
+    // --- STEP 3: PREPARE VARIABLES FOR CUSTOM FORMULA ---
+    const variables = {
+        'QuestionnaireScore': questionnaireScore,
+        'TotalInherent': 0 // Default
+    };
+
+    // Need Inherent Risk Context?
+    // If formula uses "TotalInherent" or "Q..." variables
+    const usesInherent = selectedFormula.expression.includes('TotalInherent') || selectedFormula.expression.includes('[Q');
+
+    if (usesInherent && this.vendorId) {
+        // Find latest COMPLETED Inherent Risk Assessment for this vendor
+        const inherentAssessment = await Assessment.findOne({
+            vendorId: this.vendorId,
+            assessmentType: 'Inherent',
+            status: { $in: ['Completed', 'Approved', 'Closed'] }
+        }).sort({ createdAt: -1 });
+
+        if (inherentAssessment) {
+            variables['TotalInherent'] = inherentAssessment.riskScore || 0;
+
+            // Calculate Sum of all Inherent Scores (Sum(Inherent Score))
+            // Each question has a score 0-5, unanswered = 0
+            let sumInherentScore = 0;
+
+            // Map Individual Questions if needed (e.g. Q1, Q2)
+            // Need the questionnaire to get Question IDs vs Text/Weights
+            if (inherentAssessment.responses) {
+                const inherentQ = await Questionnaire.findById(inherentAssessment.questionnaireId);
+                inherentAssessment.responses.forEach(resp => {
+                    // Get the score (0 if unanswered/null)
+                    const score = resp.score !== null && resp.score !== undefined ? resp.score : 0;
+
+                    // Add to sum for Sum(Inherent Score) calculation
+                    sumInherentScore += score;
+
+                    // Map using the Question ID from the response
+                    // In formula builder, they can be inserted as [Q1], [Q2]...
+                    variables[resp.questionId] = score;
+                });
+            }
+
+            // Add SumInherentScore as a variable for formulas like SUM([InherentScore])
+            variables['SumInherentScore'] = sumInherentScore;
+            variables['InherentScoreSum'] = sumInherentScore; // Alias
         }
     }
 
-    if (totalWeight === 0) return null;
+    // --- STEP 4: EVALUATE EXPRESSION ---
+    try {
+        if (math) {
+            // Expression e.g. "( [TotalInherent] * 0.4 ) + ( [QuestionnaireScore] * 0.6 )"
+            // Replace [VarName] with just VarName for mathjs (cleanup brackets)
+            // Or keep brackets if keys match? mathjs handles alphanumeric.
+            // Let's perform replacement to ensure safety and matching
 
-    this.riskScore = Math.round((totalScore / totalWeight) * 100) / 100;
+            let parsedExpression = selectedFormula.expression;
 
-    // Determine risk level
-    if (this.riskScore >= 80) this.riskLevel = 'Low';
-    else if (this.riskScore >= 60) this.riskLevel = 'Medium';
-    else if (this.riskScore >= 40) this.riskLevel = 'High';
-    else this.riskLevel = 'Critical';
+            // Replace [Variable] with value
+            Object.keys(variables).forEach(key => {
+                const regex = new RegExp(`\\[${key}\\]`, 'g');
+                // Ensure value is a number
+                const val = typeof variables[key] === 'number' ? variables[key] : 0;
+                parsedExpression = parsedExpression.replace(regex, val.toString());
+            });
+
+            // Evaluation
+            const result = math.evaluate(parsedExpression);
+
+            // Constrain 0-5
+            let finalScore = typeof result === 'number' ? result : 0;
+            finalScore = Math.max(0, Math.min(5, finalScore)); // Clamp
+
+            this.riskScore = Math.round(finalScore * 100) / 100;
+
+        } else {
+            console.warn('Cannot evaluate formula: MathJS missing.');
+            // Fallback
+            this.riskScore = Math.round(questionnaireScore * 100) / 100;
+        }
+    } catch (err) {
+        console.error('Formula Evaluation Error', err);
+        // Fallback to questionnaire score on error
+        this.riskScore = Math.round(questionnaireScore * 100) / 100;
+    }
+
+    // --- STEP 5: MAP TO RISK LEVEL ---
+    this.riskLevel = this.mapScoreToLevel(this.riskScore, selectedFormula);
 
     return this.riskScore;
+};
+
+// Helper to map score to level
+AssessmentSchema.methods.mapScoreToLevel = function (score, formula = null) {
+    const lookupScore = Math.round(score); // Round to integer for matching
+
+    // 1. Try Formula Ranges
+    if (formula && formula.ranges && formula.ranges.length > 0) {
+        const match = formula.ranges.find(r => lookupScore >= r.min && lookupScore <= r.max);
+        if (match) return match.label;
+    }
+
+    // 2. Default System Ranges (Quantitative)
+    if (lookupScore >= 5) return 'Critical'; // Handle edge case
+    if (score >= 4.5) return 'Critical';
+    if (score >= 3.5) return 'Very High';
+    if (score >= 2.5) return 'High';
+    if (score >= 1.5) return 'Medium';
+    return 'Low';
 };
 
 module.exports = mongoose.model('Assessment', AssessmentSchema);
