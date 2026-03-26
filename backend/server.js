@@ -90,6 +90,16 @@ app.get('/api/health', (req, res) => {
     });
 });
 
+// Root endpoint - friendly welcome message
+app.get('/', (req, res) => {
+    res.json({
+        success: true,
+        message: 'TPRM API Server is live!',
+        documentation: 'Use /api for API endpoints',
+        healthCheck: '/api/health'
+    });
+});
+
 // Mount route handlers
 // Each route file handles a specific resource/feature
 
