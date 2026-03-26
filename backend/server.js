@@ -103,6 +103,44 @@ app.get('/api/debug-cors', (req, res) => {
     });
 });
 
+app.get('/api/db-status', async (req, res) => {
+    const masterUri = process.env.MASTER_DB_URI;
+    if (!masterUri) {
+        return res.json({ success: false, message: 'MASTER_DB_URI is not defined' });
+    }
+
+    // Mask URI for safety
+    const maskedUri = masterUri.replace(/\/\/.*:.*@/, "//***:***@");
+
+    try {
+        console.log('[Diagnostic] Attempting direct DB connection test...');
+        const testConn = await mongoose.createConnection(masterUri, {
+            serverSelectionTimeoutMS: 5000, // 5 second timeout
+        }).asPromise();
+        
+        const state = testConn.readyState;
+        await testConn.close();
+        
+        res.json({
+            success: true,
+            message: 'Direct connection test successful',
+            uri: maskedUri,
+            readyState: state,
+            info: 'The database is reachable from Vercel.'
+        });
+    } catch (err) {
+        console.error('[Diagnostic] Direct connection test failed:', err.message);
+        res.json({
+            success: false,
+            message: 'Direct connection test failed',
+            uri: maskedUri,
+            error: err.message,
+            code: err.code,
+            suggestion: err.message.includes('timeout') ? 'Check Atlas IP Whitelist (allow 0.0.0.0/0)' : 'Check authentication credentials'
+        });
+    }
+});
+
 // 2. Database Connection Middleware (Ensure connection before PROTECTED routes)
 const { getMasterConnection } = require('./config/masterDb');
 app.use(async (req, res, next) => {
