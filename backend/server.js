@@ -46,7 +46,7 @@ const app = express();
 // In production, you should restrict this to your frontend domain
 const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',').map(o => o.trim().replace(/\/$/, ""));
 
-app.use(cors({
+const corsOptions = {
     origin: function (origin, callback) {
         // Allow requests with no origin (like mobile apps or curl requests)
         if (!origin) return callback(null, true);
@@ -69,7 +69,10 @@ app.use(cors({
     },
     credentials: true,
     optionsSuccessStatus: 200
-}));
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions)); // Explicitly handle preflight for all routes
 
 // CORS Debug Route - visit /api/debug-cors to see backend config
 app.get('/api/debug-cors', (req, res) => {
@@ -77,7 +80,8 @@ app.get('/api/debug-cors', (req, res) => {
         success: true,
         env: process.env.NODE_ENV,
         allowedOrigins,
-        receivedOrigin: req.headers.origin || 'None'
+        receivedOrigin: req.headers.origin || 'None',
+        headers: req.headers
     });
 });
 
