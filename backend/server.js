@@ -54,7 +54,13 @@ app.use(cors({
         // Normalize origin for comparison (remove trailing slash)
         const normalizedOrigin = origin.replace(/\/$/, "");
 
-        if (allowedOrigins.indexOf(normalizedOrigin) !== -1 || allowedOrigins.includes('*')) {
+        // Determine if origin is allowed
+        const isAllowed = 
+            allowedOrigins.indexOf(normalizedOrigin) !== -1 || 
+            allowedOrigins.includes('*') ||
+            normalizedOrigin.endsWith('.vercel.app'); // Auto-allow Vercel subdomains for easier deployment
+
+        if (isAllowed) {
             callback(null, true);
         } else {
             console.warn(`[CORS] Blocked request from origin: ${origin}. Allowed: ${allowedOrigins.join(', ')}`);
@@ -62,8 +68,18 @@ app.use(cors({
         }
     },
     credentials: true,
-    optionsSuccessStatus: 200 // Some legacy browsers (IE11, various SmartTVs) choke on 204
+    optionsSuccessStatus: 200
 }));
+
+// CORS Debug Route - visit /api/debug-cors to see backend config
+app.get('/api/debug-cors', (req, res) => {
+    res.json({
+        success: true,
+        env: process.env.NODE_ENV,
+        allowedOrigins,
+        receivedOrigin: req.headers.origin || 'None'
+    });
+});
 
 // Parse incoming JSON requests (req.body will contain parsed JSON)
 app.use(express.json());
