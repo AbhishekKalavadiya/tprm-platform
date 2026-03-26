@@ -44,19 +44,25 @@ const app = express();
 // In production, you should restrict this to your frontend domain
 // Enable CORS - Allow frontend to communicate with backend
 // In production, you should restrict this to your frontend domain
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',');
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',').map(o => o.trim().replace(/\/$/, ""));
 
 app.use(cors({
     origin: function (origin, callback) {
         // Allow requests with no origin (like mobile apps or curl requests)
         if (!origin) return callback(null, true);
-        if (allowedOrigins.indexOf(origin) !== -1) {
+        
+        // Normalize origin for comparison (remove trailing slash)
+        const normalizedOrigin = origin.replace(/\/$/, "");
+
+        if (allowedOrigins.indexOf(normalizedOrigin) !== -1 || allowedOrigins.includes('*')) {
             callback(null, true);
         } else {
+            console.warn(`[CORS] Blocked request from origin: ${origin}. Allowed: ${allowedOrigins.join(', ')}`);
             callback(new Error('Not allowed by CORS'));
         }
     },
-    credentials: true                  // Allow cookies/auth headers
+    credentials: true,
+    optionsSuccessStatus: 200 // Some legacy browsers (IE11, various SmartTVs) choke on 204
 }));
 
 // Parse incoming JSON requests (req.body will contain parsed JSON)
