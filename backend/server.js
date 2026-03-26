@@ -75,7 +75,35 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
-// 2. Database Connection Middleware (Ensure connection before routes)
+// 1.5. Diagnostic & Health Routes (BEFORE Database check)
+app.get('/api/health', (req, res) => {
+    res.json({
+        status: 'OK',
+        message: 'TPRM API Server is running',
+        timestamp: new Date().toISOString()
+    });
+});
+
+app.get('/', (req, res) => {
+    res.json({
+        success: true,
+        message: 'TPRM API Server is live!',
+        documentation: 'Use /api for API endpoints',
+        healthCheck: '/api/health'
+    });
+});
+
+app.get('/api/debug-cors', (req, res) => {
+    res.json({
+        success: true,
+        env: process.env.NODE_ENV,
+        allowedOrigins,
+        receivedOrigin: req.headers.origin || 'None',
+        headers: req.headers
+    });
+});
+
+// 2. Database Connection Middleware (Ensure connection before PROTECTED routes)
 const { getMasterConnection } = require('./config/masterDb');
 app.use(async (req, res, next) => {
     try {
@@ -111,41 +139,11 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(auditLogger);
 
-// 3. CORS Debug Route
-app.get('/api/debug-cors', (req, res) => {
-    res.json({
-        success: true,
-        env: process.env.NODE_ENV,
-        allowedOrigins,
-        receivedOrigin: req.headers.origin || 'None',
-        headers: req.headers
-    });
-});
-
 // =============================================================================
 // API Routes
 // =============================================================================
 
-// Health check endpoint - useful for monitoring
-app.get('/api/health', (req, res) => {
-    res.json({
-        status: 'OK',
-        message: 'TPRM API Server is running',
-        timestamp: new Date().toISOString()
-    });
-});
-
-// Root endpoint - friendly welcome message
-app.get('/', (req, res) => {
-    res.json({
-        success: true,
-        message: 'TPRM API Server is live!',
-        documentation: 'Use /api for API endpoints',
-        healthCheck: '/api/health'
-    });
-});
-
-// Mount route handlers
+// 4. Mount route handlers
 // Each route file handles a specific resource/feature
 
 // Mount route handlers (Vertical Slices)
