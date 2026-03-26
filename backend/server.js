@@ -44,8 +44,15 @@ const app = express();
 const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')
     .map(o => o.trim().replace(/\/$/, ""));
 
+console.log(`[CORS] Allowed Origins: ${allowedOrigins.join(', ')}`);
+
 const corsOptions = {
     origin: function (origin, callback) {
+        // Allow all if explicitly requested via env (Diagnostic mode)
+        if (process.env.CORS_ALLOW_ALL === 'true') {
+            return callback(null, true);
+        }
+
         if (!origin) return callback(null, true);
         const normalizedOrigin = origin.replace(/\/$/, "");
         
@@ -57,7 +64,7 @@ const corsOptions = {
         if (isAllowed) {
             callback(null, true);
         } else {
-            console.warn(`[CORS] Blocked request from: ${origin}`);
+            console.warn(`[CORS] Blocked request from: ${origin}. If this should be allowed, update FRONTEND_URL or set CORS_ALLOW_ALL=true`);
             callback(new Error('Not allowed by CORS'));
         }
     },
@@ -72,14 +79,28 @@ app.options('*', cors(corsOptions));
 const { getMasterConnection } = require('./config/masterDb');
 app.use(async (req, res, next) => {
     try {
-        await getMasterConnection();
+        // Set a timeout for DB connection to avoid Vercel Function Timeout (usually 10s default)
+        const connectionPromise = getMasterConnection();
+        const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('Database connection timeout (10s)')), 10000)
+        );
+
+        await Promise.race([connectionPromise, timeoutPromise]);
         next();
     } catch (err) {
         console.error('❌ Master Database connection error:', err.message);
+        
+        // Explicitly set CORS headers on error response in case middleware was bypassed or failed
+        const origin = req.headers.origin;
+        if (origin) {
+            res.setHeader('Access-Control-Allow-Origin', origin);
+            res.setHeader('Access-Control-Allow-Credentials', 'true');
+        }
+
         res.status(500).json({
             success: false,
-            message: 'Database connection failed. Please check your MASTER_DB_URI environment variable.',
-            error: process.env.NODE_ENV === 'development' ? err.message : undefined
+            message: 'Database connection failed. Ensure your Atlas IP Whitelist allows all (0.0.0.0/0) for Vercel.',
+            error: process.env.NODE_ENV === 'development' ? err.message : 'Database offline'
         });
     }
 });
@@ -186,26 +207,31 @@ app.use((err, req, res, next) => {
 
 const { closeAllTenantConnections } = require('./config/dbManager');
 
-// Initialize other services (lazily if possible, or just try-catch)
-try {
-    const lifecycleAutomationScheduler = require('./src/modules/workflow/services/lifecycleAutomationScheduler');
-    lifecycleAutomationScheduler.initialize();
-} catch (err) {
-    console.warn('⚠️ Lifecycle Scheduler initialization skipped:', err.message);
-}
+// Initialize other services (Skip in Vercel/Serverless to avoid timeouts/leaks)
+if (!process.env.VERCEL) {
+    console.log('🔄 Initializing background services (Non-Vercel environment)...');
+    try {
+        const lifecycleAutomationScheduler = require('./src/modules/workflow/services/lifecycleAutomationScheduler');
+        lifecycleAutomationScheduler.initialize();
+    } catch (err) {
+        console.warn('⚠️ Lifecycle Scheduler initialization skipped:', err.message);
+    }
 
-try {
-    const cmScheduler = require('./src/modules/monitoring/services/cmScheduler');
-    cmScheduler.initScheduler();
-} catch (err) {
-    console.warn('⚠️ CM Scheduler initialization skipped:', err.message);
-}
+    try {
+        const cmScheduler = require('./src/modules/monitoring/services/cmScheduler');
+        cmScheduler.initScheduler();
+    } catch (err) {
+        console.warn('⚠️ CM Scheduler initialization skipped:', err.message);
+    }
 
-try {
-    const assessmentReminderService = require('./src/modules/assessments/services/assessmentReminderService');
-    assessmentReminderService.start();
-} catch (err) {
-    console.warn('⚠️ Assessment Reminder Service initialization skipped:', err.message);
+    try {
+        const assessmentReminderService = require('./src/modules/assessments/services/assessmentReminderService');
+        assessmentReminderService.start();
+    } catch (err) {
+        console.warn('⚠️ Assessment Reminder Service initialization skipped:', err.message);
+    }
+} else {
+    console.log('ℹ️ Running on Vercel: Background schedulers disabled.');
 }
 
 // Start local server if not running in a serverless environment (like Vercel)
