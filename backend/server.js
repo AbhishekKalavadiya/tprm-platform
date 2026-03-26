@@ -176,69 +176,57 @@ app.use((err, req, res, next) => {
 // Database Connection & Server Start
 // =============================================================================
 
-const PORT = process.env.PORT || 5000;
 const { getMasterConnection } = require('./config/masterDb');
 const { closeAllTenantConnections } = require('./config/dbManager');
 
-const startServer = (port) => {
+// Middleware to ensure Master DB is connected
+app.use(async (req, res, next) => {
+    try {
+        await getMasterConnection();
+        next();
+    } catch (err) {
+        console.error('❌ Master Database connection error:', err.message);
+        res.status(500).json({
+            success: false,
+            message: 'Database connection failed. Please check your MASTER_DB_URI environment variable.',
+            error: process.env.NODE_ENV === 'development' ? err.message : undefined
+        });
+    }
+});
+
+// Initialize other services (lazily if possible, or just try-catch)
+try {
+    const lifecycleAutomationScheduler = require('./src/modules/workflow/services/lifecycleAutomationScheduler');
+    lifecycleAutomationScheduler.initialize();
+} catch (err) {
+    console.warn('⚠️ Lifecycle Scheduler initialization skipped:', err.message);
+}
+
+try {
+    const cmScheduler = require('./src/modules/monitoring/services/cmScheduler');
+    cmScheduler.initScheduler();
+} catch (err) {
+    console.warn('⚠️ CM Scheduler initialization skipped:', err.message);
+}
+
+try {
+    const assessmentReminderService = require('./src/modules/assessments/services/assessmentReminderService');
+    assessmentReminderService.start();
+} catch (err) {
+    console.warn('⚠️ Assessment Reminder Service initialization skipped:', err.message);
+}
+
+// Start local server if not running in a serverless environment (like Vercel)
+if (process.env.NODE_ENV !== 'production' || !process.env.VERCEL) {
+    const port = process.env.PORT || 5002;
     app.listen(port, () => {
         console.log(`🚀 Server running on http://localhost:${port}`);
-        console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
-        console.log(`🗄️  Architecture: Database-Per-Tenant`);
-    }).on('error', (err) => {
-        if (err.code === 'EADDRINUSE') {
-            console.error(`❌ Port ${port} is already in use. Please stop the other process.`);
-            process.exit(1);
-        } else {
-            console.error('Server error:', err);
-            process.exit(1);
-        }
     });
-};
-
-// Initialize Master Database Connection
-getMasterConnection()
-    .then(() => {
-        console.log('✅ Connected to Master Database');
-        console.log('🔗 Tenant databases will be connected on-demand');
-
-        // Initialize Lifecycle Automation Scheduler
-        try {
-            const lifecycleAutomationScheduler = require('./src/modules/workflow/services/lifecycleAutomationScheduler');
-            lifecycleAutomationScheduler.initialize();
-        } catch (err) {
-            console.warn('⚠️ Lifecycle Scheduler initialization skipped:', err.message);
-        }
-
-        // Initialize CM Scheduler
-        try {
-            const cmScheduler = require('./src/modules/monitoring/services/cmScheduler');
-            cmScheduler.initScheduler();
-        } catch (err) {
-            console.warn('⚠️ CM Scheduler initialization skipped:', err.message);
-        }
-
-        // Initialize Assessment Reminder Service
-        try {
-            const assessmentReminderService = require('./src/modules/assessments/services/assessmentReminderService');
-            assessmentReminderService.start();
-        } catch (err) {
-            console.warn('⚠️ Assessment Reminder Service initialization skipped:', err.message);
-        }
-
-        const initialPort = process.env.PORT ? parseInt(process.env.PORT) : 5000;
-        startServer(initialPort);
-    })
-    .catch((err) => {
-        console.error('❌ Master Database connection error:', err.message);
-        process.exit(1);
-    });
+}
 
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (err) => {
     console.error('Unhandled Promise Rejection:', err);
-    // Close server & exit process
-    process.exit(1);
 });
 
 // Graceful shutdown
