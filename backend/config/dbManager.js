@@ -39,7 +39,30 @@ const getTenantConnection = async (databaseName) => {
     }
 
     // 2. Create new connection
-    const baseUri = process.env.TENANT_DB_BASE_URI || 'mongodb://localhost:27017/';
+    let baseUri = process.env.TENANT_DB_BASE_URI;
+    
+    // Auto-derive from MASTER_DB_URI if missing (critical for Vercel/Atlas)
+    if (!baseUri && process.env.MASTER_DB_URI) {
+        try {
+            // Remove the database name and trailing slash/params if needed
+            // For SRV: mongodb+srv://user:pass@cluster.net/dbname?params
+            const masterUri = process.env.MASTER_DB_URI;
+            if (masterUri.startsWith('mongodb+srv://')) {
+                // mongodb+srv is special - we just need the host part
+                const urlObj = new URL(masterUri);
+                baseUri = `mongodb+srv://${urlObj.username}:${urlObj.password}@${urlObj.host}/`;
+            } else {
+                // Standard mongodb://
+                baseUri = masterUri.substring(0, masterUri.lastIndexOf('/') + 1);
+            }
+            console.log(`ℹ️ Derived tenant base URI from MASTER_DB_URI`);
+        } catch (e) {
+            console.warn(`⚠️ Failed to derive tenant URI: ${e.message}`);
+        }
+    }
+
+    // Final fallback
+    baseUri = baseUri || 'mongodb://localhost:27017/';
     const tenantUri = `${baseUri}${databaseName}`;
 
     console.log(`🔗 Creating connection to tenant database: ${databaseName}`);
