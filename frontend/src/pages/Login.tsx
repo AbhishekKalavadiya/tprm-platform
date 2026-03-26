@@ -33,8 +33,9 @@ const Login: React.FC = () => {
         try {
             const response = await login(email, password);
 
-            // Check if user is super admin (based on the flag we added to AuthContext/backend)
-            if (response.data.user.isSuperAdmin) {
+            // Check if user is super admin
+            const userData = response.data?.user || response.data?.data?.user;
+            if (userData?.isSuperAdmin) {
                 navigate('/super-admin');
             } else {
                 navigate('/dashboard');

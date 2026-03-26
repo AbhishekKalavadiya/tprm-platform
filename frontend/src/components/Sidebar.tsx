@@ -161,7 +161,10 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
                 <nav className="space-y-1">
                     {menuItems.filter(item => {
                         if ((item as any).hidden) return false;
-                        if (user.isSuperAdmin) return ['/super-admin', '/audit-logs', '/cm'].includes(item.path);
+                        // Special handling for Platform Admin menu
+                        if (item.path === '/super-admin') {
+                            return user.isSuperAdmin;
+                        }
                         return true;
                     }).map((item) => {
                         const hasAccess = item.requiredPermission === 'super_admin_access'
