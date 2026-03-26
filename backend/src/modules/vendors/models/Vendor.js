@@ -21,7 +21,8 @@ const VendorSchema = new mongoose.Schema({
     industry: { type: String, enum: ['IT Services', 'Cloud Provider', 'SaaS', 'Consulting', 'Financial Services', 'Healthcare', 'Manufacturing', 'Marketing', 'Legal', 'HR Services', 'Other'], default: 'Other' },
     servicesProvided: [{ type: String, trim: true }],
     riskTier: { type: String, enum: ['Critical', 'High', 'Medium', 'Low'], default: null },
-    status: { type: String, enum: ['Onboarding', 'Inherent Assessment', 'Vendor In-Progress', 'Under Review', 'Completed', 'On Hold', 'Rejected', 'Offboarded'], default: 'Onboarding' },
+    status: { type: String, enum: ['Onboarding', 'Inherent Assessment', 'Vendor In-Progress', 'Under Review', 'Risk Management', 'Completed', 'On Hold', 'Rejected', 'Offboarded'], default: 'Onboarding' },
+    vendor_status: { type: String, enum: ['Pending Onboarding', 'In Assessment', 'Pending Approval', 'Approved - Active', 'Rejected', 'Offboarded'], default: 'Pending Onboarding' },
     statusHistory: [{ status: { type: String, required: true }, changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, changedAt: { type: Date, default: Date.now }, reason: String }],
     internalOwner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     assessorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -45,13 +46,24 @@ const VendorSchema = new mongoose.Schema({
     lastActivityDate: { type: Date, default: Date.now },
     tags: [{ type: String, trim: true, maxlength: 50 }],
     customAttributes: { type: Map, of: mongoose.Schema.Types.Mixed, default: new Map() },
-    scoringResults: { type: Map, of: { score: Number, label: String, color: String, calculatedAt: Date }, default: new Map() }
+    scoringResults: { type: Map, of: { score: Number, label: String, color: String, calculatedAt: Date }, default: new Map() },
+    // Risk Management Fields
+    hasRisks: { type: Boolean, default: false },
+    totalRisks: { type: Number, default: 0 },
+    criticalRisksCount: { type: Number, default: 0 },
+    highRisksCount: { type: Number, default: 0 },
+    openRisksCount: { type: Number, default: 0 },
+    // Reassessment Configuration
+    reassessment_frequency: { type: Number, default: 12, min: 1, max: 60 }, // months between reassessments
+    last_reassessment_date: { type: Date, default: null },
+    next_reassessment_due: { type: Date, default: null }
 }, { timestamps: true });
 
 // Indexes
 VendorSchema.index({ name: 1 });
 VendorSchema.index({ status: 1 });
 VendorSchema.index({ riskTier: 1 });
+VendorSchema.index({ vendor_status: 1 });
 
 // Virtuals
 VendorSchema.virtual('assessments', {

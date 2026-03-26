@@ -281,6 +281,7 @@ const AutomationRules: React.FC = () => {
 
                         {/* Sidebar - Lifecycle Automation */}
                         <div className="space-y-6">
+                            {/* Lifecycle Automation - Hidden for now
                             <Card className="bg-blue-50/50 border-blue-100">
                                 <CardHeader>
                                     <CardTitle className="text-blue-900 flex items-center gap-2">
@@ -320,6 +321,7 @@ const AutomationRules: React.FC = () => {
                                     </div>
                                 </CardContent>
                             </Card>
+                            */}
 
                             <Alert className="bg-yellow-50 border-yellow-200">
                                 <AlertTriangle className="h-4 w-4 text-yellow-600" />

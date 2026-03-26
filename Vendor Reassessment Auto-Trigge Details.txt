@@ -1,0 +1,128 @@
+Vendor Reassessment Auto-Trigger - Complete Implementation Requirements
+Overview
+Automatically trigger vendor reassessments based on criticality level and admin-defined time intervals. Reassessment follows the same workflow as initial vendor assessment.
+
+Admin Configuration (Settings)
+Admin must be able to configure:
+
+Inherent Risk Score Thresholds - Define score ranges for each criticality level
+
+Example: Critical (80-100), High (60-79), Medium (40-59), Low (0-39)
+
+
+Reassessment Intervals - Define years for each criticality level
+
+Example: Critical = 1 year, High = 2 years, Medium = 3 years, Low = 4 years
+
+
+
+
+Core Logic Flow
+Step 1: Determine Vendor Criticality
+
+When BO completes Inherent Risk Questionnaire → System calculates Inherent Risk Score
+System assigns Criticality Level based on admin-defined score thresholds
+Update vendor's Criticality Level field
+
+Step 2: Set Reassessment Due Date
+
+Use Initial Assessment Date (or Last Reassessment Date if exists)
+Add years based on Criticality Level's configured interval
+Calculate: Next Reassessment Due Date = Assessment Date + Interval Years
+
+Step 3: Auto-Trigger Reassessment
+
+System checks daily/scheduled: Is current date ≥ Next Reassessment Due Date?
+If YES → Trigger reassessment
+
+Send notification/email to BO, Admin, Risk Manager to complete Inherent Risk Questionnaire
+Launch same assessment workflow as initial vendor assessment
+Use current default Inherent Risk Questionnaire (no pre-filled answers)
+Update Last Reassessment Date when triggered
+
+
+
+Step 4: Handle Criticality Changes During Reassessment
+
+If new questionnaire results in different Inherent Risk Score:
+
+Recalculate Criticality Level based on admin thresholds
+Apply NEW criticality interval for next reassessment calculation
+Update Next Reassessment Due Date = Current Reassessment Date + NEW Interval Years
+
+
+
+
+Manual Controls
+Admin Manual Trigger
+
+Admin can manually trigger reassessment anytime (before due date)
+Use case: Vendor details changed, security incident, etc.
+Manual trigger follows same workflow as auto-trigger
+
+Admin Postpone/Extend
+
+Admin can postpone or extend reassessment due date
+System updates Next Reassessment Due Date accordingly
+
+
+Notifications
+When to Send:
+
+When reassessment is triggered (auto or manual)
+Reminder emails if BO has not completed (use existing notification logic)
+
+Recipients:
+
+Business Owner (BO)
+Admin
+Risk Manager
+
+Content:
+
+Vendor name
+Reassessment due date
+Link/action to complete Inherent Risk Questionnaire
+
+
+Reassessment Status Tracking
+
+Use same status tracking as initial assessment (Due, In Progress, Completed, Overdue)
+Same workflow rules apply
+Inherent Risk Questionnaire must be completed to proceed to Vendor Questionnaire
+
+
+Audit Trail & History
+UI Display Requirements:
+
+Show reassessment history for each vendor
+Display fields: Reassessment Date, Inherent Risk Score, Criticality Level, Triggered By (Auto/Manual)
+Track who triggered manual reassessments and when
+Show all status changes and completion dates
+
+
+Key Fields/Data Points
+Existing:
+
+Vendor Name
+Initial Assessment Date
+Inherent Risk Score
+Criticality Level
+
+New/Required:
+
+Last Reassessment Date
+Next Reassessment Due Date (calculated field)
+Reassessment Trigger Type (Auto/Manual)
+Reassessment History (array/table)
+
+
+Edge Cases & Business Rules
+
+Vendor without initial assessment: Inherent Risk Questionnaire must be completed first before vendor questionnaire access
+Criticality change during reassessment: New interval applies immediately for next cycle
+Admin settings change: New thresholds/intervals apply only to future reassessment calculations, not retroactive
+Questionnaire version: Always use current default Inherent Risk Questionnaire at time of reassessment trigger
+
+
+End of Requirements

@@ -27,7 +27,30 @@ router.get('/', RequirePermission('assessments_view'), async (req, res) => {
 
         // Role-Based Access Control for List
         // Business Owners and Vendors should only see assessments relevant to them
-        if (req.user.role === 'Business Owner' || req.user.role === 'Vendor') {
+        if (req.user.role === 'Business Owner') {
+            // Business Owners should see:
+            // 1. Assessments assigned to them
+            // 2. Assessments they initiated
+            // 3. Assessments for vendors they own (internalOwner)
+
+            let Vendor;
+            try {
+                Vendor = req.db.model('Vendor');
+            } catch (error) {
+                // Fallback if model requires loading (though factory should be registered)
+                const VendorFactory = require('../../vendors/models/Vendor');
+                Vendor = VendorFactory(req.db);
+            }
+
+            const myVendors = await Vendor.find({ internalOwner: req.user._id }).select('_id');
+            const myVendorIds = myVendors.map(v => v._id);
+
+            query.$or = [
+                { assignedTo: req.user._id },
+                { initiatedBy: req.user._id },
+                { vendorId: { $in: myVendorIds } }
+            ];
+        } else if (req.user.role === 'Vendor') {
             query.$or = [
                 { assignedTo: req.user._id },
                 { initiatedBy: req.user._id }
@@ -105,9 +128,26 @@ router.put('/:id/send', RequirePermission('assessments_manage'), async (req, res
 router.delete('/cleanup/orphaned', RequirePermission('assessments_manage'), async (req, res) => {
     try {
         const service = new AssessmentService(req.db);
-        // Basic cleanup logic: find assessments where vendorId doesn't exist or is not active
-        // This is a simplified version for now
-        const result = await service.Assessment.deleteMany({ vendorId: null });
+        const Vendor = req.db.model('Vendor');
+
+        // Only ACTIVE vendors are valid — soft-deleted (isActive: false) vendors are treated as orphaned
+        const activeVendorIds = (await Vendor.find({ isActive: true }, '_id').lean()).map(v => v._id);
+
+        // Find assessments where:
+        // 1. vendorId is null/undefined, OR
+        // 2. vendorId references a vendor that no longer exists OR is inactive/soft-deleted
+        const orphanedFilter = {
+            $or: [
+                { vendorId: null },
+                { vendorId: { $exists: false } },
+                { vendorId: { $nin: activeVendorIds } }
+            ]
+        };
+
+        const orphanedCount = await service.Assessment.countDocuments(orphanedFilter);
+        const result = await service.Assessment.deleteMany(orphanedFilter);
+
+        console.log(`[Cleanup] Deleted ${result.deletedCount} orphaned assessments (${activeVendorIds.length} active vendors found)`);
         res.status(200).json({ success: true, data: { deletedCount: result.deletedCount } });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -170,28 +210,43 @@ router.put('/:id/assessor-submit', RequirePermission('assessments_manage'), asyn
 });
 
 /**
- * PUT /api/assessments/:id/approve
- * Risk Manager final approval
+ * PUT /api/assessments/:id/approve-decision
+ * Administrator Final Approval (Outcomes A, B, C)
  */
-router.put('/:id/approve', RequirePermission('assessments_manage'), async (req, res) => {
+router.put('/:id/approve-decision', RequirePermission('approve_risks'), async (req, res) => {
     try {
         const service = new AssessmentService(req.db);
-        const result = await service.approve(req.params.id, req.body.notes, req.user._id);
-        res.status(200).json({ success: true, message: 'Assessment approved', data: result });
+        const { decision, notes } = req.body; // decision: 'Approved', 'Approved with Conditions', 'Rejected'
+        const result = await service.approveAssessment(req.params.id, decision, notes, req.user._id);
+        res.status(200).json({ success: true, message: `Assessment ${decision}`, data: result });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
 });
 
 /**
- * PUT /api/assessments/:id/reject
- * Risk Manager final rejection
+ * PUT /api/assessments/:id/return
+ * Return assessment to vendor for clarification
  */
-router.put('/:id/reject', RequirePermission('assessments_manage'), async (req, res) => {
+router.put('/:id/return', RequirePermission('assessments_manage'), async (req, res) => {
     try {
         const service = new AssessmentService(req.db);
-        const result = await service.reject(req.params.id, req.body.notes, req.user._id);
-        res.status(200).json({ success: true, message: 'Assessment rejected', data: result });
+        const result = await service.returnToVendor(req.params.id, req.body.notes, req.user._id);
+        res.status(200).json({ success: true, message: 'Assessment returned to vendor', data: result });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * PUT /api/assessments/:id/start-review
+ * Transition from Submitted to Under Review
+ */
+router.put('/:id/start-review', RequirePermission('assessments_manage'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const result = await service.startReview(req.params.id, req.user._id);
+        res.status(200).json({ success: true, message: 'Review started', data: result });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
@@ -209,6 +264,182 @@ router.post('/:id/submit', RequirePermission('assessments_view'), async (req, re
         }
         const result = await service.updateResponses(req.params.id, req.body.responses, req.user._id);
         res.status(200).json({ success: true, message: 'Responses saved', data: result });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// =============================================================================
+// Approval Workflow Endpoints (Dedicated)
+// =============================================================================
+
+/**
+ * POST /api/assessments/:id/approve
+ * Approve an assessment. Updates vendor to "Approved - Active".
+ */
+router.post('/:id/approve', RequirePermission('approve_risks'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const result = await service.approveAssessment(
+            req.params.id,
+            'Approved',
+            req.body.notes || '',
+            req.user._id
+        );
+
+        // Load updated vendor for response
+        const Vendor = req.db.model('Vendor');
+        const vendor = await Vendor.findById(result.vendorId);
+
+        res.status(200).json({
+            success: true,
+            message: 'Assessment approved successfully',
+            data: { assessment: result, vendor }
+        });
+    } catch (error) {
+        const status = error.message.includes('Cannot') ? 400 : 500;
+        res.status(status).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/assessments/:id/approve-with-conditions
+ * Approve with conditions. Notes are required.
+ */
+router.post('/:id/approve-with-conditions', RequirePermission('approve_risks'), async (req, res) => {
+    try {
+        const { notes } = req.body;
+        if (!notes || !notes.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Notes are required when approving with conditions'
+            });
+        }
+
+        const service = new AssessmentService(req.db);
+        const result = await service.approveAssessment(
+            req.params.id,
+            'Approved with Conditions',
+            notes,
+            req.user._id
+        );
+
+        const Vendor = req.db.model('Vendor');
+        const vendor = await Vendor.findById(result.vendorId);
+
+        res.status(200).json({
+            success: true,
+            message: 'Assessment approved with conditions',
+            data: { assessment: result, vendor }
+        });
+    } catch (error) {
+        const status = error.message.includes('Cannot') ? 400 : 500;
+        res.status(status).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/assessments/:id/reject
+ * Reject an assessment. Notes (rejection reason) are required.
+ * Updates vendor to "Rejected".
+ */
+router.post('/:id/reject', RequirePermission('approve_risks'), async (req, res) => {
+    try {
+        const { notes } = req.body;
+        if (!notes || !notes.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Rejection reason is required'
+            });
+        }
+
+        const service = new AssessmentService(req.db);
+        const result = await service.approveAssessment(
+            req.params.id,
+            'Rejected',
+            notes,
+            req.user._id
+        );
+
+        const Vendor = req.db.model('Vendor');
+        const vendor = await Vendor.findById(result.vendorId);
+
+        res.status(200).json({
+            success: true,
+            message: 'Assessment rejected',
+            data: { assessment: result, vendor }
+        });
+    } catch (error) {
+        const status = error.message.includes('Cannot') ? 400 : 500;
+        res.status(status).json({ success: false, message: error.message });
+    }
+});
+
+// =============================================================================
+// Stage Transition & Action Endpoints
+// =============================================================================
+
+/**
+ * POST /api/assessments/:id/advance-stage
+ * Generic advance stage (use with caution, preferred specific actions below)
+ */
+router.post('/:id/advance-stage', RequirePermission('assessments_manage'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const assessment = await service.advanceStage(req.params.id, req.body.targetStage, req.user._id);
+        res.status(200).json({ success: true, message: 'Stage advanced', data: assessment });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/assessments/:id/complete-inherent-risk
+ */
+router.post('/:id/complete-inherent-risk', RequirePermission('assessments_manage'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const assessment = await service.completeInherentRisk(req.params.id, req.body, req.user._id);
+        res.status(200).json({ success: true, message: 'Inherent risk completed', data: assessment });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/assessments/:id/send-vendor-questionnaire
+ */
+router.post('/:id/send-vendor-questionnaire', RequirePermission('assessments_manage'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const assessment = await service.sendVendorQuestionnaire(req.params.id, req.user._id);
+        res.status(200).json({ success: true, message: 'Vendor questionnaire sent', data: assessment });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/assessments/:id/submit-review
+ */
+router.post('/:id/submit-review', RequirePermission('assessments_review'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const assessment = await service.submitReview(req.params.id, req.body, req.user._id);
+        res.status(200).json({ success: true, message: 'Review submitted', data: assessment });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/assessments/:id/approve
+ */
+router.post('/:id/approve', RequirePermission('assessments_approve'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const assessment = await service.approveAssessment(req.params.id, req.body, req.user._id);
+        res.status(200).json({ success: true, message: 'Assessment approved', data: assessment });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

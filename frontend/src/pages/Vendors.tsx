@@ -7,6 +7,7 @@ import { Plus, Edit2, Trash2, Search, Filter, Loader2, ArrowRight, ArrowDownAZ, 
 import FilterBuilder, { FilterCondition } from '../components/FilterBuilder';
 import ConfirmationModal from '../components/ConfirmationModal';
 import { Vendor, User } from '../types';
+import { VendorStatusBadge } from '../components/StatusBadges';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -71,25 +72,7 @@ const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
     return <Badge variant={variants[tier] || 'secondary'} className={className}>{tier || 'Unassessed'}</Badge>;
 };
 
-// Status badge colors
-const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
-    // Map status to visual styles
-    let className = "bg-slate-100 text-slate-800 border-slate-200";
-
-    if (status === 'Completed') className = "bg-green-100 text-green-800 border-green-200";
-    if (status === 'Vendor In-Progress') className = "bg-blue-100 text-blue-800 border-blue-200";
-    if (status === 'Inherent Assessment') className = "bg-sky-100 text-sky-800 border-sky-200";
-    if (status === 'Rejected') className = "bg-red-100 text-red-800 border-red-200";
-    if (status === 'Under Review') className = "bg-yellow-100 text-yellow-800 border-yellow-200";
-    if (status === 'Onboarding') className = "bg-indigo-100 text-indigo-800 border-indigo-200";
-    if (status === 'Offboarded') className = "bg-slate-200 text-slate-700 border-slate-300";
-    if (status === 'Pending Questionnaire' || status === 'Pending Approval') className = "bg-orange-100 text-orange-800 border-orange-200";
-    if (status === 'Active') className = "bg-emerald-100 text-emerald-800 border-emerald-200";
-    if (status === 'Pending Onboarding') className = "bg-indigo-50 text-indigo-700 border-indigo-200";
-    if (status === 'On Hold') className = "bg-amber-100 text-amber-800 border-amber-200";
-
-    return <Badge variant="outline" className={`font-normal ${className}`}>{status}</Badge>;
-};
+// StatusBadge is now imported from ../components/StatusBadges
 
 interface VendorFormData {
     name: string;
@@ -497,7 +480,30 @@ const Vendors: React.FC = () => {
                     });
                     fetchVendors();
                 } catch (err: any) {
-                    setError(err.response?.data?.message || 'Failed to start onboarding');
+                    const errMsg = err.response?.data?.message || err.message || 'Failed to start onboarding';
+                    const isTemplateError = errMsg.toLowerCase().includes('template') || errMsg.toLowerCase().includes('questionnaire');
+                    if (isTemplateError) {
+                        setModalConfig({
+                            show: true,
+                            title: 'Questionnaire Template Required',
+                            message: 'No Inherent Risk questionnaire template found. Please create or upload a questionnaire template before starting onboarding.',
+                            variant: 'warning',
+                            confirmText: 'Go to Questionnaires',
+                            onConfirm: () => {
+                                handleModalClose();
+                                navigate('/questionnaires');
+                            }
+                        });
+                    } else {
+                        setModalConfig({
+                            show: true,
+                            title: 'Onboarding Failed',
+                            message: errMsg,
+                            variant: 'danger',
+                            confirmText: 'OK',
+                            onConfirm: handleModalClose
+                        });
+                    }
                 }
             }
         });
@@ -820,12 +826,7 @@ const Vendors: React.FC = () => {
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="p-4">
-                                                        <StatusBadge status={(() => {
-                                                            if (vendor.offboardingStatus && vendor.offboardingStatus !== 'Approved') return 'Offboarded';
-                                                            if (vendor.status === 'Active') return 'Completed';
-                                                            if (vendor.status === 'Pending Onboarding') return 'Onboarding';
-                                                            return vendor.status;
-                                                        })()} />
+                                                        <VendorStatusBadge status={(vendor as any).vendor_status || vendor.status} />
                                                     </TableCell>
                                                     <TableCell className="p-4 text-right">
                                                         <div className="flex justify-end gap-2">

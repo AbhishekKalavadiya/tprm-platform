@@ -1,0 +1,44 @@
+{
+  "assessments": [
+    {
+      "_id": "6993629ab6d8703e7d090c9a",
+      "name": "Inherent Risk Assessment - Netflix",
+      "status": "In Progress",
+      "current_stage": "Inherent Risk",
+      "assignedTo": "69667fe38afb472bc8e3e381"
+    },
+    {
+      "_id": "699366058e8b7d646ad45c5d",
+      "name": "Inherent Risk Assessment - facebook",
+      "status": "In Progress",
+      "current_stage": "Inherent Risk",
+      "assignedTo": "69667fe38afb472bc8e3e381"
+    }
+  ],
+  "users": [
+    {
+      "_id": "696659f6571d2bb2fd38f346",
+      "name": "Admin",
+      "email": "admin@acme.com",
+      "role": "Administrator"
+    },
+    {
+      "_id": "69667fe38afb472bc8e3e381",
+      "name": "Max",
+      "email": "max@acme.com",
+      "role": "Business Owner"
+    },
+    {
+      "_id": "69667ffd8afb472bc8e3e391",
+      "name": "Mark",
+      "email": "mark@acme.com",
+      "role": "Assessor"
+    },
+    {
+      "_id": "696680168afb472bc8e3e3a1",
+      "name": "Morgan",
+      "email": "morgan@acme.com",
+      "role": "Auditor"
+    }
+  ]
+}

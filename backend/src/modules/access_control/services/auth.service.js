@@ -84,9 +84,21 @@ class AuthService {
         const User = UserModelFactory(db);
         const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
 
-        if (!user || !user.isActive) return null;
+        if (!user) {
+            console.log(`[AUTH] No user found for ${email} in DB: ${db.name}`);
+            return null;
+        }
+        if (!user.isActive) {
+            console.log(`[AUTH] User ${email} found in DB: ${db.name} but isActive=false`);
+            return null;
+        }
 
+        console.log(`[AUTH] User ${email} found in DB: ${db.name}, role: ${user.role}, checking password...`);
+        console.log(`[AUTH] Password hash starts with: ${user.password ? user.password.substring(0, 10) : 'MISSING'}`);
+        
         const isMatch = await user.matchPassword(password);
+        console.log(`[AUTH] Password match result for ${email}: ${isMatch}`);
+        
         if (!isMatch) return null;
 
         const token = this.generateToken(user, tenant);
@@ -94,20 +106,27 @@ class AuthService {
     }
 
     static async loginGlobal(email, password) {
+        console.log(`[AUTH] === Global Login Search for: ${email} ===`);
         const masterConn = await getMasterConnection();
         const MasterTenant = masterConn.models.MasterTenant || masterConn.model('MasterTenant', MasterTenantSchema);
         const tenants = await MasterTenant.find({ isActive: true });
+        
+        console.log(`[AUTH] Searching across ${tenants.length} active tenant(s): ${tenants.map(t => t.databaseName).join(', ')}`);
 
         for (const tenant of tenants) {
             try {
                 const db = await getTenantConnection(tenant.databaseName);
                 const result = await this.loginScoped(db, tenant, email, password);
-                if (result) return result;
+                if (result) {
+                    console.log(`[AUTH] ✅ Login SUCCESS for ${email} in tenant: ${tenant.databaseName}`);
+                    return result;
+                }
             } catch (err) {
-                // Ignore connection errors during global scan
+                console.error(`[AUTH] ❌ Error searching tenant ${tenant.databaseName}:`, err.message);
             }
         }
-        return null; // Not found in any tenant
+        console.log(`[AUTH] ❌ Login FAILED for ${email} — not found in any tenant`);
+        return null;
     }
 
     static generateToken(user, tenant) {

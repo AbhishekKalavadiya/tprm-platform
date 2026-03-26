@@ -5,6 +5,8 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { VendorStatusBadge, AssessmentStatusBadge } from '../components/StatusBadges';
+import VendorLifecycleTimeline from '../components/VendorLifecycleTimeline';
 import { Container, VStack } from '../components/ui/layout';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
@@ -21,6 +23,7 @@ import {
     Archive,
     Building2,
     Shield,
+    ShieldAlert,
     FileText,
     Calendar,
     DollarSign,
@@ -36,9 +39,10 @@ import {
     Loader2
 } from 'lucide-react';
 import api, { API_BASE_URL } from '../services/api';
-import { Vendor, Assessment, TenantConfig } from '../types';
+import { Vendor, Assessment, TenantConfig, Risk } from '../types';
 import { cn } from '../lib/utils';
 import VendorStatusTimeline from '../components/VendorStatusTimeline';
+import { VendorAssessmentHistory } from '../components/VendorAssessmentHistory';
 
 // UI Components
 import { Button } from '../components/ui/button';
@@ -76,107 +80,16 @@ const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
     return <Badge variant="outline" className={cn("px-2 py-0.5 text-xs font-medium border", styles[tier] || 'bg-secondary')}>{tier || 'Unassessed'}</Badge>;
 };
 
-// Status badge
-const VendorStatusBadge: React.FC<{ status: string }> = ({ status }) => {
-    const styles: Record<string, string> = {
-        'Onboarding': 'bg-slate-100 text-slate-700',
-        'Inherent Assessment': 'bg-blue-50 text-blue-700 border-blue-200',
-        'Vendor In-Progress': 'bg-blue-100 text-blue-800',
-        'Under Review': 'bg-yellow-100 text-yellow-800',
-        'Completed': 'bg-green-100 text-green-800',
-        'Active': 'bg-green-100 text-green-800',
-        'On Hold': 'bg-gray-100 text-gray-700',
-        'Rejected': 'bg-red-100 text-red-800',
-        'Offboarded': 'bg-gray-800 text-gray-100'
-    };
-    return <Badge variant="outline" className={cn("px-2 py-0.5 text-xs font-medium border", styles[status])}>{status}</Badge>;
-};
+// VendorStatusBadge and AssessmentStatusBadge imported from ../components/StatusBadges
 
-// Assessment status badge
-const AssessmentStatusBadge: React.FC<{ status: string }> = ({ status }) => {
-    const styles: Record<string, string> = {
-        'Draft': 'bg-secondary text-secondary-foreground',
-        'Sent': 'bg-blue-50 text-blue-700',
-        'In Progress': 'bg-blue-100 text-blue-800',
-        'Submitted': 'bg-yellow-100 text-yellow-800',
-        'Approved': 'bg-green-100 text-green-800',
-        'Rejected': 'bg-red-100 text-red-800',
-        'Completed': 'bg-green-100 text-green-800',
-        'Under Review': 'bg-purple-100 text-purple-800',
-        'Pending Approval': 'bg-amber-100 text-amber-800'
-    };
-    return <Badge variant="outline" className={cn("border text-xs font-normal", styles[status] || 'bg-secondary')}>{status}</Badge>;
-};
-
-// Compact Lifecycle Stepper
-const VendorLifecycle: React.FC<{ currentStatus: string }> = ({ currentStatus }) => {
-    const stages = [
-        { id: 'Onboarding', label: 'Onboarding' },
-        { id: 'Inherent Assessment', label: 'Inherent' },
-        { id: 'Vendor In-Progress', label: 'Vendor' },
-        { id: 'Under Review', label: 'Review' },
-        { id: 'Completed', label: 'Complete' },
-        { id: 'Offboarded', label: 'Offboarded' }
-    ];
-
-    const getCurrentIndex = () => {
-        const index = stages.findIndex(s => s.id === currentStatus);
-        if (currentStatus === 'Active') return 4; // Complete step
-        if (currentStatus === 'Offboarded') return 5; // Offboarded step
-        return index === -1 ? 0 : index;
-    };
-
-    const activeIndex = getCurrentIndex();
-
-    return (
-        <div className="flex w-full h-8 w-full filter drop-shadow-sm">
-            {stages.map((stage, index) => {
-                const isCompleted = index <= activeIndex;
-                const isCurrent = index === activeIndex;
-                const isLast = index === stages.length - 1;
-
-                // Determine styling based on state
-                let bgClass = "bg-slate-100 text-slate-500";
-                if (isCompleted) bgClass = "bg-blue-600 text-white";
-
-                // Clip path logic
-                let clipPathStyle = {};
-                if (index === 0) {
-                    clipPathStyle = { clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)' };
-                } else if (isLast) {
-                    clipPathStyle = { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%, 12px 50%)' };
-                } else {
-                    clipPathStyle = { clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%)' };
-                }
-
-                return (
-                    <div
-                        key={stage.id}
-                        className={cn(
-                            "flex-1 flex items-center justify-center text-xs font-medium transition-colors relative",
-                            bgClass,
-                            index !== 0 && "-ml-1"
-                        )}
-                        style={{
-                            ...clipPathStyle,
-                            zIndex: stages.length - index
-                        }}
-                    >
-                        <span className={cn("truncate px-2", index !== 0 && "pl-5", !isLast && "pr-4")}>
-                            {stage.label}
-                        </span>
-                    </div>
-                );
-            })}
-        </div>
-    );
-};
+// VendorLifecycle replaced by VendorLifecycleTimeline imported from ../components/VendorLifecycleTimeline
 
 const VendorDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const [vendor, setVendor] = useState<Vendor | null>(null);
     const [assessments, setAssessments] = useState<Assessment[]>([]);
+    const [risks, setRisks] = useState<Risk[]>([]);
     const [tenantConfig, setTenantConfig] = useState<TenantConfig | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -210,7 +123,12 @@ const VendorDetail: React.FC = () => {
     });
     const [saving, setSaving] = useState(false);
 
-    // Open edit dialog and populate form
+    // Risk Filters
+    const [riskFilter, setRiskFilter] = useState({
+        openOnly: true,
+        severity: 'All',
+        assessmentId: 'All'
+    });
     const handleOpenEditDialog = () => {
         if (!vendor) return;
         const v = vendor as any;
@@ -374,12 +292,14 @@ const VendorDetail: React.FC = () => {
     const fetchData = async () => {
         try {
             setLoading(true);
-            const [vendorRes, assessmentsRes] = await Promise.all([
+            const [vendorRes, assessmentsRes, risksRes] = await Promise.all([
                 api.get(`/vendors/${id}`),
-                api.get(`/assessments?vendorId=${id}`)
+                api.get(`/assessments?vendorId=${id}`),
+                api.get(`/risks?vendorId=${id}`)
             ]);
             setVendor(vendorRes.data.data.vendor);
             setAssessments(assessmentsRes.data.data.assessments || []);
+            setRisks(risksRes.data.risks || risksRes.data.data?.risks || []);
 
             // Optional: Fetch Tenant Config (Non-blocking)
             try {
@@ -461,7 +381,7 @@ const VendorDetail: React.FC = () => {
 
                             <div className="flex items-center gap-2 scale-90 origin-left">
                                 <h1 className="text-xl font-bold text-slate-900 tracking-tight">{vendor.name}</h1>
-                                <VendorStatusBadge status={vendor.status} />
+                                <VendorStatusBadge status={(vendor as any).vendor_status || vendor.status} />
                                 <RiskBadge tier={vendor.riskTier || ''} />
                             </div>
                             <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
@@ -496,7 +416,7 @@ const VendorDetail: React.FC = () => {
                                 </Button>
                             )}
 
-                            {vendor.status !== 'Offboarded' && !(vendor as any).offboardingStatus && (
+                            {((vendor as any).vendor_status || vendor.status) !== 'Offboarded' && !(vendor as any).offboardingStatus && (
                                 <>
                                     <Button variant="outline" size="sm" className="h-8" onClick={handleOpenEditDialog}>
                                         <Edit className="h-3.5 w-3.5 mr-1" /> Edit
@@ -517,7 +437,7 @@ const VendorDetail: React.FC = () => {
                     {/* Content Area */}
                     <div className="flex-1 flex flex-col min-h-0 space-y-4 pt-1">
                         {/* Offboarded Banner */}
-                        {vendor.status === 'Offboarded' && (
+                        {(((vendor as any).vendor_status || vendor.status) === 'Offboarded') && (
                             <Alert variant="destructive" className="bg-red-50 border-red-200">
                                 <Archive className="h-4 w-4" />
                                 <AlertTitle className="text-red-800">Vendor Offboarded</AlertTitle>
@@ -573,10 +493,8 @@ const VendorDetail: React.FC = () => {
                             </Alert>
                         )}
 
-                        {/* Lifecycle Progress */}
-                        {!['Rejected', 'Offboarded', 'On Hold'].includes(vendor.status) && (
-                            <VendorLifecycle currentStatus={vendor.status} />
-                        )}
+                        {/* Lifecycle Progress Timeline */}
+                        <VendorLifecycleTimeline vendor={vendor} assessments={assessments} />
 
                         {/* Main Tabs */}
                         <Tabs defaultValue="overview" className="flex-1 flex flex-col min-h-0 space-y-4">
@@ -597,6 +515,18 @@ const VendorDetail: React.FC = () => {
                                     {assessments.length > 0 && (
                                         <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
                                             {assessments.length}
+                                        </span>
+                                    )}
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="risks"
+                                    className="relative h-12 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-none data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-600 data-[state=active]:shadow-none"
+                                >
+                                    <ShieldAlert className="mr-2 h-4 w-4" />
+                                    Risks
+                                    {((vendor as any).openRisksCount || 0) > 0 && (
+                                        <span className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700">
+                                            {(vendor as any).openRisksCount}
                                         </span>
                                     )}
                                 </TabsTrigger>
@@ -990,76 +920,197 @@ const VendorDetail: React.FC = () => {
 
                             {/* Assessments Tab */}
                             <TabsContent value="assessments" className="flex-1 overflow-y-auto mt-4 pb-10">
+                                <VendorAssessmentHistory assessments={assessments} />
+                            </TabsContent>
+
+                            {/* Risks Tab */}
+                            <TabsContent value="risks" className="flex-1 min-h-0 mt-0 overflow-y-auto pb-10">
+                                {/* Active Vendor Monitoring Section */}
+                                {(vendor.status === 'Active' || vendor.vendor_status === 'Approved - Active') && (
+                                    <Alert className="mb-6 border-blue-200 bg-blue-50">
+                                        <Shield className="h-5 w-5 text-blue-600" />
+                                        <AlertTitle className="text-blue-800 font-semibold flex items-center gap-2">
+                                            Active Vendor - Risk Monitoring
+                                            <Badge variant="outline" className="bg-blue-100 text-blue-700 border-blue-200">Live Monitoring</Badge>
+                                        </AlertTitle>
+                                        <AlertDescription className="mt-2">
+                                            <div className="flex flex-wrap gap-6 items-center">
+                                                <div className="flex flex-col">
+                                                    <span className="text-xs text-blue-600 font-medium uppercase tracking-wider">Open Risks</span>
+                                                    <span className="text-2xl font-bold text-blue-900">{(vendor as any).openRisksCount || 0}</span>
+                                                </div>
+                                                <div className="flex flex-col">
+                                                    <span className="text-xs text-blue-600 font-medium uppercase tracking-wider">Pending Remediation</span>
+                                                    <span className="text-2xl font-bold text-blue-900">
+                                                        {risks.filter(r => r.currentStatus === 'Open' && r.riskTreatment === 'Mitigate').length}
+                                                    </span>
+                                                </div>
+                                                <div className="flex-1 min-w-[200px] flex justify-end gap-2">
+                                                    <Button variant="outline" className="bg-white border-blue-200 text-blue-700 hover:bg-blue-100" asChild>
+                                                        <Link to={`/risks?vendorId=${vendor._id}`}>View Risk Register</Link>
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
+
                                 <Card>
-                                    <CardHeader className="py-3 px-4 border-b">
-                                        <CardTitle className="text-sm font-medium flex items-center gap-2">
-                                            <ClipboardList className="h-4 w-4" />
-                                            Assessments
-                                        </CardTitle>
+                                    <CardHeader className="pb-3">
+                                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                            <CardTitle className="text-base flex items-center gap-2">
+                                                <ShieldAlert className="h-5 w-5" />
+                                                Risks & Remediation
+                                            </CardTitle>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <Select
+                                                    value={riskFilter.assessmentId}
+                                                    onValueChange={(val) => setRiskFilter({ ...riskFilter, assessmentId: val })}
+                                                >
+                                                    <SelectTrigger className="w-[180px] h-8 text-xs">
+                                                        <SelectValue placeholder="Filter by Assessment" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="All">All Assessments</SelectItem>
+                                                        {assessments.map(a => (
+                                                            <SelectItem key={a._id} value={a._id}>
+                                                                {typeof a.questionnaireId === 'object' && a.questionnaireId
+                                                                    ? (a.questionnaireId.title || a.questionnaireId.name || 'Assessment')
+                                                                    : 'Assessment'}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+
+                                                <Select
+                                                    value={riskFilter.severity}
+                                                    onValueChange={(val) => setRiskFilter({ ...riskFilter, severity: val })}
+                                                >
+                                                    <SelectTrigger className="w-[130px] h-8 text-xs">
+                                                        <SelectValue placeholder="Severity" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="All">All Severities</SelectItem>
+                                                        <SelectItem value="Critical">Critical</SelectItem>
+                                                        <SelectItem value="High">High</SelectItem>
+                                                        <SelectItem value="Medium">Medium</SelectItem>
+                                                        <SelectItem value="Low">Low</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+
+                                                <Button
+                                                    variant={riskFilter.openOnly ? "secondary" : "outline"}
+                                                    size="sm"
+                                                    className="h-8 text-xs"
+                                                    onClick={() => setRiskFilter({ ...riskFilter, openOnly: !riskFilter.openOnly })}
+                                                >
+                                                    {riskFilter.openOnly ? "Open Risks Only" : "All Statuses"}
+                                                </Button>
+                                            </div>
+                                        </div>
                                     </CardHeader>
-                                    <CardContent className="p-0">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead className="text-xs">Assessment</TableHead>
-                                                    <TableHead className="text-xs">Type</TableHead>
-                                                    <TableHead className="text-xs">Status</TableHead>
-                                                    <TableHead className="text-xs">Risk</TableHead>
-                                                    <TableHead className="text-xs">Due Date</TableHead>
-                                                    <TableHead className="text-xs text-right">Actions</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {assessments.length === 0 ? (
-                                                    <TableRow>
-                                                        <TableCell colSpan={6} className="text-center h-20 text-muted-foreground text-sm">
-                                                            No assessments found for this vendor
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ) : (
-                                                    assessments.map(assessment => (
-                                                        <TableRow key={assessment._id}>
-                                                            <TableCell className="py-2">
-                                                                <Link
-                                                                    to={`/assessments/${assessment._id}`}
-                                                                    state={{ from: 'vendor-detail', vendorId: id }}
-                                                                    className="text-sm font-medium hover:underline hover:text-primary"
-                                                                >
-                                                                    {typeof assessment.questionnaireId === 'object' && assessment.questionnaireId
-                                                                        ? (assessment.questionnaireId.title || assessment.questionnaireId.name || 'Assessment')
-                                                                        : 'Assessment'}
-                                                                </Link>
-                                                            </TableCell>
-                                                            <TableCell className="py-2">
-                                                                <Badge variant="outline" className="text-xs">
-                                                                    {assessment.assessmentType || 'Vendor'}
-                                                                </Badge>
-                                                            </TableCell>
-                                                            <TableCell className="py-2">
-                                                                <AssessmentStatusBadge status={assessment.status} />
-                                                            </TableCell>
-                                                            <TableCell className="py-2">
-                                                                {assessment.riskLevel ? (
-                                                                    <RiskBadge tier={assessment.riskLevel} />
-                                                                ) : (
-                                                                    <span className="text-muted-foreground text-xs">-</span>
-                                                                )}
-                                                            </TableCell>
-                                                            <TableCell className="py-2 text-xs text-muted-foreground">
-                                                                {formatDate(assessment.dueDate) || '-'}
-                                                            </TableCell>
-                                                            <TableCell className="py-2 text-right">
-                                                                <Button size="sm" variant="ghost" className="h-7 text-xs" asChild>
-                                                                    <Link to={`/assessments/${assessment._id}`} state={{ from: 'vendor-detail', vendorId: id }}>
-                                                                        View
-                                                                    </Link>
-                                                                </Button>
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    ))
-                                                )}
-                                            </TableBody>
-                                        </Table>
+                                    <CardContent>
+                                        {risks.length === 0 ? (
+                                            <div className="text-center py-10 text-muted-foreground">
+                                                <p>No risks found for this vendor.</p>
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-6">
+                                                {/* Group by Assessment */}
+                                                {Object.entries(risks.filter(r => {
+                                                    if (riskFilter.openOnly && r.currentStatus !== 'Open') return false;
+                                                    if (riskFilter.severity !== 'All' && r.riskLevel !== riskFilter.severity) return false;
+                                                    if (riskFilter.assessmentId !== 'All') {
+                                                        const rAssessmentId = typeof r.assessmentId === 'object' && r.assessmentId ? r.assessmentId._id : r.assessmentId;
+                                                        if (rAssessmentId !== riskFilter.assessmentId) return false;
+                                                    }
+                                                    return true;
+                                                }).reduce((groups, risk) => {
+                                                    let assessmentName = 'Ad-hoc / Continuous Monitoring';
+                                                    if (risk.assessmentId && typeof risk.assessmentId === 'object' && 'name' in risk.assessmentId) {
+                                                        assessmentName = risk.assessmentId.name || 'Unknown Assessment';
+                                                    }
+
+                                                    if (!groups[assessmentName]) groups[assessmentName] = [];
+                                                    groups[assessmentName].push(risk);
+                                                    return groups;
+                                                }, {} as Record<string, Risk[]>)).map(([groupName, groupRisks]) => (
+                                                    <div key={groupName} className="border rounded-md overflow-hidden">
+                                                        <div className="bg-slate-50 px-4 py-2 border-b font-medium text-sm flex justify-between items-center">
+                                                            <span>{groupName}</span>
+                                                            <Badge variant="secondary" className="text-xs">{groupRisks.length} Risks</Badge>
+                                                        </div>
+                                                        <Table>
+                                                            <TableHeader>
+                                                                <TableRow>
+                                                                    <TableHead className="w-[30%]">Risk</TableHead>
+                                                                    <TableHead>Severity</TableHead>
+                                                                    <TableHead>Treatment</TableHead>
+                                                                    <TableHead>Status</TableHead>
+                                                                    <TableHead>Remediation</TableHead>
+                                                                    <TableHead className="text-right">Action</TableHead>
+                                                                </TableRow>
+                                                            </TableHeader>
+                                                            <TableBody>
+                                                                {groupRisks.map(risk => (
+                                                                    <TableRow key={risk._id}>
+                                                                        <TableCell className="font-medium">
+                                                                            <Link to={`/risks/${risk._id}`} className="hover:underline text-primary block truncate max-w-[250px]" title={risk.riskId}>
+                                                                                <div className="text-xs text-muted-foreground mb-0.5">{risk.riskId}</div>
+                                                                                {risk.title}
+                                                                            </Link>
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            <RiskBadge tier={risk.riskLevel} />
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            <Badge variant="outline">{risk.riskTreatment}</Badge>
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            <Badge variant={risk.currentStatus === 'Open' ? 'destructive' : 'secondary'} className="font-normal">
+                                                                                {risk.currentStatus}
+                                                                            </Badge>
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            {risk.riskTreatment === 'Mitigate' ? (
+                                                                                <div className="flex flex-col gap-1">
+                                                                                    <span className="text-xs text-muted-foreground">Due: {formatDate(risk.remediationPlan?.dueDate)}</span>
+                                                                                    {risk.remediationPlan?.status && (
+                                                                                        <Badge variant="outline" className="w-fit text-[10px]">{risk.remediationPlan.status}</Badge>
+                                                                                    )}
+                                                                                </div>
+                                                                            ) : (
+                                                                                <span className="text-muted-foreground text-xs">-</span>
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right">
+                                                                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" asChild>
+                                                                                <Link to={`/risks/${risk._id}`}>
+                                                                                    <ChevronRight className="h-4 w-4" />
+                                                                                </Link>
+                                                                            </Button>
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                ))}
+                                                            </TableBody>
+                                                        </Table>
+                                                    </div>
+                                                ))}
+                                                {risks.filter(r => {
+                                                    if (riskFilter.openOnly && r.currentStatus !== 'Open') return false;
+                                                    if (riskFilter.severity !== 'All' && r.riskLevel !== riskFilter.severity) return false;
+                                                    if (riskFilter.assessmentId !== 'All') {
+                                                        const rAssessmentId = typeof r.assessmentId === 'object' && r.assessmentId ? r.assessmentId._id : r.assessmentId;
+                                                        if (rAssessmentId !== riskFilter.assessmentId) return false;
+                                                    }
+                                                    return true;
+                                                }).length === 0 && (
+                                                        <div className="text-center py-8 text-muted-foreground italic bg-slate-50 rounded border border-dashed">
+                                                            No risks match the selected filters.
+                                                        </div>
+                                                    )}
+                                            </div>
+                                        )}
                                     </CardContent>
                                 </Card>
                             </TabsContent>

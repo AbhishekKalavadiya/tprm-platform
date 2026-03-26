@@ -399,7 +399,6 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                     <FormulaBuilder
                                         tokens={editingFormula.tokens || []}
                                         onTokensChange={(newTokens) => {
-                                            console.log('[ScoringSettings] Tokens changed:', newTokens.length);
                                             setEditingFormula(prev => prev ? {
                                                 ...prev,
                                                 tokens: newTokens,

@@ -18,9 +18,11 @@ import {
     AlertCircle,
     Activity,
     Shield,
+    ShieldAlert,
     BarChart3,
     LayoutDashboard,
-    PieChart
+    PieChart,
+    AlertTriangle
 } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
@@ -133,11 +135,14 @@ const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
 
 import ExecutiveSummary from '../components/ExecutiveSummary';
 import RiskHeatMap from '../components/RiskHeatMap';
+import { ActionableAssessmentsWidget } from '../components/dashboard/ActionableAssessmentsWidget';
 
 const Dashboard: React.FC = () => {
     const { user } = useAuth();
     const [data, setData] = useState<any>(null);
+    const [assessments, setAssessments] = useState<any[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
+    const [assessmentsLoading, setAssessmentsLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>('');
     const [viewMode, setViewMode] = useState<'operational' | 'executive'>('operational');
 
@@ -157,7 +162,22 @@ const Dashboard: React.FC = () => {
                 setLoading(false);
             }
         };
+
+        const fetchAssessments = async () => {
+            try {
+                // Fetch all assessments to filter in widget. 
+                // In a real app, might want a specific endpoint or pagination.
+                const response = await api.get('/assessments');
+                setAssessments(response.data.data);
+            } catch (err) {
+                console.error('Failed to load assessments for widget', err);
+            } finally {
+                setAssessmentsLoading(false);
+            }
+        };
+
         fetchDashboard();
+        fetchAssessments();
     }, []);
 
     if (loading) {
@@ -322,7 +342,7 @@ const Dashboard: React.FC = () => {
                                                             </TableCell>
                                                             <TableCell>
                                                                 <Link to={`/assessments/${task._id}`}>
-                                                                    <Button size="sm">Start Assessment</Button>
+                                                                    <Button size="sm">{task.status === 'In Progress' ? 'Continue' : task.status === 'Sent' ? 'View Status' : 'Start Assessment'}</Button>
                                                                 </Link>
                                                             </TableCell>
                                                         </TableRow>
@@ -332,37 +352,6 @@ const Dashboard: React.FC = () => {
                                         </CardContent>
                                     </Card>
                                 )}
-
-                                {/* Stats Grid */}
-                                <Grid cols={4} gap={4}>
-                                    <StatCard
-                                        icon={<UserCheck className="w-6 h-6 text-blue-600" />}
-                                        value={data?.vendors?.total || 0}
-                                        label="Total Vendors"
-                                        iconClassName="bg-blue-50"
-                                        link="/vendors"
-                                    />
-                                    <StatCard
-                                        icon={<ClipboardList className="w-6 h-6 text-indigo-600" />}
-                                        value={data?.assessments?.total || 0}
-                                        label="Total Assessments"
-                                        iconClassName="bg-indigo-50"
-                                        link="/assessments"
-                                    />
-                                    <StatCard
-                                        icon={<Clock className="w-6 h-6 text-amber-600" />}
-                                        value={data?.assessments?.pendingReviews || 0}
-                                        label="Pending Reviews"
-                                        iconClassName="bg-amber-50"
-                                    />
-                                    <StatCard
-                                        icon={<Users className="w-6 h-6 text-emerald-600" />}
-                                        value={data?.users?.total || 0}
-                                        label="Active Users"
-                                        iconClassName="bg-emerald-50"
-                                        link="/users"
-                                    />
-                                </Grid>
 
                                 {/* Charts / Lists Grid */}
                                 <Grid cols={2} gap={6}>
@@ -532,11 +521,263 @@ const Dashboard: React.FC = () => {
                                         </CardContent>
                                     </Card>
                                 </Grid>
+
+                                {/* ===== LIFECYCLE METRICS ===== */}
+
+                                {/* Live Vendor Summary Widget */}
+                                <Separator />
+                                <div className="flex items-center gap-2">
+                                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                                    <TypographyH3 className="text-lg font-semibold">Live Vendor Summary</TypographyH3>
+                                </div>
+                                <Grid cols={3} gap={4}>
+                                    <StatCard
+                                        icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />}
+                                        value={data?.liveVendorSummary?.activeVendorCount || 0}
+                                        label="Active Vendors"
+                                        iconClassName="bg-emerald-50"
+                                        link="/active-vendors"
+                                    />
+                                    <StatCard
+                                        icon={<ShieldAlert className="w-6 h-6 text-orange-600" />}
+                                        value={data?.liveVendorSummary?.openRisksForActive || 0}
+                                        label="Open Risks (Active)"
+                                        iconClassName="bg-orange-50"
+                                        link="/risks"
+                                    />
+                                    <StatCard
+                                        icon={<Clock className="w-6 h-6 text-amber-600" />}
+                                        value={data?.liveVendorSummary?.pendingRemediationCount || 0}
+                                        label="Pending Remediation"
+                                        iconClassName="bg-amber-50"
+                                    />
+                                </Grid>
+
+                                {/* Vendor Status Distribution + Approval Metrics */}
+                                <Grid cols={2} gap={6}>
+                                    <Card>
+                                        <CardHeader>
+                                            <CardTitle>Vendor Status Distribution</CardTitle>
+                                            <CardDescription>Vendors across lifecycle stages</CardDescription>
+                                        </CardHeader>
+                                        <CardContent className="flex justify-center h-[300px]">
+                                            <Doughnut
+                                                data={{
+                                                    labels: data?.vendors?.byStatus?.map((i: any) => i._id || 'Unknown') || [],
+                                                    datasets: [{
+                                                        data: data?.vendors?.byStatus?.map((i: any) => i.count) || [],
+                                                        backgroundColor: [
+                                                            '#f59e0b', // Pending Onboarding – amber
+                                                            '#3b82f6', // In Assessment – blue
+                                                            '#8b5cf6', // Pending Approval – purple
+                                                            '#10b981', // Approved - Active – emerald
+                                                            '#ef4444', // Rejected – red
+                                                            '#6b7280'  // Offboarded – gray
+                                                        ],
+                                                        borderWidth: 0
+                                                    }]
+                                                }}
+                                                options={{
+                                                    responsive: true,
+                                                    maintainAspectRatio: false,
+                                                    plugins: { legend: { position: 'right' } }
+                                                }}
+                                            />
+                                        </CardContent>
+                                    </Card>
+
+                                    <Card>
+                                        <CardHeader>
+                                            <CardTitle>Assessment Approval Metrics</CardTitle>
+                                            <CardDescription>Approval workflow performance</CardDescription>
+                                        </CardHeader>
+                                        <CardContent className="space-y-6 pt-2">
+                                            <div className="flex items-center justify-between p-4 rounded-lg bg-blue-50/60 border border-blue-100">
+                                                <div>
+                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-blue-600">Avg. Approval Time</TypographyMuted>
+                                                    <TypographyLarge className="text-2xl font-bold text-blue-700 mt-1">
+                                                        {data?.approvalMetrics?.avgApprovalTimeDays || 0} <span className="text-sm font-normal">days</span>
+                                                    </TypographyLarge>
+                                                </div>
+                                                <Clock className="w-8 h-8 text-blue-400" />
+                                            </div>
+                                            <div className="flex items-center justify-between p-4 rounded-lg bg-emerald-50/60 border border-emerald-100">
+                                                <div>
+                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-emerald-600">Approval Rate</TypographyMuted>
+                                                    <TypographyLarge className="text-2xl font-bold text-emerald-700 mt-1">
+                                                        {data?.approvalMetrics?.approvalRate || 0}%
+                                                    </TypographyLarge>
+                                                </div>
+                                                <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+                                            </div>
+                                            <div className="flex items-center justify-between p-4 rounded-lg bg-amber-50/60 border border-amber-100">
+                                                <div>
+                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-amber-600">Approved w/ Conditions</TypographyMuted>
+                                                    <TypographyLarge className="text-2xl font-bold text-amber-700 mt-1">
+                                                        {data?.approvalMetrics?.conditionalCount || 0}
+                                                    </TypographyLarge>
+                                                </div>
+                                                <AlertTriangle className="w-8 h-8 text-amber-400" />
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                </Grid>
+
+                                {/* Risk Analytics Section */}
+                                {data?.risks && (
+                                    <>
+                                        <Separator />
+                                        <div className="flex items-center gap-2">
+                                            <ShieldAlert className="h-5 w-5 text-orange-600" />
+                                            <TypographyH3 className="text-lg font-semibold">Risk Analytics</TypographyH3>
+                                        </div>
+
+                                        <Grid cols={4} gap={4}>
+                                            <StatCard
+                                                icon={<ShieldAlert className="w-6 h-6 text-orange-600" />}
+                                                value={data.risks.totalRisks || 0}
+                                                label="Total Risks"
+                                                iconClassName="bg-orange-50"
+                                                link="/risks"
+                                            />
+                                            <StatCard
+                                                icon={<AlertTriangle className="w-6 h-6 text-red-600" />}
+                                                value={data.risks.openRisks || 0}
+                                                label="Open Risks"
+                                                iconClassName="bg-red-50"
+                                            />
+                                            <StatCard
+                                                icon={<Clock className="w-6 h-6 text-amber-600" />}
+                                                value={data.risks.overdueCount || 0}
+                                                label="Overdue"
+                                                iconClassName="bg-amber-50"
+                                            />
+                                            <StatCard
+                                                icon={<Activity className="w-6 h-6 text-blue-600" />}
+                                                value={data.risks.avgRiskScore || 0}
+                                                label="Avg Risk Score"
+                                                iconClassName="bg-blue-50"
+                                            />
+                                        </Grid>
+
+                                        <Grid cols={2} gap={6}>
+                                            <Card>
+                                                <CardHeader>
+                                                    <CardTitle>Risks by Type</CardTitle>
+                                                </CardHeader>
+                                                <CardContent className="flex justify-center h-[300px]">
+                                                    <Doughnut
+                                                        data={{
+                                                            labels: data.risks.byType?.map((i: any) => i._id || 'Unknown') || [],
+                                                            datasets: [{
+                                                                data: data.risks.byType?.map((i: any) => i.count) || [],
+                                                                backgroundColor: [
+                                                                    '#DC2626', '#EA580C', '#D97706', '#CA8A04', '#65A30D',
+                                                                    '#16A34A', '#0D9488', '#0891B2', '#2563EB', '#7C3AED'
+                                                                ],
+                                                                borderWidth: 0
+                                                            }]
+                                                        }}
+                                                        options={{
+                                                            responsive: true,
+                                                            maintainAspectRatio: false,
+                                                            plugins: { legend: { position: 'right' } }
+                                                        }}
+                                                    />
+                                                </CardContent>
+                                            </Card>
+
+                                            <Card>
+                                                <CardHeader>
+                                                    <CardTitle>Risks by Priority</CardTitle>
+                                                </CardHeader>
+                                                <CardContent className="h-[300px]">
+                                                    <Bar
+                                                        data={{
+                                                            labels: data.risks.byPriority?.map((i: any) => i._id || 'None') || [],
+                                                            datasets: [{
+                                                                label: 'Count',
+                                                                data: data.risks.byPriority?.map((i: any) => i.count) || [],
+                                                                backgroundColor: (context: any) => {
+                                                                    const colors: Record<string, string> = {
+                                                                        'Critical': '#DC2626',
+                                                                        'High': '#EA580C',
+                                                                        'Medium': '#D97706',
+                                                                        'Low': '#16A34A'
+                                                                    };
+                                                                    const label = data.risks.byPriority?.[context.dataIndex]?._id;
+                                                                    return colors[label] || '#6366f1';
+                                                                },
+                                                                borderRadius: 4
+                                                            }]
+                                                        }}
+                                                        options={{
+                                                            responsive: true,
+                                                            maintainAspectRatio: false,
+                                                            plugins: { legend: { display: false } },
+                                                            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                                                        }}
+                                                    />
+                                                </CardContent>
+                                            </Card>
+                                        </Grid>
+
+                                        {/* Recent Critical Risks Table */}
+                                        {data.risks.recentCritical?.length > 0 && (
+                                            <Card>
+                                                <CardHeader className="flex flex-row items-center justify-between">
+                                                    <CardTitle className="text-base">Recent Critical/High Risks</CardTitle>
+                                                    <Link to="/risks?priority=Critical,High">
+                                                        <Button variant="outline" size="sm">View All</Button>
+                                                    </Link>
+                                                </CardHeader>
+                                                <CardContent className="p-0">
+                                                    <Table>
+                                                        <TableHeader>
+                                                            <TableRow>
+                                                                <TableHead>Risk</TableHead>
+                                                                <TableHead>Vendor</TableHead>
+                                                                <TableHead>Priority</TableHead>
+                                                                <TableHead>Score</TableHead>
+                                                                <TableHead>Stage</TableHead>
+                                                            </TableRow>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                            {data.risks.recentCritical.map((risk: any) => (
+                                                                <TableRow key={risk._id}>
+                                                                    <TableCell className="font-medium">
+                                                                        <Link to={`/risks/${risk._id}`} className="hover:underline text-primary">
+                                                                            {risk.title}
+                                                                        </Link>
+                                                                    </TableCell>
+                                                                    <TableCell>{risk.vendor}</TableCell>
+                                                                    <TableCell>
+                                                                        <Badge variant="outline" className={risk.priority === 'Critical' ? 'bg-red-100 text-red-800 border-red-200' : 'bg-orange-100 text-orange-800 border-orange-200'}>
+                                                                            {risk.priority}
+                                                                        </Badge>
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <span className={`font-medium ${risk.riskScore >= 15 ? 'text-red-600' : risk.riskScore >= 10 ? 'text-orange-600' : 'text-amber-600'}`}>
+                                                                            {risk.riskScore}
+                                                                        </span>
+                                                                    </TableCell>
+                                                                    <TableCell className="capitalize">
+                                                                        {risk.stage?.replace(/_/g, ' ')}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </CardContent>
+                                            </Card>
+                                        )}
+                                    </>
+                                )}
                             </VStack>
                         )}
                     </Container>
-                </div>
-            </div>
+                </div >
+            </div >
         );
     }
 
@@ -588,7 +829,9 @@ const Dashboard: React.FC = () => {
                                                         </TableCell>
                                                         <TableCell>
                                                             <Link to={`/assessments/${task._id}`}>
-                                                                <Button size="sm">Start Assessment</Button>
+                                                                <Button size="sm">
+                                                                    {task.status === 'In Progress' ? 'Continue' : task.status === 'Under Review' ? 'Review' : 'Start Assessment'}
+                                                                </Button>
                                                             </Link>
                                                         </TableCell>
                                                     </TableRow>
@@ -733,11 +976,15 @@ const Dashboard: React.FC = () => {
                 <div className="flex-1 overflow-y-auto">
                     <Container className="pb-8">
                         <VStack gap={6}>
-                            <div className="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-md flex items-center" role="alert">
-                                <ClipboardList className="w-5 h-5 mr-2" />
-                                <p className="font-medium text-sm">Action Required: Please complete the Inherent Risk Assessments below to start the vendor onboarding process.</p>
-                            </div>
+                            {/* Action Required Banner - only when pending tasks exist */}
+                            {data?.myPendingTasks?.length > 0 && (
+                                <div className="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-md flex items-center" role="alert">
+                                    <ClipboardList className="w-5 h-5 mr-2" />
+                                    <p className="font-medium text-sm">Action Required: Please complete the Inherent Risk Assessments below to start the vendor onboarding process.</p>
+                                </div>
+                            )}
 
+                            {/* Pending Inherent Risk Assessments */}
                             <Card className="border-primary/20 shadow-md">
                                 <CardHeader className="bg-primary/5 border-b border-primary/10 flex flex-row items-center justify-between pb-4">
                                     <div className="space-y-1">
@@ -772,7 +1019,9 @@ const Dashboard: React.FC = () => {
                                                         </TableCell>
                                                         <TableCell>
                                                             <Link to={`/assessments/${task._id}`}>
-                                                                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">Start Assessment</Button>
+                                                                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
+                                                                    {task.status === 'In Progress' ? 'Continue Assessment' : 'Start Assessment'}
+                                                                </Button>
                                                             </Link>
                                                         </TableCell>
                                                     </TableRow>
@@ -788,8 +1037,56 @@ const Dashboard: React.FC = () => {
                                 </CardContent>
                             </Card>
 
-                            <Grid cols={2} gap={4}>
+                            {/* Awaiting Vendor Response Section */}
+                            {data?.myAwaitingVendor?.length > 0 && (
+                                <Card className="border-amber-200 shadow-md">
+                                    <CardHeader className="bg-amber-50 border-b border-amber-100 flex flex-row items-center justify-between pb-4">
+                                        <div className="space-y-1">
+                                            <CardTitle className="text-lg font-semibold text-amber-700">Awaiting Vendor Response</CardTitle>
+                                            <CardDescription>Inherent risk completed — waiting for vendor to fill questionnaire</CardDescription>
+                                        </div>
+                                        <Badge variant="secondary" className="bg-amber-100 text-amber-700 hover:bg-amber-200">{data.myAwaitingVendor.length} Awaiting</Badge>
+                                    </CardHeader>
+                                    <CardContent className="p-0">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Assessment</TableHead>
+                                                    <TableHead>Vendor</TableHead>
+                                                    <TableHead>Stage</TableHead>
+                                                    <TableHead>Due Date</TableHead>
+                                                    <TableHead>Action</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {data.myAwaitingVendor.map((task: any) => (
+                                                    <TableRow key={task._id}>
+                                                        <TableCell className="font-medium">
+                                                            <Link to={`/assessments/${task._id}`} className="hover:underline text-primary">
+                                                                {task.name || task.questionnaireId?.title}
+                                                            </Link>
+                                                        </TableCell>
+                                                        <TableCell>{task.vendorId?.name}</TableCell>
+                                                        <TableCell><Badge variant="outline" className="border bg-blue-50 text-blue-700 border-blue-200">Vendor Questionnaire</Badge></TableCell>
+                                                        <TableCell className={new Date(task.dueDate) < new Date() ? 'text-destructive font-medium' : ''}>
+                                                            {new Date(task.dueDate).toLocaleDateString()}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Link to={`/assessments/${task._id}`}>
+                                                                <Button size="sm" variant="outline">View Details</Button>
+                                                            </Link>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </CardContent>
+                                </Card>
+                            )}
+
+                            <Grid cols={3} gap={4}>
                                 <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.myPendingTasks?.length || 0} label="Pending My Action" iconClassName="bg-amber-50" />
+                                <StatCard icon={<Activity className="w-6 h-6 text-blue-600" />} value={data?.myAwaitingVendor?.length || 0} label="Awaiting Vendor" iconClassName="bg-blue-50" />
                                 <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={data?.myCompletedTasks || 0} label="Completed" iconClassName="bg-emerald-50" />
                             </Grid>
                         </VStack>

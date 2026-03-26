@@ -15,8 +15,6 @@ const api: AxiosInstance = axios.create({
     timeout: 10000
 });
 
-console.log('API Configured with Base URL:', api.defaults.baseURL);
-
 // Request Interceptor
 api.interceptors.request.use(
     (config: InternalAxiosRequestConfig) => {

@@ -157,6 +157,41 @@ const AssessmentSchema = new mongoose.Schema({
         default: 'Draft'
     },
 
+    // Micro-stage tracking (Unified Flow)
+    current_stage: {
+        type: String,
+        enum: [
+            'Inherent Risk',
+            'Vendor Questionnaire',
+            'Review',
+            'Complete',
+            'Findings',
+            'Pending Approval',
+            'Approved',
+            'Rejected'
+        ],
+        default: 'Inherent Risk'
+    },
+
+    // Approval Decision (Explicit)
+    approval_decision: {
+        type: String,
+        enum: ['Approved', 'Approved with Conditions', 'Rejected', null],
+        default: null
+    },
+
+    approval_notes: String,
+
+    // Reference tracking for unified flow
+    inherentQuestionnaireId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Questionnaire'
+    },
+    vendorQuestionnaireId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Questionnaire'
+    },
+
     // Vendor's responses to questions
     responses: [ResponseSchema],
 

@@ -8,7 +8,13 @@ const NotificationSchema = new mongoose.Schema({
     },
     type: {
         type: String,
-        enum: ['ASSESSMENT_ASSIGNED', 'ASSESSMENT_SUBMITTED', 'ASSESSMENT_APPROVED', 'ASSESSMENT_REJECTED', 'ASSESSMENT_REVIEW_NEEDED', 'SYSTEM'],
+        enum: [
+            'ASSESSMENT_ASSIGNED', 'ASSESSMENT_SUBMITTED',
+            'ASSESSMENT_APPROVED', 'ASSESSMENT_REJECTED', 'ASSESSMENT_REVIEW_NEEDED',
+            'ASSESSMENT_PENDING_APPROVAL', 'ASSESSMENT_APPROVED_CONDITIONAL',
+            'VENDOR_APPROVED', 'VENDOR_REJECTED', 'VENDOR_APPROVED_CONDITIONAL',
+            'SYSTEM'
+        ],
         required: true
     },
     title: {
@@ -18,6 +24,10 @@ const NotificationSchema = new mongoose.Schema({
     message: {
         type: String,
         required: true
+    },
+    link: {
+        type: String,   // e.g. "/assessments/:id" or "/vendors/:id"
+        default: null
     },
     resourceId: {
         type: mongoose.Schema.Types.ObjectId,

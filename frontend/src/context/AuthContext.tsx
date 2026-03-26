@@ -102,19 +102,36 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         if (user.role === 'Administrator') return true;
 
+        // Feature-based check (if features are explicitly set)
         if (user.features && user.features.length > 0) {
-            return user.features.includes(permission);
+            if (user.features.includes(permission)) {
+                return true;
+            }
+            // Additive Model: Fallback to role-based check if feature is not found
         }
 
-        // Role permissions - must match backend/config/rolePermissions.js
+        // Role permissions - MUST MATCH backend AuthGuard.js permissions
         const rolePermissions: Record<string, string[]> = {
-            'Risk Manager': ['dashboard_view', 'vendors_manage', 'vendors_view', 'assessments_manage', 'assessments_view', 'reports_view', 'questionnaires_manage', 'users_manage', 'attributes_manage', 'cm_view', 'cm_manage'],
-            'Reviewer': ['dashboard_view', 'assessments_view', 'vendors_view'],
+            'Risk Manager': [
+                'dashboard_view', 'vendors_manage', 'vendors_view',
+                'assessments_manage', 'assessments_view',
+                'reports_view', 'audit_view',
+                'questionnaires_view', 'questionnaires_manage',
+                'users_manage', 'attributes_manage',
+                'cm_view', 'cm_manage',
+                'risks_view', 'risks_manage', 'risks_approve',
+                'approve_risks'  // Approval workflow permission
+            ],
+            'Reviewer': ['dashboard_view', 'assessments_view', 'vendors_view', 'questionnaires_view', 'risks_view'],
             'Collaborator': ['dashboard_view', 'assessments_view'],
-            'Business Owner': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage'],
-            'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage'],
-            'Vendor': ['dashboard_view', 'assessments_view'],
-            'Auditor': ['dashboard_view', 'vendors_view', 'assessments_view', 'reports_view', 'cm_view']
+            'Business Owner': [
+                'dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage',
+                'questionnaires_view', 'risks_view',
+                'cm_view'  // Live Vendor Dashboard (read-only, filtered to their vendors)
+            ],
+            'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage', 'questionnaires_view', 'risks_view', 'risks_manage'],
+            'Vendor': ['dashboard_view', 'assessments_view', 'questionnaires_view', 'risks_view', 'risks_respond'],
+            'Auditor': ['dashboard_view', 'vendors_view', 'assessments_view', 'reports_view', 'audit_view', 'cm_view', 'questionnaires_view', 'risks_view']
         };
 
         const defaults = rolePermissions[user.role] || [];

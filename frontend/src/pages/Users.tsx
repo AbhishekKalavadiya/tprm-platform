@@ -66,6 +66,9 @@ const AVAILABLE_FEATURES = [
     { key: 'assessments_view', label: 'View Assessments' },
     { key: 'assessments_manage', label: 'Manage Assessments' },
     { key: 'questionnaires_manage', label: 'Manage Questionnaires (Templates)' },
+    { key: 'risks_view', label: 'View Risk Register' },
+    { key: 'risks_manage', label: 'Manage Risks' },
+    { key: 'risks_approve', label: 'Approve Risks' },
     { key: 'users_manage', label: 'Manage Users' },
     { key: 'reports_view', label: 'View Reports/Logs' },
     { key: 'attributes_manage', label: 'Manage Attribute Manager' },
@@ -74,14 +77,14 @@ const AVAILABLE_FEATURES = [
 ];
 
 const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
-    'Administrator': ['dashboard_view', 'vendors_view', 'vendors_manage', 'assessments_view', 'assessments_manage', 'questionnaires_manage', 'users_manage', 'reports_view', 'attributes_manage', 'cm_view', 'cm_manage'],
-    'Risk Manager': ['dashboard_view', 'vendors_manage', 'vendors_view', 'assessments_manage', 'assessments_view', 'reports_view', 'questionnaires_manage', 'users_manage', 'attributes_manage', 'cm_view', 'cm_manage'],
-    'Reviewer': ['dashboard_view', 'assessments_view', 'vendors_view'],
+    'Administrator': ['dashboard_view', 'vendors_view', 'vendors_manage', 'assessments_view', 'assessments_manage', 'questionnaires_manage', 'users_manage', 'reports_view', 'attributes_manage', 'cm_view', 'cm_manage', 'risks_view', 'risks_manage', 'risks_approve'],
+    'Risk Manager': ['dashboard_view', 'vendors_manage', 'vendors_view', 'assessments_manage', 'assessments_view', 'reports_view', 'questionnaires_manage', 'users_manage', 'attributes_manage', 'cm_view', 'cm_manage', 'risks_view', 'risks_manage', 'risks_approve'],
+    'Reviewer': ['dashboard_view', 'assessments_view', 'vendors_view', 'risks_view'],
     'Collaborator': ['dashboard_view', 'assessments_view'],
-    'Business Owner': ['dashboard_view', 'vendors_view', 'assessments_view'],
-    'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage'],
-    'Vendor': ['dashboard_view', 'assessments_view'],
-    'Auditor': ['dashboard_view', 'vendors_view', 'assessments_view', 'reports_view', 'cm_view']
+    'Business Owner': ['dashboard_view', 'vendors_view', 'assessments_view', 'risks_view'],
+    'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage', 'risks_view', 'risks_manage'],
+    'Vendor': ['dashboard_view', 'assessments_view', 'risks_view'],
+    'Auditor': ['dashboard_view', 'vendors_view', 'assessments_view', 'reports_view', 'cm_view', 'risks_view']
 };
 
 interface UserFormData {

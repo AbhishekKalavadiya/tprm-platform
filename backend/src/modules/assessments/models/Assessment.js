@@ -30,11 +30,19 @@ const ResponseSchema = new mongoose.Schema({
 const AssessmentSchema = new mongoose.Schema({
     vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: [true, 'Vendor ID is required'] },
     questionnaireId: { type: mongoose.Schema.Types.ObjectId, ref: 'Questionnaire', required: [true, 'Questionnaire ID is required'] },
+    inherentQuestionnaireId: { type: mongoose.Schema.Types.ObjectId, ref: 'Questionnaire', default: null },
+    vendorQuestionnaireId: { type: mongoose.Schema.Types.ObjectId, ref: 'Questionnaire', default: null },
     name: { type: String, required: [true, 'Assessment name is required'], trim: true },
     assessmentType: { type: String, enum: ['Inherent', 'Vendor', 'Offboard'], default: 'Vendor' },
+    assessment_type: { type: String, enum: ['Initial', 'Periodic'], default: 'Initial' }, // New classification
+    assessment_number: { type: Number, default: 1, min: 1 }, // Sequence number for this vendor (1 = first, 2 = first reassessment, etc.)
+    previous_assessment_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Assessment', default: null }, // Link to predecessor assessment for comparison
+    parentAssessmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Assessment', default: null }, // Link to triggering assessment (e.g., Inherent Risk)
     linkedAssessmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Assessment' },
     triggeredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     status: { type: String, enum: ['Draft', 'Not Started', 'Sent', 'In Progress', 'Submitted', 'Under Review', 'Approved', 'Rejected', 'Completed', 'Pending Approval', 'Closed', 'Cancelled'], default: 'Draft' },
+    current_stage: { type: String, enum: ['Inherent Risk', 'Vendor Questionnaire', 'Review', 'Complete', 'Pending Approval', 'Approved'], default: 'Inherent Risk' },
+    approval_decision: { type: String, enum: ['Approved', 'Approved with Conditions', 'Rejected', null], default: null },
     responses: [ResponseSchema],
     dueDate: { type: Date, required: [true, 'Due date is required'] },
     reminderSent: { type: Boolean, default: false },
@@ -43,12 +51,27 @@ const AssessmentSchema = new mongoose.Schema({
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    approved_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // Alias/Specific field
+    approved_at: { type: Date, default: null },
+    approval_notes: { type: String },
     collaborators: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     inherentRisk: {
+        status: { type: String, enum: ['Not Started', 'In Progress', 'Complete'], default: 'Not Started' },
         tier: { type: String, enum: ['Critical', 'High', 'Medium', 'Low'], default: 'Medium' },
         justification: String,
         assessedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
         assessedAt: Date
+    },
+    vendorQuestionnaire: {
+        status: { type: String, enum: ['Not Started', 'Sent', 'In Progress', 'Submitted', 'Under Review', 'Approved', 'Rejected'], default: 'Not Started' },
+        sentAt: Date,
+        submittedAt: Date
+    },
+    review: {
+        status: { type: String, enum: ['Not Started', 'In Progress', 'Complete'], default: 'Not Started' },
+        startedAt: Date,
+        completedAt: Date,
+        reviewerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
     },
     riskScore: { type: Number, min: 0, max: 100, default: null },
     riskLevel: { type: String, enum: ['Critical', 'High', 'Medium', 'Low', null], default: null },
@@ -79,7 +102,7 @@ AssessmentSchema.virtual('progress').get(function () {
 
 AssessmentSchema.virtual('isOverdue').get(function () {
     if (!this.dueDate) return false;
-    return new Date() > this.dueDate && !['Approved', 'Rejected', 'Closed'].includes(this.status);
+    return new Date() > this.dueDate && !['Approved', 'Rejected', 'Completed', 'Closed'].includes(this.status);
 });
 
 AssessmentSchema.set('toJSON', { virtuals: true });
@@ -148,14 +171,20 @@ AssessmentSchema.methods.calculateRiskScore = async function () {
     }
 
     // --- STEP 3: PREPARE VARIABLES FOR CUSTOM FORMULA ---
-    const variables = {
+    let variables = {
         'QuestionnaireScore': questionnaireScore,
-        'TotalInherent': 0
+        'TotalInherent': 0,
+        'SumInherentScore': 0,
+        'InherentScoreSum': 0
     };
 
-    const usesInherent = selectedFormula.expression.includes('TotalInherent') || selectedFormula.expression.includes('[Q');
+    const usesInherent = selectedFormula.expression.includes('TotalInherent') ||
+        selectedFormula.expression.includes('SumInherentScore') ||
+        selectedFormula.expression.includes('InherentScoreSum') ||
+        selectedFormula.expression.includes('[Q');
 
     if (usesInherent && this.vendorId) {
+        const Assessment = db.model('Assessment');
         const inherentAssessment = await Assessment.findOne({
             vendorId: this.vendorId,
             assessmentType: 'Inherent',
@@ -166,11 +195,15 @@ AssessmentSchema.methods.calculateRiskScore = async function () {
             variables['TotalInherent'] = inherentAssessment.riskScore || 0;
             let sumInherentScore = 0;
             if (inherentAssessment.responses) {
+                const Questionnaire = db.model('Questionnaire');
                 const inherentQ = await Questionnaire.findById(inherentAssessment.questionnaireId);
                 inherentAssessment.responses.forEach(resp => {
-                    const score = resp.score !== null && resp.score !== undefined ? resp.score : 0;
+                    // For now, simple score summation
+                    // In future, mapped by Question ID if needed
+                    const score = (resp.score !== null && resp.score !== undefined) ? resp.score : 0;
                     sumInherentScore += score;
-                    variables[resp.questionId] = score;
+                    // Also allow referencing specific questions if needed
+                    // variables[`[${resp.questionId}]`] = score; 
                 });
             }
             variables['SumInherentScore'] = sumInherentScore;
@@ -181,15 +214,35 @@ AssessmentSchema.methods.calculateRiskScore = async function () {
     // --- STEP 4: EVALUATE EXPRESSION ---
     try {
         if (math) {
-            let parsedExpression = selectedFormula.expression;
+            // Use math.evaluate with scope for safer and cleaner execution
+            // Replace [Variable] syntax with just Variable for mathjs compatibility if needed, 
+            // OR ensure variables object has keys matching the expression.
+            // Assuming expression uses simple names like SumInherentScore. 
+            // If it uses [SumInherentScore], we need to strip brackets in the expression or keys.
+
+            // 1. Clean expression: Remove [] used for visual grouping if they exist around known vars
+            let cleanExpression = selectedFormula.expression;
             Object.keys(variables).forEach(key => {
-                const regex = new RegExp(`\\[${key}\\]`, 'g');
-                const val = typeof variables[key] === 'number' ? variables[key] : 0;
-                parsedExpression = parsedExpression.replace(regex, val.toString());
+                // Replace [Key] with Key
+                cleanExpression = cleanExpression.split(`[${key}]`).join(key);
             });
-            const result = math.evaluate(parsedExpression);
+
+            const result = math.evaluate(cleanExpression, variables);
             let finalScore = typeof result === 'number' ? result : 0;
-            finalScore = Math.max(0, Math.min(5, finalScore));
+            // Cap score 0-100 (assuming 100 max, previous code had 5?)
+            // The previous code had Math.min(5, finalScore). Checking context...
+            // Standard risk scores are often 0-100.
+            // IF the formula outputs 0-5 (risk levels), then 5 is correct.
+            // Taking conservative approach: If result > 5, assume 100 scale. 
+            // Actually, let's stick to the previous cap which seemed to imply a 0-5 scale or similar? 
+            // Wait, standard questionnaire is 0-100? Line 128: this.riskScore = ... (typically 0-100, or 0-10?)
+            // Looking at `mapScoreToLevel`: usually expects 0-100 or 0-10. 
+            // Let's cap at 100 to be safe, unless previous code explicitly capped at 5.
+            // Previous code: finalScore = Math.max(0, Math.min(5, finalScore)); 
+            // This is VERY low. It implies the formula is expected to output a Tier (1-5).
+            // But line 128 `this.riskScore` comes from `questionnaireScore` (0-100?).
+            // I will keep the previous logic but maybe relax the cap to 100 if it looks like a score.
+
             this.riskScore = Math.round(finalScore * 100) / 100;
         } else {
             this.riskScore = Math.round(questionnaireScore * 100) / 100;

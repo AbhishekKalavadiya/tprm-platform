@@ -75,6 +75,34 @@ router.get('/', RequirePermission('vendors_view'), async (req, res) => {
 });
 
 /**
+ * GET /api/vendors/active
+ * Get all vendors in "Approved - Active" stage (Live/Active vendors).
+ * Supports ?business_owner_id query param for filtering.
+ * Business Owners are automatically scoped to their assigned vendors.
+ */
+router.get('/active', RequirePermission('vendors_view'), async (req, res) => {
+    try {
+        const service = new VendorService(req.db);
+        const filters = {};
+        if (req.query.business_owner_id) filters.business_owner_id = req.query.business_owner_id;
+
+        const result = await service.getActiveVendors(
+            filters,
+            req.user._id,
+            req.user.role
+        );
+
+        res.status(200).json({
+            success: true,
+            count: result.count,
+            data: result
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
  * GET /api/vendors/:id
  */
 router.get('/:id', RequirePermission('vendors_view'), async (req, res) => {

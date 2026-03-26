@@ -2,16 +2,12 @@
   "name": "tprm-backend",
   "version": "1.0.0",
   "description": "Third-Party Vendor Risk Management Platform - Backend API",
-  "main": "dist/server.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node dist/server.js",
+    "start": "node server.js",
     "start:dev": "node server.js",
-    "start:ts": "ts-node src/server.ts",
     "dev": "nodemon server.js",
-    "dev:ts": "nodemon --exec ts-node src/server.ts",
-    "build": "tsc",
-    "seed": "node seed/seedData.js",
-    "typecheck": "tsc --noEmit"
+    "seed": "node seed/seedData.js"
   },
   "dependencies": {
     "axios": "^1.13.2",
@@ -32,15 +28,6 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
-    "@types/bcryptjs": "^3.0.0",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/multer": "^2.0.0",
-    "@types/node": "^25.0.6",
-    "@types/nodemailer": "^7.0.5",
-    "nodemon": "^3.0.2",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "nodemon": "^3.0.2"
   }
 }

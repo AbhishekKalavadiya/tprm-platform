@@ -1,0 +1,31 @@
+[
+  {
+    "id": "6993629ab6d8703e7d090c9a",
+    "name": "Inherent Risk Assessment - Netflix",
+    "status": "In Progress",
+    "stage": "Inherent Risk",
+    "questionnaireId": "6993629ab6d8703e7d090c69",
+    "responsesCount": 0,
+    "responsesSample": [],
+    "inherentRisk": {
+      "status": "Not Started",
+      "tier": "Medium"
+    }
+  },
+  {
+    "id": "699366058e8b7d646ad45c5d",
+    "name": "Inherent Risk Assessment - facebook",
+    "status": "In Progress",
+    "stage": "Vendor Questionnaire",
+    "questionnaireId": "6993629ab6d8703e7d090c69",
+    "responsesCount": 0,
+    "responsesSample": [],
+    "inherentRisk": {
+      "status": "Not Started",
+      "tier": "Medium",
+      "justification": "Completed Inherent Risk",
+      "assessedBy": "69667fe38afb472bc8e3e381",
+      "assessedAt": "2026-02-16T19:10:52.093Z"
+    }
+  }
+]

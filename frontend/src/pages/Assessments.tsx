@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { cn } from '../lib/utils';
+import { Progress } from '../components/ui/progress';
 import ConfirmationModal from '../components/ConfirmationModal';
 import { DueDateBadge } from '../components/DueDateBadge';
 import {
@@ -30,21 +31,9 @@ import {
     TypographySmall
 } from '../components/ui/typography';
 import { Container, VStack, HStack } from '../components/ui/layout';
+import { AssessmentStatusBadge } from '../components/StatusBadges';
 
-const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
-    const styles: Record<string, string> = {
-        'Draft': 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        'Sent': 'bg-blue-100 text-blue-800 hover:bg-blue-200 border-blue-200',
-        'In Progress': 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200 border-yellow-200',
-        'Submitted': 'bg-purple-100 text-purple-800 hover:bg-purple-200 border-purple-200',
-        'Under Review': 'bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border-indigo-200',
-        'Approved': 'bg-green-100 text-green-800 hover:bg-green-200 border-green-200',
-        'Rejected': 'bg-red-100 text-red-800 hover:bg-red-200 border-red-200',
-        'Completed': 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border-emerald-200',
-        'Pending Approval': 'bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200'
-    };
-    return <Badge variant="outline" className={cn("font-medium", styles[status] || styles['Draft'])}>{status}</Badge>;
-};
+// StatusBadge is now imported as AssessmentStatusBadge from ../components/StatusBadges
 
 interface AssessmentFormData {
     vendorId: string;
@@ -52,6 +41,39 @@ interface AssessmentFormData {
     name: string;
     dueDate: string;
 }
+
+const calculateProgress = (status: string, assessmentType: string = 'Vendor', currentStage?: string): number => {
+    // Use current_stage for granular progress if available
+    if (currentStage) {
+        switch (currentStage) {
+            case 'Inherent Risk': return 25;
+            case 'Vendor Questionnaire': return 50;
+            case 'Review': return 70;
+            case 'Pending Approval': return 90;
+            case 'Complete':
+            case 'Approved':
+            case 'Completed':
+                return 100;
+            default: break;
+        }
+    }
+    // Fallback to status-based for when current_stage is not set
+    switch (status) {
+        case 'Draft': return 5;
+        case 'Not Started': return 10;
+        case 'In Progress': return 30;
+        case 'Sent': return 40;
+        case 'Submitted': return 60;
+        case 'Under Review': return 75;
+        case 'Pending Approval': return 90;
+        case 'Approved':
+        case 'Completed':
+        case 'Closed':
+            return 100;
+        case 'Rejected': return 100;
+        default: return 0;
+    }
+};
 
 const Assessments: React.FC = () => {
     const { hasRole } = useAuth();
@@ -203,10 +225,20 @@ const Assessments: React.FC = () => {
     // Send assessment to vendor
     const handleSend = async (id: string) => {
         try {
-            await api.put(`/assessments/${id}/send`);
+            const res = await api.post(`/assessments/${id}/send-vendor-questionnaire`);
+            
+            // Check if there are temporary credentials returned (for testing workaround)
+            const assessmentData = res.data.data;
+            if (assessmentData && assessmentData._tempCredentials) {
+                const { email, password } = assessmentData._tempCredentials;
+                setSuccessMessage(`Assessment sent! Vendor login (Workaround): ${email} / ${password}`);
+            } else {
+                setSuccessMessage('Assessment sent successfully to vendor.');
+            }
+            
             fetchData();
-        } catch (err) {
-            setError('Failed to send assessment');
+        } catch (err: any) {
+            setError(err.response?.data?.message || 'Failed to send assessment');
         }
     };
 
@@ -363,6 +395,7 @@ const Assessments: React.FC = () => {
                                                     <SortIcon columnKey="questionnaire" />
                                                 </div>
                                             </TableHead>
+                                            <TableHead className="w-[180px]">Progress</TableHead>
                                             <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('status')}>
                                                 <div className="flex items-center gap-1">
                                                     Status
@@ -401,7 +434,15 @@ const Assessments: React.FC = () => {
                                                     </TableCell>
                                                     <TableCell>{(assessment.vendorId && typeof assessment.vendorId === 'object' ? assessment.vendorId.name : 'Deleted Vendor')}</TableCell>
                                                     <TableCell>{(assessment.questionnaireId && typeof assessment.questionnaireId === 'object' ? assessment.questionnaireId.title : 'N/A')}</TableCell>
-                                                    <TableCell><StatusBadge status={assessment.status} /></TableCell>
+                                                    <TableCell>
+                                                        <div className="space-y-1">
+                                                            <div className="flex justify-between text-xs text-muted-foreground">
+                                                                <span>{calculateProgress(assessment.status, assessment.assessmentType, assessment.current_stage)}%</span>
+                                                            </div>
+                                                            <Progress value={calculateProgress(assessment.status, assessment.assessmentType, assessment.current_stage)} className="h-2" />
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell><AssessmentStatusBadge status={assessment.status} /></TableCell>
                                                     <TableCell>
                                                         <DueDateBadge dueDate={assessment.dueDate} />
                                                     </TableCell>

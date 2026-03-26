@@ -112,6 +112,10 @@ app.use('/api/automation', require('./src/modules/workflow/routes/automation.rou
 app.use('/api/cm-connectors', require('./src/modules/integration/routes/connector.routes'));
 app.use('/api/assessment-messages', require('./src/modules/assessments/routes/message.routes'));
 
+// Risk Management Module
+app.use('/api/risks', require('./src/modules/risks/routes/risk.routes'));
+app.use('/api/risk-config', require('./src/modules/risks/routes/riskConfig.routes'));
+
 // =============================================================================
 // Error Handling Middleware
 // =============================================================================
@@ -140,7 +144,7 @@ app.use((err, req, res, next) => {
 // Database Connection & Server Start
 // =============================================================================
 
-const PORT = process.env.PORT || 5002;
+const PORT = process.env.PORT || 5000;
 const { getMasterConnection } = require('./config/masterDb');
 const { closeAllTenantConnections } = require('./config/dbManager');
 

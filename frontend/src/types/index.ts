@@ -25,6 +25,7 @@ export interface Vendor {
     riskTier?: 'Critical' | 'High' | 'Medium' | 'Low';
     riskScore?: number; // Automated risk score (0-100)
     tags?: string[]; // Added tags/labels
+    vendor_status?: string; // For syncing with Risk Management
     status: 'Onboarding' | 'Pending Onboarding' | 'Active' | 'Under Review' | 'On Hold' | 'Rejected' | 'Offboarded' | 'Inherent Assessment' | 'Vendor In-Progress' | 'Completed' | 'Pending Approval';
     industry?: string;
     internalOwner?: string | User;
@@ -50,6 +51,39 @@ export interface Vendor {
         changedAt: string;
         reason?: string;
     }>;
+    // Risk Counts
+    hasRisks?: boolean;
+    totalRisks?: number;
+    criticalRisksCount?: number;
+    highRisksCount?: number;
+    openRisksCount?: number;
+    // Reassessment Configuration
+    reassessment_frequency?: number;
+    last_reassessment_date?: string;
+    next_reassessment_due?: string;
+}
+
+export interface Risk {
+    _id: string;
+    riskId: string;
+    title: string;
+    description: string;
+    sourceType: string;
+    vendorId: string | Vendor | { _id: string; name: string; vendor_status?: string };
+    assessmentId?: string | Assessment | { _id: string; name: string; assessmentType?: string };
+    riskOwnerId?: string | { _id: string; name: string; email: string };
+    reviewerId?: string | { _id: string; name: string; email: string };
+    adminApprovalStatus?: 'Draft' | 'Pending Admin Review' | 'Approved' | 'Rejected';
+    riskTypeId?: string | { _id: string; name: string; colorCode: string };
+    riskLevel: 'Critical' | 'High' | 'Medium' | 'Low';
+    riskTreatment: string;
+    currentStatus: string;
+    remediationPlan?: {
+        status: string;
+        dueDate: string;
+    };
+    identifiedDate: string;
+    isOverdue?: boolean;
 }
 
 export interface Assessment {
@@ -58,7 +92,37 @@ export interface Assessment {
     vendorId: string | Vendor;
     questionnaireId: string | { _id: string; title: string, name?: string, questions?: Question[] };
     status: 'Draft' | 'Sent' | 'In Progress' | 'Submitted' | 'Under Review' | 'Pending Approval' | 'Completed' | 'Rejected' | 'Approved';
-    assessmentType?: 'Vendor' | 'Inherent';
+    assessmentType?: 'Vendor' | 'Inherent' | 'Offboard';
+    assessment_type?: 'Initial' | 'Periodic';
+    assessment_number?: number;
+    previous_assessment_id?: string;
+    linkedAssessmentId?: string | Assessment; // Adding the correct field from backend
+    current_stage?: 'Inherent Risk' | 'Vendor Questionnaire' | 'Review' | 'Complete' | 'Findings' | 'Pending Approval' | 'Approved' | 'Rejected';
+
+    // Approval
+    approval_decision?: 'Approved' | 'Approved with Conditions' | 'Rejected' | null;
+    approval_notes?: string;
+
+    // Detailed Status Objects (Single Assessment Model)
+    inherentRisk?: {
+        status?: 'Not Started' | 'In Progress' | 'Complete' | 'Completed';
+        tier?: 'Critical' | 'High' | 'Medium' | 'Low';
+        justification?: string;
+        assessedBy?: string;
+        assessedAt?: string;
+    };
+    vendorQuestionnaire?: {
+        status?: 'Not Started' | 'Sent' | 'In Progress' | 'Submitted' | 'Under Review' | 'Approved' | 'Rejected' | 'Completed';
+        sentAt?: string;
+        submittedAt?: string;
+    };
+    review?: {
+        status?: 'Not Started' | 'In Progress' | 'Complete' | 'Completed';
+        startedAt?: string;
+        completedAt?: string;
+        reviewerId?: string;
+    };
+
     riskLevel?: 'Critical' | 'High' | 'Medium' | 'Low';
     riskScore?: number;
     score?: number;

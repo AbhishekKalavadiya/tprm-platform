@@ -92,7 +92,8 @@ router.get('/rules', RequirePermission('vendors_manage'), async (req, res) => {
 
 router.post('/rules', RequirePermission('vendors_manage'), async (req, res) => {
     try {
-        const AutomationRule = req.db.models.AutomationRule || req.db.model('AutomationRule');
+        const AutomationRuleSchema = require('../models/AutomationRule').schema;
+        const AutomationRule = req.db.models.AutomationRule || req.db.model('AutomationRule', AutomationRuleSchema);
         const rule = await AutomationRule.create({ ...req.body, createdBy: req.user._id });
         res.status(201).json({ success: true, message: 'Rule created', data: rule });
     } catch (error) {
@@ -102,7 +103,8 @@ router.post('/rules', RequirePermission('vendors_manage'), async (req, res) => {
 
 router.put('/rules/:id', RequirePermission('vendors_manage'), async (req, res) => {
     try {
-        const AutomationRule = req.db.models.AutomationRule || req.db.model('AutomationRule');
+        const AutomationRuleSchema = require('../models/AutomationRule').schema;
+        const AutomationRule = req.db.models.AutomationRule || req.db.model('AutomationRule', AutomationRuleSchema);
         const rule = await AutomationRule.findByIdAndUpdate(req.params.id, req.body, { new: true });
         if (!rule) return res.status(404).json({ success: false, message: 'Rule not found' });
         res.json({ success: true, message: 'Rule updated', data: rule });
@@ -113,7 +115,8 @@ router.put('/rules/:id', RequirePermission('vendors_manage'), async (req, res) =
 
 router.delete('/rules/:id', RequirePermission('vendors_manage'), async (req, res) => {
     try {
-        const AutomationRule = req.db.models.AutomationRule || req.db.model('AutomationRule');
+        const AutomationRuleSchema = require('../models/AutomationRule').schema;
+        const AutomationRule = req.db.models.AutomationRule || req.db.model('AutomationRule', AutomationRuleSchema);
         const rule = await AutomationRule.findByIdAndDelete(req.params.id);
         if (!rule) return res.status(404).json({ success: false, message: 'Rule not found' });
         res.json({ success: true, message: 'Rule deleted' });
@@ -124,7 +127,8 @@ router.delete('/rules/:id', RequirePermission('vendors_manage'), async (req, res
 
 router.post('/rules/:id/toggle', RequirePermission('vendors_manage'), async (req, res) => {
     try {
-        const AutomationRule = req.db.models.AutomationRule || req.db.model('AutomationRule');
+        const AutomationRuleSchema = require('../models/AutomationRule').schema;
+        const AutomationRule = req.db.models.AutomationRule || req.db.model('AutomationRule', AutomationRuleSchema);
         const rule = await AutomationRule.findById(req.params.id);
         if (!rule) return res.status(404).json({ success: false, message: 'Rule not found' });
         rule.isActive = !rule.isActive;

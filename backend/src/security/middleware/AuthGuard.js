@@ -122,7 +122,7 @@ const RequirePermission = (requiredPermission) => {
             'assessments_manage': ['Risk Manager', 'Assessor', 'Business Owner'],
 
             // Questionnaire Permissions
-            'questionnaires_view': ['Risk Manager', 'Assessor', 'Business Owner', 'Auditor', 'Reviewer'],
+            'questionnaires_view': ['Risk Manager', 'Assessor', 'Business Owner', 'Auditor', 'Reviewer', 'Vendor'], // Added Vendor
             'questionnaires_manage': ['Risk Manager'],
 
             // Vendor Permissions
@@ -143,8 +143,17 @@ const RequirePermission = (requiredPermission) => {
             'attributes_manage': ['Risk Manager'],
 
             // Continuous Monitoring
-            'cm_view': ['Risk Manager', 'Auditor'],
-            'cm_manage': ['Risk Manager']
+            'cm_view': ['Risk Manager', 'Auditor', 'Business Owner'],  // Business Owner: read-only Live Vendor Dashboard
+            'cm_manage': ['Risk Manager'],                              // Full access to Live Vendor Dashboard
+
+            // Risk Management
+            'risks_view': ['Risk Manager', 'Assessor', 'Business Owner', 'Auditor', 'Vendor', 'Reviewer'],
+            'risks_manage': ['Risk Manager', 'Assessor'],
+            'risks_approve': ['Risk Manager'], // Admin handled via override
+            'risks_respond': ['Vendor'], // Vendor response capability
+
+            // Approval Workflow (vendor approval via assessment)
+            'approve_risks': ['Risk Manager']  // Admin handled via override; controls approve/reject buttons
         };
 
         // 2.1 Custom Permissions Override (Feature Flags)
@@ -153,15 +162,8 @@ const RequirePermission = (requiredPermission) => {
             if (req.user.features.includes(requiredPermission)) {
                 return next();
             }
-            // If user has custom features but lacks the specific one, 
-            // we should probably DENY or fallback to role. 
-            // In the "Override" model, custom permissions usually REPLACE role defaults.
-            // Based on Frontend AuthContext logic: "if features > 0, return features.includes" (Strict Override).
-            // So we DENY if not found in features.
-            return res.status(403).json({
-                success: false,
-                message: `Access Denied: Missing custom permission '${requiredPermission}'`
-            });
+            // If feature is missing, DO NOT deny immediately.
+            // Fallback to Role-Based Access Control (Additive Permission Model)
         }
 
         const allowedRoles = permissions[requiredPermission];
@@ -177,6 +179,7 @@ const RequirePermission = (requiredPermission) => {
         }
 
         // 4. Fallback Deny
+        console.warn(`[AuthGuard] Access Denied: User ${req.user._id} (Role: ${role}) lacks permission '${requiredPermission}'`);
         return res.status(403).json({
             success: false,
             message: `Access Denied: Role '${role}' lacks permission '${requiredPermission}'`

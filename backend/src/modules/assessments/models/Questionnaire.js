@@ -25,7 +25,7 @@ const QuestionSchema = new mongoose.Schema({
 const QuestionnaireSchema = new mongoose.Schema({
     title: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, maxlength: 2000 },
-    type: { type: String, enum: ['SIG Lite', 'SIG Core', 'ISO 27001', 'CAIQ Lite', 'Security Assessment', 'Privacy Assessment', 'Compliance Review', 'Due Diligence', 'Custom', 'Standard', 'Offboard'], default: 'Custom' },
+    type: { type: String, enum: ['SIG Lite', 'SIG Core', 'ISO 27001', 'CAIQ Lite', 'Security Assessment', 'Privacy Assessment', 'Compliance Review', 'Due Diligence', 'Custom', 'Standard', 'Offboard', 'Inherent', 'Vendor', 'Offboarded'], default: 'Custom' },
     scoringConfig: { modelId: String, scoringMode: { type: String, enum: ['Quantitative', 'Qualitative'], default: 'Quantitative' }, formulaId: String },
     usageType: { type: String, enum: ['Inherent', 'Vendor', 'Offboard'], default: 'Vendor' },
     version: { type: String, default: '1.0' },

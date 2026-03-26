@@ -18,6 +18,7 @@ import SetupAccount from './pages/SetupAccount';
 import Dashboard from './pages/Dashboard';
 import Vendors from './pages/Vendors';
 import VendorDetail from './pages/VendorDetail';
+import ActiveVendors from './pages/ActiveVendors';
 import Assessments from './pages/Assessments';
 import AssessmentDetail from './pages/AssessmentDetail';
 import Questionnaires from './pages/Questionnaires';
@@ -34,6 +35,9 @@ import CMVendorDetails from './pages/CMVendorDetails'; // CM Module
 import CMDashboard from './pages/CMDashboard';
 import AutomationRules from './pages/AutomationRules';
 import AttributeManager from './pages/AttributeManager';
+import RiskRegister from './pages/RiskRegister';
+import RiskDetail from './pages/RiskDetail';
+import RiskForm from './pages/RiskForm';
 import NotFound from './pages/NotFound';
 
 const App: React.FC = () => {
@@ -53,6 +57,7 @@ const App: React.FC = () => {
                         <Route path="/super-admin" element={<SuperAdminDashboard />} />
 
                         <Route path="/vendors" element={<Vendors />} />
+                        <Route path="/vendors/active" element={<ActiveVendors />} />
                         <Route path="/vendors/:id" element={<VendorDetail />} />
 
                         <Route path="/assessments" element={<Assessments />} />
@@ -69,6 +74,12 @@ const App: React.FC = () => {
                         <Route path="/settings/automation" element={<AutomationRules />} />
                         <Route path="/attribute-manager" element={<AttributeManager />} />
                         <Route path="/audit-logs" element={<AuditLogs />} />
+
+                        {/* Risk Management Routes */}
+                        <Route path="/risks" element={<RiskRegister />} />
+                        <Route path="/risks/new" element={<RiskForm />} />
+                        <Route path="/risks/:id" element={<RiskDetail />} />
+                        <Route path="/risks/:id/edit" element={<RiskForm />} />
 
                         {/* CM Routes */}
                         <Route path="/cm" element={<CMDashboard />} />

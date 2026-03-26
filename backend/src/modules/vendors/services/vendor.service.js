@@ -5,6 +5,8 @@
  */
 
 const VendorModelFactory = require('../models/Vendor');
+const automationService = require('../../workflow/services/automationService');
+const VendorStateMachine = require('./vendorStateMachine');
 
 class VendorService {
     constructor(db) {
@@ -14,13 +16,19 @@ class VendorService {
         // Ensure User model is registered for population
         const UserModelFactory = require('../../access_control/models/User');
         UserModelFactory(db);
+
+        this.vendorStateMachine = new VendorStateMachine(db);
     }
 
     async create(data, userId) {
         const vendor = await this.Vendor.create(data);
 
-        // TODO: Emit Event 'vendor.created' -> Risk Engine listens and calculates initial risk
-        // eventBus.emit('vendor.created', { vendorId: vendor._id, tenantId: ... });
+        // Fire automation rules for vendor_created
+        try {
+            await automationService.triggerRules('vendor_created', vendor.toObject(), this.db.name);
+        } catch (err) {
+            console.error('[VendorService] Automation trigger error:', err.message);
+        }
 
         return vendor;
     }
@@ -29,7 +37,20 @@ class VendorService {
         const vendor = await this.Vendor.findById(id);
         if (!vendor) return null;
 
-        // Apply updates
+        // Check if status change is requested and use State Machine
+        if (data.vendor_status && data.vendor_status !== vendor.vendor_status) {
+            try {
+                await this.vendorStateMachine.transition(id, data.vendor_status, data, userId);
+                // State machine handles save and notifications
+                // We reload vendor to return updated data
+                return await this.Vendor.findById(id);
+            } catch (error) {
+                console.error('[VendorService] State transition error:', error.message);
+                throw error; // Re-throw to inform controller/user
+            }
+        }
+
+        // Apply other updates
         Object.assign(vendor, data);
 
         // Update activity
@@ -37,7 +58,13 @@ class VendorService {
 
         await vendor.save();
 
-        // TODO: Emit Event 'vendor.updated' -> Risk Engine checks if recalculation needed
+        // Fire automation rules for vendor_updated
+        try {
+            await automationService.triggerRules('vendor_updated', vendor.toObject(), this.db.name);
+        } catch (err) {
+            console.error('[VendorService] Automation trigger error:', err.message);
+        }
+
         return vendor;
     }
 
@@ -103,18 +130,93 @@ class VendorService {
         };
     }
 
+    /**
+     * Get all vendors in "Approved - Active" status (Live stage).
+     * Supports Business Owner filtering and enriches with risk/assessment summary.
+     */
+    async getActiveVendors(filters = {}, userId = null, userRole = null) {
+        const query = {
+            vendor_status: 'Approved - Active',
+            isActive: true
+        };
+
+        // RBAC: Business Owners only see their assigned vendors
+        if (userRole === 'Business Owner' && userId) {
+            query.$or = [
+                { businessOwnerId: userId },
+                { internalOwner: userId }
+            ];
+        }
+
+        // Optional explicit filter
+        if (filters.business_owner_id) {
+            query.$or = [
+                { businessOwnerId: filters.business_owner_id },
+                { internalOwner: filters.business_owner_id }
+            ];
+        }
+
+        const vendors = await this.Vendor.find(query)
+            .populate('internalOwner businessOwnerId assessorId', 'name email')
+            .sort({ name: 1 });
+
+        // Enrich with risk summary and latest assessment
+        const enrichedVendors = await Promise.all(vendors.map(async (vendor) => {
+            const vendorObj = vendor.toObject({ virtuals: true });
+
+            // Risk summary
+            try {
+                const Risk = this.db.model('Risk');
+                const [totalRisks, openRisks, criticalRisks, highRisks] = await Promise.all([
+                    Risk.countDocuments({ vendorId: vendor._id }),
+                    Risk.countDocuments({ vendorId: vendor._id, currentStatus: { $nin: ['Resolved', 'Closed', 'Accepted'] } }),
+                    Risk.countDocuments({ vendorId: vendor._id, riskLevel: 'Critical', currentStatus: { $nin: ['Resolved', 'Closed', 'Accepted'] } }),
+                    Risk.countDocuments({ vendorId: vendor._id, riskLevel: 'High', currentStatus: { $nin: ['Resolved', 'Closed', 'Accepted'] } })
+                ]);
+                vendorObj.riskSummary = { totalRisks, openRisks, criticalRisks, highRisks };
+            } catch (e) {
+                vendorObj.riskSummary = { totalRisks: 0, openRisks: 0, criticalRisks: 0, highRisks: 0 };
+            }
+
+            // Latest assessment
+            try {
+                const Assessment = this.db.model('Assessment');
+                const latest = await Assessment.findOne({ vendorId: vendor._id })
+                    .sort({ completedDate: -1 })
+                    .select('name status approval_decision completedDate riskLevel riskScore')
+                    .lean();
+                vendorObj.latestAssessment = latest || null;
+            } catch (e) {
+                vendorObj.latestAssessment = null;
+            }
+
+            return vendorObj;
+        }));
+
+        return {
+            vendors: enrichedVendors,
+            count: enrichedVendors.length
+        };
+    }
+
     async delete(id, userId) {
-        const vendor = await this.Vendor.findById(id);
-        if (!vendor) return false;
+        // Soft Delete via State Machine (Offboarded)
+        try {
+            await this.vendorStateMachine.transition(id, 'Offboarded', { reason: 'Manual Delete/Offboard' }, userId);
 
-        // Soft Delete
-        vendor.isActive = false;
-        vendor.status = 'Offboarded';
-        vendor.offboardedAt = new Date();
-        vendor.offboardedBy = userId;
+            // Additional soft delete logic if needed (e.g. isActive=false)
+            // State machine might handle it, but let's ensure here for legacy compatibility
+            const vendor = await this.Vendor.findById(id);
+            vendor.isActive = false;
+            vendor.offboardedAt = new Date();
+            vendor.offboardedBy = userId;
+            await vendor.save();
 
-        await vendor.save();
-        return true;
+            return true;
+        } catch (error) {
+            console.error('[VendorService] Delete error:', error);
+            return false;
+        }
     }
 }
 

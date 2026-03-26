@@ -19,13 +19,18 @@ import {
     Download,
     File as FileIcon,
     X,
-    MessageCircle
+    MessageCircle,
+    RotateCcw,
+    Shield
 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Assessment, Questionnaire, TenantConfig } from '../types';
 import ConfirmationModal from '../components/ConfirmationModal';
 import { QuestionMessageThread } from '../components/QuestionMessageThread';
+import { AssessmentApprovalModal } from '../components/AssessmentApprovalModal';
+import AssessmentFlowStepper from '../components/AssessmentFlowStepper';
+import { AssessmentLifecycleStages } from '../components/AssessmentLifecycleStages';
 
 // UI Components
 import { Button } from '../components/ui/button';
@@ -55,13 +60,15 @@ const AssessmentDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const location = useLocation();
-    const { user, hasRole } = useAuth();
+    const { user, hasRole, hasPermission } = useAuth();
 
     const { showToast } = useToast();
     const [assessment, setAssessment] = useState<Assessment | null>(null);
     const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null);
+    const [vendorQuestionnaire, setVendorQuestionnaire] = useState<Questionnaire | null>(null);
     const [tenantConfig, setTenantConfig] = useState<TenantConfig | null>(null);
     const [answers, setAnswers] = useState<Record<string, any>>({});
+    const [risks, setRisks] = useState<any[]>([]); // Added risks state
     const [loading, setLoading] = useState<boolean>(true);
     const [saving, setSaving] = useState<boolean>(false);
     // Removed local error/success state
@@ -74,6 +81,7 @@ const AssessmentDetail: React.FC = () => {
     const [finalNotes, setFinalNotes] = useState<string>('');
     // const [showModal, setShowModal] = useState<boolean>(false); // Replaced by modalConfig
     const [modalConfig, setModalConfig] = useState<any>({ show: false }); // { title, message, variant, onConfirm, showInput... }
+    const [showApprovalModal, setShowApprovalModal] = useState<boolean>(false);
 
     // Messaging State
     const [activeThread, setActiveThread] = useState<{ questionId: string; questionText: string } | null>(null);
@@ -82,6 +90,20 @@ const AssessmentDetail: React.FC = () => {
     useEffect(() => {
         if (id) fetchMessageSummaries();
     }, [id]);
+
+    // Auto-trigger start-review when assessor/admin opens a Submitted assessment
+    useEffect(() => {
+        if (assessment && assessment.status === 'Submitted' && user) {
+            const userRole = (user as any).role;
+            if (['Administrator', 'Risk Manager', 'Assessor'].includes(userRole)) {
+                api.put(`/assessments/${id}/start-review`).then(res => {
+                    if (res.data.success && res.data.data?.status === 'Under Review') {
+                        setAssessment((prev: any) => prev ? { ...prev, status: 'Under Review' } : prev);
+                    }
+                }).catch(() => { /* silent */ });
+            }
+        }
+    }, [assessment?.status, id]);
 
     const fetchMessageSummaries = async () => {
         try {
@@ -110,10 +132,48 @@ const AssessmentDetail: React.FC = () => {
                     if (conf.data.success) setTenantConfig(conf.data.data);
                 } catch (e) { console.error("Config fetch failed", e); }
 
+                // Get Risks
+                try {
+                    const riskRes = await api.get(`/risks/assessment/${id}`);
+                    if (riskRes.data.success) {
+                        setRisks(riskRes.data.data);
+                    }
+                } catch (e) {
+                    console.error("Risk fetch failed", e);
+                }
+
                 // Get Questionnaire Details (for full question text/options)
-                const questionnaireId = assessData.questionnaireId._id || assessData.questionnaireId;
-                const questRes = await api.get(`/questionnaires/${questionnaireId}`);
-                setQuestionnaire(questRes.data.data.questionnaire);
+                const questionnaireRef = assessData.questionnaireId;
+                if (questionnaireRef) {
+                    const qId = questionnaireRef._id || questionnaireRef;
+                    try {
+                        const questRes = await api.get(`/questionnaires/${qId}`);
+                        if (questRes.data?.data?.questionnaire) {
+                            setQuestionnaire(questRes.data.data.questionnaire);
+                        } else {
+                            console.warn('Questionnaire data missing in response');
+                        }
+                    } catch (qErr) {
+                        console.error('Failed to load questionnaire details:', qErr);
+                        showToast('Failed to load questionnaire details', 'warning');
+                    }
+                } else {
+                    console.warn('Assessment has no questionnaireId');
+                }
+
+                // Get Vendor Questionnaire Details if assigned
+                const vendorQRef = assessData.vendorQuestionnaireId;
+                if (vendorQRef) {
+                    const vqId = vendorQRef._id || vendorQRef;
+                    try {
+                        const vqRes = await api.get(`/questionnaires/${vqId}`);
+                        if (vqRes.data?.data?.questionnaire) {
+                            setVendorQuestionnaire(vqRes.data.data.questionnaire);
+                        }
+                    } catch (e) {
+                        console.error("Failed to load vendor questionnaire", e);
+                    }
+                }
 
                 // Initialize answers state from existing assessment responses
                 const initialAnswers: Record<string, any> = {};
@@ -157,10 +217,21 @@ const AssessmentDetail: React.FC = () => {
         }));
     };
 
+    // Helper to determine active questionnaire based on stage
+    const getActiveQuestionnaire = () => {
+        if (['Vendor Questionnaire', 'Review', 'Pending Approval', 'Approved', 'Completed', 'Rejected'].includes(assessment?.current_stage || '')) {
+            return vendorQuestionnaire || questionnaire;
+        }
+        return questionnaire;
+    };
+
     // Calculate progress
     const calculateProgress = () => {
-        if (!questionnaire?.questions) return 0;
-        const total = questionnaire.questions.length;
+        // Use helper to get active questionnaire
+        const activeQuestionnaire = getActiveQuestionnaire();
+
+        if (!activeQuestionnaire?.questions) return 0;
+        const total = activeQuestionnaire.questions.length;
         const answered = Object.keys(answers).filter(k => answers[k] !== null && answers[k] !== '').length;
         return Math.round((answered / total) * 100);
     };
@@ -231,7 +302,26 @@ const AssessmentDetail: React.FC = () => {
         }
     };
 
-    // Approve/Reject (Admin)
+    // New Approval Workflow (Modal Based)
+    const handleFinalDecision = async (decision: 'Approved' | 'Approved with Conditions' | 'Rejected', notes: string) => {
+        try {
+            setSaving(true);
+            await api.put(`/assessments/${id}/approve-decision`, { decision, notes });
+            showToast(`Assessment marked as ${decision}`, 'success');
+
+            // Refresh data
+            const res = await api.get(`/assessments/${id}`);
+            setAssessment(res.data.data);
+            window.scrollTo(0, 0);
+        } catch (err: any) {
+            console.error(err);
+            showToast(err.response?.data?.message || 'Failed to record decision', 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    // Approve/Reject (Admin) - LEGACY (Kept for reference or cleanup, currently unused if button replaced)
     const handleDecision = async (decision: 'Approve' | 'Reject') => {
         setModalConfig({
             show: true,
@@ -266,16 +356,75 @@ const AssessmentDetail: React.FC = () => {
         setModalConfig({ ...modalConfig, show: false });
     };
 
+    // Return to Vendor
+    const handleReturnToVendor = () => {
+        setModalConfig({
+            show: true,
+            title: 'Return to Vendor',
+            message: 'Provide notes explaining what the vendor needs to clarify or update.',
+            variant: 'warning',
+            confirmText: 'Return to Vendor',
+            showInput: true,
+            inputLabel: 'Return Notes',
+            inputPlaceholder: 'Please clarify your response to question X...',
+            onConfirm: async (notes: string) => {
+                handleModalClose();
+                try {
+                    setSaving(true);
+                    await api.put(`/assessments/${id}/return`, { notes });
+                    showToast('Assessment returned to vendor', 'success');
+                    const res = await api.get(`/assessments/${id}`);
+                    setAssessment(res.data.data.assessment || res.data.data);
+                    window.scrollTo(0, 0);
+                } catch (err) {
+                    showToast('Failed to return assessment', 'error');
+                } finally {
+                    setSaving(false);
+                }
+            }
+        });
+    };
+
     // Generate PDF Report
     const generateReport = () => {
-        if (!assessment || !questionnaire) return;
+        if (!assessment) return;
+
+        const activeQuestionnaire = getActiveQuestionnaire();
+        if (!activeQuestionnaire) {
+            showToast('No questionnaire available', 'warning');
+            return;
+        }
+
         import('../utils/pdfGenerator').then(({ generateAssessmentReport }) => {
-            generateAssessmentReport(assessment, questionnaire, answers, vendorComments, responseFlags, responseComments);
+            generateAssessmentReport(assessment, activeQuestionnaire, answers, vendorComments, responseFlags, responseComments);
         });
     };
 
     if (loading) return <div className="text-center p-10">Loading...</div>;
-    if (!assessment || !questionnaire) return <div className="p-4 bg-destructive/15 text-destructive rounded-md">Assessment not found</div>;
+
+    if (!assessment) return (
+        <div className="p-4 bg-destructive/15 text-destructive rounded-md">
+            <h3 className="font-semibold">Assessment Not Found</h3>
+            <p className="text-sm mt-1">Could not retrieve assessment details. It may have been deleted or you do not have permission to view it.</p>
+        </div>
+    );
+
+    if (!assessment) return (
+        <div className="p-4 bg-destructive/15 text-destructive rounded-md">
+            <h3 className="font-semibold">Assessment Not Found</h3>
+            <p className="text-sm mt-1">Could not retrieve assessment details. It may have been deleted or you do not have permission to view it.</p>
+        </div>
+    );
+
+    const activeQuestionnaire = getActiveQuestionnaire();
+    if (!activeQuestionnaire) {
+        return (
+            <div className="p-4 bg-yellow-50 text-yellow-800 rounded-md border border-yellow-200">
+                <h3 className="font-semibold">Questionnaire Missing</h3>
+                <p className="text-sm mt-1">The assessment exists, but the linked questionnaire could not be loaded for the current stage.</p>
+            </div>
+        );
+    }
 
     const isAdmin = hasRole('Administrator', 'Risk Manager', 'Reviewer');
     const isAssessor = hasRole('Assessor');
@@ -284,21 +433,25 @@ const AssessmentDetail: React.FC = () => {
     const isAssigned = assessment.assignedTo && (assessment.assignedTo._id === user?.id || assessment.assignedTo._id === (user as any)?._id);
 
     // Strict edit permissions:
-    // 1. Vendor Assessments: Only 'Vendor' role can edit
-    // 2. Inherent Assessments: Only assigned user (Business Owner/Internal) can edit
-    const isVendorAssessment = assessment.assessmentType === 'Vendor';
-    const isInherentAssessment = assessment.assessmentType === 'Inherent';
+    // 1. Vendor Assessments: Only 'Vendor' role or authorized internal can edit if In Progress
+    // 2. Inherent Assessments: Only assigned user (Business Owner/Internal) can edit if In Progress
+    const assessmentType = assessment.assessmentType || 'Inherent';
+    const isVendorAssessment = assessmentType === 'Vendor';
+    const isInherentAssessment = assessmentType === 'Inherent';
+    const isOffboardAssessment = assessmentType === 'Offboard';
 
-    const isEditable = (
+    const isEditable = !!(
         (isVendorAssessment && isVendor && ['Sent', 'In Progress'].includes(assessment.status)) ||
-        (isInherentAssessment && isAssigned && ['Sent', 'In Progress'].includes(assessment.status))
+        (isInherentAssessment && isAssigned && ['In Progress'].includes(assessment.status)) ||
+        (isOffboardAssessment && ['In Progress'].includes(assessment.status))
     );
-    // @ts-ignore
-    const isReviewable = !isEditable && isAdmin && ['Submitted', 'Under Review'].includes(assessment.status) && assessment.assessmentType !== 'Inherent';
-    // @ts-ignore
-    const isAssessorReview = isAssessor && ['Submitted', 'Under Review'].includes(assessment.status) && assessment.assessmentType === 'Vendor';
-    const isAdminReview = isAdmin && assessment.status === 'Pending Approval';
+
+    const isReviewable = !isEditable && (isAdmin || isAssessor) && ['Submitted', 'Under Review'].includes(assessment.status);
+    const isAssessorReview = !!(isAssessor && ['Submitted', 'Under Review'].includes(assessment.status) && isVendorAssessment);
+    const isAdminReview = !!(hasPermission('approve_risks') && assessment.status === 'Pending Approval');
+
     const isCompleted = ['Completed', 'Approved', 'Rejected'].includes(assessment.status);
+    const canReturnToVendor = (isReviewable || isAssessorReview || isAdminReview) && isVendorAssessment;
 
     // Navigation Handler
     const handleBack = () => {
@@ -330,6 +483,129 @@ const AssessmentDetail: React.FC = () => {
         }
     };
 
+    // Lifecycle Action Handler
+    const handleLifecycleAction = async (action: string, payload?: any) => {
+        try {
+            setSaving(true);
+            switch (action) {
+                // --- INHERENT RISK ACTIONS ---
+                case 'view_inherent':
+                    // If part of questionnaire, go to tab. Or implement inherent view modal.
+                    setActiveTab('questions');
+                    break;
+                case 'complete_inherent': // Triggered by Lifecycle Component
+                    // Auto-save responses before transitioning stage
+                    {
+                        const responses = Object.keys(answers).map(qId => ({
+                            questionId: qId,
+                            answer: answers[qId],
+                            comment: vendorComments[qId],
+                            status: 'Answered'
+                        }));
+                        if (responses.length > 0) {
+                            await api.put(`/assessments/${id}/responses`, { responses });
+                        }
+                    }
+                    await api.post(`/assessments/${id}/complete-inherent-risk`, payload || {});
+                    showToast('Inherent risk phase completed. Subsequent assessments triggered.', 'success');
+                    // For Inherent risk, once complete, we might want to go back to vendor detail 
+                    // or show the new assessments
+                    setTimeout(() => {
+                        handleBack();
+                    }, 2000);
+                    break;
+
+                // --- VENDOR QUESTIONNAIRE ACTIONS ---
+                case 'send_questionnaire':
+                case 'resend_reminder':
+                    const sendRes = await api.post(`/assessments/${id}/send-vendor-questionnaire`);
+                    const sentAssessment = sendRes.data.data;
+                    if (sentAssessment && sentAssessment._tempCredentials) {
+                        const { email, password } = sentAssessment._tempCredentials;
+                        showToast(`Questionnaire sent! Vendor login: ${email} / ${password}`, 'success', 10000);
+                    } else {
+                        showToast('Questionnaire sent/resent to vendor', 'success');
+                    }
+                    break;
+                case 'view_responses':
+                    setActiveTab('questions');
+                    break;
+
+                // --- REVIEW ACTIONS ---
+                case 'view_comments':
+                    setActiveTab('questions');
+                    break;
+                case 'view_risks':
+                case 'create_risk':
+                    navigate(`/risks?assessmentId=${id}`);
+                    break;
+                case 'start_review': // Explicit start review
+                    await api.put(`/assessments/${id}/start-review`);
+                    break;
+
+                // --- APPROVAL ACTIONS ---
+                case 'submit_approval': // From Lifecycle Component
+                    const decision = payload?.decision;
+                    await api.put(`/assessments/${id}/approve-decision`, { decision, notes: 'Automated Approval Decision' });
+                    showToast(`Assessment ${decision === 'Approved' ? 'Approved' : 'Rejected'}`, 'success');
+                    break;
+                case 'open_approval_modal':
+                    setShowApprovalModal(true);
+                    break;
+
+                // --- GENERIC ---
+                case 'mark_complete':
+                    await api.post(`/assessments/${id}/approve`, { decision: 'Approved', notes: 'Manually marked complete' });
+                    showToast('Assessment marked as approved/complete', 'success');
+                    break;
+
+                case 'download_report':
+                    generateReport();
+                    break;
+
+                case 'view_active_vendor':
+                    if (typeof assessment.vendorId === 'object') {
+                        navigate(`/vendors/${(assessment.vendorId as any)._id}`);
+                    }
+                    break;
+                default:
+                    console.warn('Unknown action:', action);
+            }
+
+            // Refresh Assessment Data after action
+            const res = await api.get(`/assessments/${id}`);
+            if (res.data.success) {
+                const refreshedAssessment = res.data.data.assessment;
+                setAssessment(refreshedAssessment);
+
+                // Re-initialize answers and response state from refreshed data
+                if (refreshedAssessment.responses) {
+                    const refreshedAnswers: Record<string, any> = {};
+                    const refreshedFlags: Record<string, boolean> = {};
+                    const refreshedComments: Record<string, string> = {};
+                    const refreshedVendorComments: Record<string, string> = {};
+                    refreshedAssessment.responses.forEach((r: any) => {
+                        refreshedAnswers[r.questionId] = r.answer;
+                        if (r.comment) refreshedVendorComments[r.questionId] = r.comment;
+                        if (r.status === 'Flagged') refreshedFlags[r.questionId] = true;
+                        if (r.internalComments && r.internalComments.length > 0) {
+                            refreshedComments[r.questionId] = r.internalComments[r.internalComments.length - 1].comment;
+                        }
+                    });
+                    setAnswers(refreshedAnswers);
+                    setResponseFlags(refreshedFlags);
+                    setResponseComments(refreshedComments);
+                    setVendorComments(refreshedVendorComments);
+                }
+            }
+        } catch (error: any) {
+            console.error('Action failed:', error);
+            showToast(error.response?.data?.message || 'Failed to perform action', 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
     return (
         <div className="h-full flex flex-col bg-slate-50 dark:bg-slate-900/50">
             <Container className="py-6 flex-1 flex flex-col min-h-0">
@@ -348,12 +624,15 @@ const AssessmentDetail: React.FC = () => {
                             <div>
                                 <div className="flex items-center gap-2">
                                     <h1 className="text-lg font-semibold tracking-tight">{assessment.name}</h1>
+                                    <Badge variant="outline" className="text-[10px] h-5 py-0 px-2 bg-slate-100 text-slate-600 border-slate-200">
+                                        {assessment.assessmentType || 'Assessment'}
+                                    </Badge>
                                     <Badge variant="outline" className={cn(
                                         "capitalize text-xs px-2 py-0 h-5",
-                                        assessment.status === 'Completed' ? 'bg-green-50 text-green-700 border-green-200' :
-                                            assessment.status === 'Approved' ? 'bg-green-50 text-green-700 border-green-200' :
-                                                assessment.status === 'Rejected' ? 'bg-red-50 text-red-700 border-red-200' :
-                                                    assessment.status === 'Submitted' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                        assessment.status === 'Completed' || assessment.status === 'Approved' ? 'bg-green-50 text-green-700 border-green-200' :
+                                            assessment.status === 'Rejected' ? 'bg-red-50 text-red-700 border-red-200' :
+                                                assessment.status === 'Submitted' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                    assessment.status === 'Under Review' ? 'bg-purple-50 text-purple-700 border-purple-200' :
                                                         assessment.status === 'Pending Approval' ? 'bg-orange-50 text-orange-700 border-orange-200' :
                                                             'bg-secondary text-secondary-foreground'
                                     )}>
@@ -369,13 +648,23 @@ const AssessmentDetail: React.FC = () => {
                         </div>
 
                         <div className="flex items-center gap-2">
-                            {/* Progress Indicator */}
-                            {isEditable && (
-                                <div className="mr-4 flex flex-col items-end w-32">
-                                    <span className="text-[10px] text-muted-foreground font-medium mb-1">{calculateProgress()}% Completed</span>
-                                    <Progress value={calculateProgress()} className="h-1.5 w-full" />
-                                </div>
-                            )}
+                            {/* Progress Indicator — answer-based for editable, status-based for others */}
+                            {(() => {
+                                const progressValue = isEditable ? calculateProgress() : (() => {
+                                    const statusMap: Record<string, number> = {
+                                        'Draft': 5, 'Not Started': 10, 'In Progress': 30, 'Sent': 40,
+                                        'Submitted': 60, 'Under Review': 75, 'Pending Approval': 90,
+                                        'Approved': 100, 'Completed': 100, 'Rejected': 100
+                                    };
+                                    return statusMap[assessment.status] ?? 0;
+                                })();
+                                return (
+                                    <div className="mr-4 flex flex-col items-end w-32">
+                                        <span className="text-[10px] text-muted-foreground font-medium mb-1">{progressValue}% {isEditable ? 'Completed' : assessment.status}</span>
+                                        <Progress value={progressValue} className="h-1.5 w-full" />
+                                    </div>
+                                );
+                            })()}
 
                             {isEditable && (
                                 <>
@@ -394,15 +683,26 @@ const AssessmentDetail: React.FC = () => {
                                 </Button>
                             )}
 
+                            {canReturnToVendor && (
+                                <Button size="sm" variant="outline" className="text-orange-600 border-orange-200 hover:bg-orange-50" onClick={handleReturnToVendor} disabled={saving}>
+                                    <RotateCcw className="mr-2 h-3.5 w-3.5" /> Return to Vendor
+                                </Button>
+                            )}
+
                             {isAdminReview && (
-                                <div className="flex gap-2">
-                                    <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => handleDecision('Approve')} disabled={saving}>
-                                        <CheckCircle className="mr-2 h-3.5 w-3.5" /> Approve
-                                    </Button>
-                                    <Button size="sm" variant="destructive" onClick={() => handleDecision('Reject')} disabled={saving}>
-                                        <AlertCircle className="mr-2 h-3.5 w-3.5" /> Reject
-                                    </Button>
-                                </div>
+                                <Button size="sm" onClick={() => setShowApprovalModal(true)} disabled={saving} className="bg-primary hover:bg-primary/90">
+                                    <Shield className="mr-2 h-3.5 w-3.5" /> Review & Approve
+                                </Button>
+                            )}
+
+                            {/* Approval Modal */}
+                            {assessment && (
+                                <AssessmentApprovalModal
+                                    isOpen={showApprovalModal}
+                                    onClose={() => setShowApprovalModal(false)}
+                                    assessment={assessment}
+                                    onDecision={handleFinalDecision}
+                                />
                             )}
 
                             {isCompleted && (
@@ -413,381 +713,57 @@ const AssessmentDetail: React.FC = () => {
                         </div>
                     </div>
 
+                    {/* Assessment Flow Stepper Removed - Replaced by Lifecycle Tab */}
+                    {/* <div className="shrink-0 bg-white dark:bg-slate-800 rounded-xl border shadow-sm p-4 mb-2">
+                        <AssessmentFlowStepper ... />
+                    </div> */}
+
                     {/* Main Content (Scrollable) */}
                     <div className="flex-1 overflow-y-auto min-h-0 pr-1">
-                        {/* Progress Bar for Vendor (Compact) */}
-                        {
-                            isEditable && (
-                                <div className="space-y-2 mb-4">
-                                    <div className="flex justify-between">
-                                        <TypographySmall className="font-medium">Completion Progress</TypographySmall>
-                                        <TypographySmall className="font-medium">{calculateProgress()}%</TypographySmall>
-                                    </div>
-                                    <Progress value={calculateProgress()} className="h-2" />
+                        {/* Progress Bar (Compact) — visible to all users */}
+                        {isEditable && (
+                            <div className="space-y-2 mb-4">
+                                <div className="flex justify-between">
+                                    <TypographySmall className="font-medium">Completion Progress</TypographySmall>
+                                    <TypographySmall className="font-medium">{calculateProgress()}%</TypographySmall>
                                 </div>
-                            )
-                        }
+                                <Progress value={calculateProgress()} className="h-2" />
+                            </div>
+                        )}
 
-                        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                            <TabsList className="bg-muted/50 p-1 mb-4">
-                                <TabsTrigger value="questions" className="w-[150px]">Questionnaire</TabsTrigger>
-                                <TabsTrigger value="details" className="w-[150px]">Details</TabsTrigger>
-                            </TabsList>
+                        {/* Unified Lifecycle View */}
+                        <div className="mt-4">
+                            <AssessmentLifecycleStages
+                                assessment={assessment}
+                                questionnaire={activeQuestionnaire}
+                                inherentQuestionnaire={questionnaire}
+                                vendorQuestionnaire={vendorQuestionnaire}
+                                answers={answers}
+                                handleAnswerChange={handleAnswerChange}
+                                isEditable={isEditable}
+                                saving={saving}
+                                setSaving={setSaving}
+                                vendorComments={vendorComments}
+                                setVendorComments={setVendorComments}
+                                responseFlags={responseFlags}
+                                setResponseFlags={setResponseFlags}
+                                responseComments={responseComments}
+                                setResponseComments={setResponseComments}
+                                isAssessorReview={isAssessorReview}
+                                isAdminReview={isAdminReview}
+                                isCompleted={isCompleted}
+                                messageSummaries={messageSummaries}
+                                setActiveThread={setActiveThread}
+                                hasRole={(role) => !!hasRole(role)}
+                                risks={risks}
+                                onAction={handleLifecycleAction}
+                            />
+                        </div>
 
-                            <TabsContent value="questions" className="space-y-0">
-                                <Card className="border-0 shadow-none bg-transparent">
-                                    <CardContent className="p-0">
-                                        {/* Question Header Row (Optional, for column labels) */}
-                                        <div className="hidden md:flex items-center px-4 py-2 border-b bg-muted/40 text-xs font-semibold text-muted-foreground">
-                                            <div className="flex-1">Question</div>
-                                            <div className="w-[45%] pl-4">Response</div>
-                                        </div>
-
-                                        <div className="border rounded-md bg-white divide-y">
-                                            {questionnaire?.questions.map((q, index) => {
-                                                // Logic Check
-                                                let isVisible = true;
-                                                if (q.conditionalLogic && q.conditionalLogic.triggerQuestionId && q.conditionalLogic.triggerQuestionId !== 'always_show_sentinel') {
-                                                    const { triggerQuestionId, triggerOperator, triggerValue } = q.conditionalLogic;
-                                                    const parentAnswer = answers[triggerQuestionId];
-
-                                                    if (parentAnswer === undefined || parentAnswer === null || parentAnswer === '') {
-                                                        isVisible = false;
-                                                    } else {
-                                                        const trigStr = (triggerValue || '').toString().toLowerCase();
-                                                        if (Array.isArray(parentAnswer)) {
-                                                            const answerLower = parentAnswer.map((a: string) => a.toLowerCase());
-                                                            if (triggerOperator === 'equals' || triggerOperator === 'contains') isVisible = answerLower.includes(trigStr);
-                                                            else if (triggerOperator === 'not_equals') isVisible = !answerLower.includes(trigStr);
-                                                        } else {
-                                                            const ansStr = parentAnswer.toString().toLowerCase();
-                                                            if (triggerOperator === 'equals') isVisible = ansStr === trigStr;
-                                                            else if (triggerOperator === 'not_equals') isVisible = ansStr !== trigStr;
-                                                            else if (triggerOperator === 'contains') isVisible = ansStr.includes(trigStr);
-                                                        }
-                                                    }
-                                                }
-
-                                                if (!isVisible) return null;
-
-                                                return (
-                                                    <div key={q.questionId} className={cn(
-                                                        "group flex flex-col md:flex-row gap-4 p-4 hover:bg-slate-50 transition-colors",
-                                                        index % 2 === 1 ? "bg-slate-50/50" : ""
-                                                    )}>
-                                                        {/* Left Column: Question Text */}
-                                                        <div className="flex-1 space-y-1.5 md:pr-6">
-                                                            <div className="flex items-start gap-2">
-                                                                <span className="text-xs font-mono text-muted-foreground mt-0.5 min-w-[1.5rem]">{index + 1}.</span>
-                                                                <div className="space-y-1">
-                                                                    <p className="text-sm font-medium leading-relaxed text-foreground">
-                                                                        {q.text}
-                                                                        {q.isRequired && <span className="text-destructive ml-0.5" title="Required">*</span>}
-                                                                    </p>
-                                                                    {q.helpText && <p className="text-xs text-muted-foreground">{q.helpText}</p>}
-                                                                    <div className="flex items-center gap-2 mt-1">
-                                                                        {(q.weight || 0) > 1 && (
-                                                                            <Badge variant="secondary" className="text-[10px] h-4 px-1.5 font-normal text-muted-foreground bg-muted border-0">
-                                                                                Weight: {q.weight}
-                                                                            </Badge>
-                                                                        )}
-                                                                        {/* Messaging Button */}
-                                                                        {!hasRole('Business Owner') && (
-                                                                            <Button
-                                                                                variant="ghost" size="sm" className="h-5 w-5 p-0 text-muted-foreground hover:text-primary transition-colors"
-                                                                                onClick={() => setActiveThread({ questionId: q.questionId, questionText: q.text })}
-                                                                                title="Discuss this question"
-                                                                            >
-                                                                                <MessageCircle className="h-3.5 w-3.5" />
-                                                                                {messageSummaries[q.questionId]?.count > 0 && <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-red-500" />}
-                                                                            </Button>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Right Column: Inputs */}
-                                                        <div className="w-full md:w-[45%] flex flex-col gap-3 md:pl-4 md:border-l border-slate-100">
-                                                            {/* Read Only View */}
-                                                            {!isEditable && answers[q.questionId] && (
-                                                                <div className="text-sm border-l-2 border-primary/20 pl-3 py-1 bg-muted/30">
-                                                                    {typeof answers[q.questionId] === 'object' ? 'File Uploaded' : answers[q.questionId]}
-                                                                </div>
-                                                            )}
-
-                                                            {/* Input Controls */}
-                                                            <div className="w-full">
-                                                                {q.type === 'Yes/No' && (
-                                                                    <div className="flex bg-muted/50 p-1 rounded-md w-fit">
-                                                                        <button
-                                                                            onClick={() => isEditable && handleAnswerChange(q.questionId, 'Yes')}
-                                                                            disabled={!isEditable}
-                                                                            className={cn(
-                                                                                "px-4 py-1.5 rounded text-xs font-medium transition-all w-20",
-                                                                                answers[q.questionId] === 'Yes'
-                                                                                    ? "bg-white shadow text-primary font-semibold"
-                                                                                    : "text-muted-foreground hover:bg-white/50"
-                                                                            )}
-                                                                        >
-                                                                            Yes
-                                                                        </button>
-                                                                        <button
-                                                                            onClick={() => isEditable && handleAnswerChange(q.questionId, 'No')}
-                                                                            disabled={!isEditable}
-                                                                            className={cn(
-                                                                                "px-4 py-1.5 rounded text-xs font-medium transition-all w-20",
-                                                                                answers[q.questionId] === 'No'
-                                                                                    ? "bg-white shadow text-destructive/80 font-semibold"
-                                                                                    : "text-muted-foreground hover:bg-white/50"
-                                                                            )}
-                                                                        >
-                                                                            No
-                                                                        </button>
-                                                                    </div>
-                                                                )}
-
-                                                                {(q.type === 'Single-Select' || q.type === 'Multiple-Select') && (
-                                                                    <Select
-                                                                        value={answers[q.questionId] || ''}
-                                                                        onValueChange={(val: string) => handleAnswerChange(q.questionId, val)}
-                                                                        disabled={!isEditable}
-                                                                    >
-                                                                        <SelectTrigger className="w-full h-9 text-sm">
-                                                                            <SelectValue placeholder="Select an option..." />
-                                                                        </SelectTrigger>
-                                                                        <SelectContent>
-                                                                            {q.options?.map(opt => (
-                                                                                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                                                            ))}
-                                                                        </SelectContent>
-                                                                    </Select>
-                                                                )}
-
-                                                                {q.type === 'Free Text' && (
-                                                                    <Textarea
-                                                                        rows={2}
-                                                                        value={answers[q.questionId] || ''}
-                                                                        onChange={(e) => handleAnswerChange(q.questionId, e.target.value)}
-                                                                        disabled={!isEditable}
-                                                                        className="w-full text-sm min-h-[60px]"
-                                                                        placeholder="Enter your response..."
-                                                                    />
-                                                                )}
-
-                                                                {(q.type === 'Numeric' || q.type === 'Date') && (
-                                                                    <Input
-                                                                        type={q.type === 'Numeric' ? 'number' : 'date'}
-                                                                        value={answers[q.questionId] || ''}
-                                                                        onChange={(e) => handleAnswerChange(q.questionId, e.target.value)}
-                                                                        disabled={!isEditable}
-                                                                        className="w-full h-9 text-sm"
-                                                                    />
-                                                                )}
-
-                                                                {q.type === 'File Upload' && (
-                                                                    <div className="w-full">
-                                                                        {answers[q.questionId] ? (
-                                                                            <div className="flex items-center gap-2 p-2 border rounded-md bg-green-50/50 border-green-100 w-full">
-                                                                                <FileIcon className="text-green-600 h-4 w-4 flex-shrink-0" />
-                                                                                <a href={`${process.env.REACT_APP_API_URL || 'http://localhost:5001'}${answers[q.questionId].fileUrl}`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium hover:underline truncate flex-1">
-                                                                                    {answers[q.questionId].fileName || 'Attached File'}
-                                                                                </a>
-                                                                                {isEditable && (
-                                                                                    <button onClick={() => handleAnswerChange(q.questionId, null)} className="ml-2 text-muted-foreground hover:text-destructive p-1 rounded-full hover:bg-white">
-                                                                                        <X className="h-3 w-3" />
-                                                                                    </button>
-                                                                                )}
-                                                                            </div>
-                                                                        ) : (
-                                                                            <div className="relative">
-                                                                                <Input
-                                                                                    type="file"
-                                                                                    disabled={!isEditable || saving}
-                                                                                    className={cn("cursor-pointer file:text-primary file:font-medium file:text-xs text-xs h-9 pr-24")}
-                                                                                    onChange={async (e: any) => {
-                                                                                        /* Same Upload Logic */
-                                                                                        const file = e.target.files[0];
-                                                                                        if (!file) return;
-                                                                                        try {
-                                                                                            setSaving(true);
-                                                                                            const formData = new FormData();
-                                                                                            formData.append('file', file);
-                                                                                            const res = await api.post('/upload', formData, {
-                                                                                                headers: { 'Content-Type': 'multipart/form-data' }
-                                                                                            });
-                                                                                            if (res.data.success) {
-                                                                                                handleAnswerChange(q.questionId, res.data.data);
-                                                                                            }
-                                                                                        } catch (err) {
-                                                                                            showToast('Upload Failed', 'error');
-                                                                                        } finally {
-                                                                                            setSaving(false);
-                                                                                        }
-                                                                                    }}
-                                                                                />
-                                                                                <span className="absolute right-3 top-2.5 text-[10px] text-muted-foreground pointer-events-none">Max 10MB</span>
-                                                                            </div>
-                                                                        )}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-
-                                                            {/* Vendor Comment & Assessor Flags Inline */}
-                                                            <div className="space-y-3">
-                                                                {(isEditable || vendorComments[q.questionId]) && (
-                                                                    <div className="w-full">
-                                                                        {isEditable ? (
-                                                                            <Textarea
-                                                                                placeholder="Add optional comment..."
-                                                                                value={vendorComments[q.questionId] || ''}
-                                                                                onChange={(e) => setVendorComments({ ...vendorComments, [q.questionId]: e.target.value })}
-                                                                                rows={1}
-                                                                                className="text-xs resize-none min-h-[36px] bg-slate-50 border-transparent hover:border-input focus:border-primary transition-colors"
-                                                                            />
-                                                                        ) : (
-                                                                            vendorComments[q.questionId] && (
-                                                                                <div className="text-xs text-muted-foreground italic bg-muted/30 p-2 rounded">
-                                                                                    "{vendorComments[q.questionId]}"
-                                                                                </div>
-                                                                            )
-                                                                        )}
-                                                                    </div>
-                                                                )}
-
-                                                                {/* Assessor Review Block (Compact) */}
-                                                                {(isAssessorReview || ((isCompleted || isAdminReview) && (responseFlags[q.questionId] || responseComments[q.questionId]))) && (
-                                                                    <div className={cn("text-xs p-3 rounded border", isAssessorReview ? "bg-white border-dashed" : "bg-yellow-50 border-yellow-200")}>
-                                                                        {isAssessorReview ? (
-                                                                            <div className="space-y-2">
-                                                                                <div className="flex items-center justify-between">
-                                                                                    <span className="font-semibold text-muted-foreground">Assessor Review</span>
-                                                                                    <div className="flex items-center gap-1.5">
-                                                                                        <Checkbox
-                                                                                            id={`flag-${q.questionId}`}
-                                                                                            checked={responseFlags[q.questionId] || false}
-                                                                                            onCheckedChange={(checked) => setResponseFlags({ ...responseFlags, [q.questionId]: checked as boolean })}
-                                                                                            className="h-3.5 w-3.5"
-                                                                                        />
-                                                                                        <Label htmlFor={`flag-${q.questionId}`} className="font-normal text-xs">Flag</Label>
-                                                                                    </div>
-                                                                                </div>
-                                                                                <div className="flex gap-2">
-                                                                                    <Input
-                                                                                        className="h-7 text-xs"
-                                                                                        placeholder="Finding/Comment..."
-                                                                                        value={responseComments[q.questionId] || ''}
-                                                                                        onChange={(e) => setResponseComments({ ...responseComments, [q.questionId]: e.target.value })}
-                                                                                    />
-                                                                                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => {/* Save Single Logic */ }}>
-                                                                                        <Save className="h-3 w-3" />
-                                                                                    </Button>
-                                                                                </div>
-                                                                            </div>
-                                                                        ) : (
-                                                                            <div className="space-y-1">
-                                                                                <div className="flex items-center gap-2 cursor-help" title="Assessor Finding">
-                                                                                    <AlertCircle className="h-3.5 w-3.5 text-yellow-600" />
-                                                                                    <span className="font-semibold text-yellow-800">Review Finding</span>
-                                                                                    {responseFlags[q.questionId] && <Badge variant="outline" className="text-[10px] h-4 px-1 border-yellow-300 text-yellow-700 bg-yellow-100">Flagged</Badge>}
-                                                                                </div>
-                                                                                {responseComments[q.questionId] && <p className="text-yellow-700 pl-5">{responseComments[q.questionId]}</p>}
-                                                                            </div>
-                                                                        )}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </TabsContent>
-
-                            <TabsContent value="details">
-                                <Card>
-                                    <CardContent className="p-6">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                            <div className="space-y-4">
-                                                <div className="space-y-1">
-                                                    <TypographySmall className="font-medium text-muted-foreground uppercase tracking-wider block">Initiated By</TypographySmall>
-                                                    <TypographyP className="text-base">{(typeof assessment.initiatedBy === 'object' ? (assessment.initiatedBy as any).name : 'System')}</TypographyP>
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <TypographySmall className="font-medium text-muted-foreground uppercase tracking-wider block">Assigned To</TypographySmall>
-                                                    <TypographyP className="text-base">{(typeof assessment.assignedTo === 'object' && assessment.assignedTo ? (assessment.assignedTo as any).name : 'Not assigned')}</TypographyP>
-                                                </div>
-                                                <Separator />
-                                                <div className="space-y-1">
-                                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Sent Date</h4>
-                                                    <p className="text-base">{assessment.sentDate ? new Date(assessment.sentDate).toLocaleDateString() : 'Not sent'}</p>
-                                                </div>
-                                                <Separator />
-                                                <div className="space-y-1">
-                                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Started Date</h4>
-                                                    <p className="text-base">{assessment.startedDate ? new Date(assessment.startedDate).toLocaleDateString() : 'Not started'}</p>
-                                                </div>
-                                                <Separator />
-                                                <div className="space-y-1">
-                                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Submitted Date</h4>
-                                                    <p className="text-base">{assessment.submittedDate ? new Date(assessment.submittedDate).toLocaleDateString() : 'Not submitted'}</p>
-                                                </div>
-                                                <Separator />
-                                                <div className="space-y-1">
-                                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Completed Date</h4>
-                                                    <p className="text-base">{assessment.completedDate ? new Date(assessment.completedDate).toLocaleDateString() : 'In Progress'}</p>
-                                                </div>
-                                                {assessment.invitedVendorEmail && (
-                                                    <>
-                                                        <Separator />
-                                                        <div className="space-y-1">
-                                                            <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Sent To</h4>
-                                                            <span className="text-primary font-medium">{assessment.invitedVendorEmail}</span>
-                                                        </div>
-                                                    </>
-                                                )}
-                                            </div>
-                                            <div className="space-y-4">
-                                                <div className="space-y-1">
-                                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Questionnaire Type</h4>
-                                                    <p className="text-base">{questionnaire.type}</p>
-                                                </div>
-                                                <Separator />
-                                                <div className="space-y-1">
-                                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Version</h4>
-                                                    <p className="text-base">{questionnaire.version}</p>
-                                                </div>
-                                                <Separator />
-                                                <div className="space-y-1">
-                                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Reviewer</h4>
-                                                    <p className="text-base">{(typeof assessment.reviewedBy === 'object' && assessment.reviewedBy ? (assessment.reviewedBy as any).name : 'Pending Review')}</p>
-                                                </div>
-                                                <Separator />
-                                                <div className="space-y-1">
-                                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Approver</h4>
-                                                    <p className="text-base">{(typeof assessment.approvedBy === 'object' && assessment.approvedBy ? (assessment.approvedBy as any).name : 'Pending Approval')}</p>
-                                                </div>
-                                                {assessment.decisionNotes && (
-                                                    <div className="mt-6 p-4 bg-muted rounded-md border">
-                                                        <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                                                            <AlertCircle className="h-4 w-4" /> Decision Notes
-                                                        </h4>
-                                                        <p className="text-sm text-muted-foreground">{assessment.decisionNotes}</p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-
-
-                                    </CardContent>
-                                </Card>
-                            </TabsContent>
-                        </Tabs>
+                        {/* Assessor Rating Submission Dialog - Moved outside loop */}
 
                         {/* Assessor Rating Submission Dialog */}
-                        <Dialog open={showRatingModal} onOpenChange={setShowRatingModal}>
+                        < Dialog open={showRatingModal} onOpenChange={setShowRatingModal} >
                             <DialogContent>
                                 <DialogHeader>
                                     <DialogTitle>Submit Assessment Rating</DialogTitle>
@@ -829,13 +805,15 @@ const AssessmentDetail: React.FC = () => {
                                                 await api.put(`/assessments/${id}/assessor-submit`, {
                                                     rating: finalRating,
                                                     notes: finalNotes,
-                                                    decisionNotes: finalNotes
+                                                    decisionNotes: finalNotes,
+                                                    responseFlags,
+                                                    responseComments
                                                 });
                                                 showToast('Assessment risk rating submitted successfully', 'success');
                                                 setShowRatingModal(false);
                                                 // Refresh
                                                 const res = await api.get(`/assessments/${id}`);
-                                                setAssessment(res.data.data);
+                                                setAssessment(res.data.data.assessment || res.data.data);
                                             } catch (err) {
                                                 showToast('Failed to submit rating', 'error');
                                             } finally {
@@ -848,7 +826,7 @@ const AssessmentDetail: React.FC = () => {
                                     </Button>
                                 </DialogFooter>
                             </DialogContent>
-                        </Dialog>
+                        </Dialog >
 
                         <ConfirmationModal
                             show={modalConfig.show}
@@ -857,21 +835,23 @@ const AssessmentDetail: React.FC = () => {
                         />
 
                         {/* Messaging Thread Drawer */}
-                        {activeThread && (
-                            <QuestionMessageThread
-                                assessmentId={id || ''}
-                                questionId={activeThread.questionId}
-                                questionText={activeThread.questionText}
-                                onClose={() => {
-                                    setActiveThread(null);
-                                    fetchMessageSummaries(); // Refresh counts
-                                }}
-                            />
-                        )}
-                    </div>
-                </VStack>
-            </Container>
-        </div>
+                        {
+                            activeThread && (
+                                <QuestionMessageThread
+                                    assessmentId={id || ''}
+                                    questionId={activeThread.questionId}
+                                    questionText={activeThread.questionText}
+                                    onClose={() => {
+                                        setActiveThread(null);
+                                        fetchMessageSummaries(); // Refresh counts
+                                    }}
+                                />
+                            )
+                        }
+                    </div >
+                </VStack >
+            </Container >
+        </div >
     );
 };
 

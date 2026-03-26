@@ -9,6 +9,8 @@ import {
     ClipboardList,
     Activity,
     Shield,
+    ShieldAlert,
+    ShieldCheck,
     ChevronLeft,
     ChevronRight,
     PanelLeft,
@@ -56,6 +58,12 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
             requiredPermission: 'vendors_view'
         },
         {
+            path: '/vendors/active',
+            icon: <ShieldCheck size={20} />,
+            label: 'Active Vendors',
+            requiredPermission: 'vendors_view'
+        },
+        {
             path: '/questionnaires',
             icon: <FileText size={20} />,
             label: 'Questionnaires',
@@ -66,6 +74,12 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
             icon: <ClipboardList size={20} />,
             label: 'Assessments',
             requiredPermission: 'assessments_view'
+        },
+        {
+            path: '/risks',
+            icon: <ShieldAlert size={20} />,
+            label: 'Risk Register',
+            requiredPermission: 'risks_view'
         },
         {
             path: '/users',
@@ -159,6 +173,7 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
                                 {item.withSeparator && <Separator className="bg-slate-800 mx-2 w-auto my-2 h-[1px]" />}
                                 <NavLink
                                     to={item.path}
+                                    end
                                     className={({ isActive }) =>
                                         cn(
                                             "flex items-center px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 relative whitespace-nowrap overflow-hidden group",

@@ -36,7 +36,6 @@ export const FormulaBuilder: React.FC<FormulaBuilderProps> = ({
 
     // Update tokens and expression
     const updateTokens = (newTokens: FormulaToken[]) => {
-        console.log('[FormulaBuilder] Updating tokens:', newTokens.length);
         onTokensChange(newTokens);
         if (onExpressionChange) {
             onExpressionChange(tokensToExpression(newTokens));
@@ -45,21 +44,17 @@ export const FormulaBuilder: React.FC<FormulaBuilderProps> = ({
 
     // Add a token
     const addToken = (token: FormulaToken) => {
-        console.log('[FormulaBuilder] Adding token:', token.value);
         updateTokens([...tokens, token]);
     };
 
     // Remove token by ID
     const removeTokenById = (id: string) => {
-        console.log('[FormulaBuilder] Removing token:', id);
         const filtered = tokens.filter(t => t.id !== id);
-        console.log('[FormulaBuilder] Tokens after filter:', filtered.length);
         updateTokens(filtered);
     };
 
     // Remove last token
     const removeLastToken = () => {
-        console.log('[FormulaBuilder] Removing last token');
         if (tokens.length > 0) {
             updateTokens(tokens.slice(0, -1));
         }
@@ -67,13 +62,11 @@ export const FormulaBuilder: React.FC<FormulaBuilderProps> = ({
 
     // Clear all
     const clearAll = () => {
-        console.log('[FormulaBuilder] Clearing all');
         updateTokens([]);
     };
 
     // Handle keyboard
     const handleKeyDown = (e: React.KeyboardEvent) => {
-        console.log('[FormulaBuilder] Key pressed:', e.key);
         if (e.key === 'Backspace' || e.key === 'Delete') {
             e.preventDefault();
             removeLastToken();
@@ -132,7 +125,6 @@ export const FormulaBuilder: React.FC<FormulaBuilderProps> = ({
                                 onClick={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
-                                    console.log('[FormulaBuilder] X clicked for:', token.id);
                                     removeTokenById(token.id);
                                 }}
                                 aria-label={`Remove ${token.label}`}
@@ -144,7 +136,7 @@ export const FormulaBuilder: React.FC<FormulaBuilderProps> = ({
                         </div>
                     ))}
 
-                    {isFocused && <span className="w-0.5 h-5 bg-blue-500 animate-pulse" />}
+                    {isFocused && <span className="w-0.5 h-5 bg-blue-500" />}
                 </div>
             </div>
 

@@ -5,6 +5,7 @@
 
 const mongoose = require('mongoose');
 const emailService = require('../../shared/utils/emailService');
+const { getTenantConnection } = require('../../../../config/dbManager');
 
 class AutomationService {
     constructor() {
@@ -16,8 +17,9 @@ class AutomationService {
      */
     async triggerRules(triggerType, entityData, tenantDbName) {
         try {
-            const tenantDb = mongoose.connection.useDb(tenantDbName);
-            const AutomationRule = tenantDb.model('AutomationRule');
+            const tenantDb = await getTenantConnection(tenantDbName);
+            const AutomationRuleSchema = require('../models/AutomationRule').schema;
+            const AutomationRule = tenantDb.models.AutomationRule || tenantDb.model('AutomationRule', AutomationRuleSchema);
 
             // Find active rules for this trigger type
             const rules = await AutomationRule.find({

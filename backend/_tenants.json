@@ -1,0 +1,20 @@
+[
+  {
+    "_id": "6966571ac8140cfe29325c0c",
+    "name": "Datafly",
+    "databaseName": "tprm_datafly",
+    "isActive": true
+  },
+  {
+    "_id": "696659f6571d2bb2fd38f344",
+    "name": "Acme Inc.",
+    "databaseName": "tprm_acme-inc",
+    "isActive": true
+  },
+  {
+    "_id": "697cf4654c0f592806cff5a2",
+    "name": "Netflix",
+    "databaseName": "tprm_netflix",
+    "isActive": true
+  }
+]
