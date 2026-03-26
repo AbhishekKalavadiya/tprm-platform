@@ -41,7 +41,6 @@ const app = express();
 // =============================================================================
 
 // 1. CORS Configuration (MUST BE FIRST)
-const cors = require('cors');
 const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')
     .map(o => o.trim().replace(/\/$/, ""));
 
@@ -69,7 +68,23 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
-// 2. Body Parsing & Static Files
+// 2. Database Connection Middleware (Ensure connection before routes)
+const { getMasterConnection } = require('./config/masterDb');
+app.use(async (req, res, next) => {
+    try {
+        await getMasterConnection();
+        next();
+    } catch (err) {
+        console.error('❌ Master Database connection error:', err.message);
+        res.status(500).json({
+            success: false,
+            message: 'Database connection failed. Please check your MASTER_DB_URI environment variable.',
+            error: process.env.NODE_ENV === 'development' ? err.message : undefined
+        });
+    }
+});
+
+// 3. Body Parsing & Static Files
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -169,23 +184,7 @@ app.use((err, req, res, next) => {
 // Database Connection & Server Start
 // =============================================================================
 
-const { getMasterConnection } = require('./config/masterDb');
 const { closeAllTenantConnections } = require('./config/dbManager');
-
-// Middleware to ensure Master DB is connected
-app.use(async (req, res, next) => {
-    try {
-        await getMasterConnection();
-        next();
-    } catch (err) {
-        console.error('❌ Master Database connection error:', err.message);
-        res.status(500).json({
-            success: false,
-            message: 'Database connection failed. Please check your MASTER_DB_URI environment variable.',
-            error: process.env.NODE_ENV === 'development' ? err.message : undefined
-        });
-    }
-});
 
 // Initialize other services (lazily if possible, or just try-catch)
 try {
