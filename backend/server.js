@@ -40,30 +40,25 @@ const app = express();
 // Middleware Configuration
 // =============================================================================
 
-// Enable CORS - Allow frontend to communicate with backend
-// In production, you should restrict this to your frontend domain
-// Enable CORS - Allow frontend to communicate with backend
-// In production, you should restrict this to your frontend domain
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',').map(o => o.trim().replace(/\/$/, ""));
+// 1. CORS Configuration (MUST BE FIRST)
+const cors = require('cors');
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')
+    .map(o => o.trim().replace(/\/$/, ""));
 
 const corsOptions = {
     origin: function (origin, callback) {
-        // Allow requests with no origin (like mobile apps or curl requests)
         if (!origin) return callback(null, true);
-        
-        // Normalize origin for comparison (remove trailing slash)
         const normalizedOrigin = origin.replace(/\/$/, "");
-
-        // Determine if origin is allowed
+        
         const isAllowed = 
-            allowedOrigins.indexOf(normalizedOrigin) !== -1 || 
-            allowedOrigins.includes('*') ||
-            normalizedOrigin.endsWith('.vercel.app'); // Auto-allow Vercel subdomains for easier deployment
+            allowedOrigins.includes('*') || 
+            allowedOrigins.includes(normalizedOrigin) || 
+            normalizedOrigin.endsWith('.vercel.app');
 
         if (isAllowed) {
             callback(null, true);
         } else {
-            console.warn(`[CORS] Blocked request from origin: ${origin}. Allowed: ${allowedOrigins.join(', ')}`);
+            console.warn(`[CORS] Blocked request from: ${origin}`);
             callback(new Error('Not allowed by CORS'));
         }
     },
@@ -72,9 +67,15 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
-app.options('*', cors(corsOptions)); // Explicitly handle preflight for all routes
+app.options('*', cors(corsOptions));
 
-// CORS Debug Route - visit /api/debug-cors to see backend config
+// 2. Body Parsing & Static Files
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use(auditLogger);
+
+// 3. CORS Debug Route
 app.get('/api/debug-cors', (req, res) => {
     res.json({
         success: true,
@@ -84,18 +85,6 @@ app.get('/api/debug-cors', (req, res) => {
         headers: req.headers
     });
 });
-
-// Parse incoming JSON requests (req.body will contain parsed JSON)
-app.use(express.json());
-
-// Parse URL-encoded form data
-app.use(express.urlencoded({ extended: true }));
-
-// Serve uploaded files statically
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
-// Custom audit logging middleware - logs all API requests
-app.use(auditLogger);
 
 // =============================================================================
 // API Routes
