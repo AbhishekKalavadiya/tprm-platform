@@ -109,14 +109,9 @@ router.post('/', RequirePermission('assessments_manage'), async (req, res) => {
 router.put('/:id/send', RequirePermission('assessments_manage'), async (req, res) => {
     try {
         const service = new AssessmentService(req.db);
-        const assessment = await service.Assessment.findById(req.params.id);
-        if (!assessment) return res.status(404).json({ success: false, message: 'Assessment not found' });
+        const result = await service.sendVendorQuestionnaire(req.params.id, req.user._id);
 
-        assessment.status = 'Sent';
-        assessment.sentDate = new Date();
-        await assessment.save();
-
-        res.status(200).json({ success: true, message: 'Assessment sent successfully' });
+        res.status(200).json({ success: true, message: 'Assessment sent successfully', data: result });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

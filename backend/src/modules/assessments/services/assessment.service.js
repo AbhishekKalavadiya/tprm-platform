@@ -8,6 +8,7 @@ const AssessmentModelFactory = require('../models/Assessment');
 const QuestionnaireModelFactory = require('../models/Questionnaire');
 const automationService = require('../../workflow/services/automationService');
 const VendorStateMachine = require('../../vendors/services/vendorStateMachine');
+const emailService = require('../../shared/utils/emailService');
 
 class AssessmentService {
     constructor(db) {
@@ -822,9 +823,32 @@ class AssessmentService {
             }
         }
         // =====================================================================
+        // SEND NOTIFICATION EMAIL
+        // =====================================================================
+        if (assessment.vendorId && assessment.vendorId.contactEmail) {
+            try {
+                const tempCreds = assessment._tempCredentials || {
+                    email: assessment.vendorId.contactEmail,
+                    password: 'Vendor123!', // Standard default
+                    created: false
+                };
 
-        // Logic to send email would go here
-        console.log(`[AssessmentService] Sending questionnaire to vendor ${assessment.vendorId ? assessment.vendorId.name : 'Unknown'}`);
+                const loginUrl = `${process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0] : 'http://localhost:3000'}/login`;
+                
+                await emailService.sendVendorCredentials(
+                    tempCreds.email,
+                    assessment.vendorId.contactName || assessment.vendorId.name,
+                    assessment.name,
+                    tempCreds.password,
+                    loginUrl,
+                    assessment.tenantId
+                );
+                
+                console.log(`[AssessmentService] Notification email sent to vendor: ${tempCreds.email}`);
+            } catch (emailErr) {
+                console.error('[AssessmentService] Failed to send vendor notification email:', emailErr.message);
+            }
+        }
 
         assessment.status = 'Sent';
         assessment.sentDate = new Date();
