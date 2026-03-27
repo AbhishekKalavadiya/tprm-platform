@@ -447,17 +447,43 @@ class AssessmentService {
         // Trigger Vendor State Transition
         if (assessment.vendorId) {
             try {
-                // If decision is Rejected, the vendor state machine expects 'Rejected'
-                // If Approved/Conditional, it expects 'Approved - Active'
-                await this.vendorStateMachine.transition(
-                    assessment.vendorId._id,
-                    newVendorStatus,
-                    { reason: `Assessment ${decision}: ${notes || ''}` },
-                    userId
-                );
+                // Determine if we should move to 'Approved - Active'
+                // We only do this if all other non-Inherent vendor assessments are successfully finalised
+                if (['Approved', 'Approved with Conditions'].includes(decision)) {
+                    const pendingCount = await this.Assessment.countDocuments({
+                        vendorId: assessment.vendorId._id,
+                        status: { $nin: ['Approved', 'Completed', 'Rejected', 'Closed', 'Cancelled'] },
+                        _id: { $ne: assessment._id }
+                    });
+
+                    if (pendingCount > 0) {
+                        console.log(`[AssessmentService] Vendor ${assessment.vendorId.name} has ${pendingCount} other pending assessments. Skipping 'Approved - Active' transition.`);
+                        
+                        // Check if any remaining is in a pre-submission state
+                        const inProgressCount = await this.Assessment.countDocuments({
+                            vendorId: assessment.vendorId._id,
+                            status: { $in: ['Draft', 'Not Started', 'Sent', 'In Progress'] },
+                            _id: { $ne: assessment._id }
+                        });
+
+                        newVendorStatus = inProgressCount > 0 ? 'In Assessment' : 'Pending Approval';
+                    }
+                }
+
+                // If newVendorStatus was changed or confirmed, perform the transition
+                // Don't transition if it's already in the target status (handled by state machine but good to be explicit)
+                const currentVendorStatus = assessment.vendorId.vendor_status || assessment.vendorId.status;
+                if (newVendorStatus && newVendorStatus !== currentVendorStatus) {
+                    await this.vendorStateMachine.transition(
+                        assessment.vendorId._id,
+                        newVendorStatus,
+                        { reason: `Assessment ${decision}: ${notes || ''}` },
+                        userId
+                    );
+                }
             } catch (e) {
                 console.warn('[AssessmentService] Vendor state transition warning:', e.message);
-                // Don't fail the API call just because state machine might have restrictions (though it shouldn't here)
+                // Don't fail the API call just because state machine might have restrictions
             }
         }
 
