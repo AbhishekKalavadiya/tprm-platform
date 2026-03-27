@@ -149,6 +149,30 @@ router.get('/:id/comments', RequirePermission('risks_view'), async (req, res) =>
 });
 
 /**
+ * GET /api/risks/assessment/:assessmentId
+ * Get risks for a specific assessment
+ */
+router.get('/assessment/:assessmentId', RequirePermission('risks_view'), async (req, res) => {
+    try {
+        const service = new RiskService(req.db);
+        const pagination = {
+            page: parseInt(req.query.page) || 1,
+            limit: parseInt(req.query.limit) || 100 // Higher limit for assessment count
+        };
+
+        const result = await service.getRisks({ assessmentId: req.params.assessmentId }, req.user, pagination);
+
+        res.status(200).json({
+            success: true,
+            ...result
+        });
+    } catch (error) {
+        console.error('[Risk Routes] GET /assessment/:id error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
  * POST /api/risks
  * Create a new risk (Draft state)
  */

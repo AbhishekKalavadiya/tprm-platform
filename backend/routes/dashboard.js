@@ -59,7 +59,7 @@ router.get('/', async (req, res) => {
             const assessmentsByStatus = await Assessment.aggregate([
                 { $group: { _id: '$status', count: { $sum: 1 } } }
             ]);
-            const pendingReviews = await Assessment.countDocuments({ status: 'Submitted' });
+            const pendingReviews = await Assessment.countDocuments({ status: { $in: ['Submitted', 'Under Review'] } });
             const overdueAssessments = await Assessment.countDocuments({
                 dueDate: { $lt: new Date() },
                 status: { $nin: ['Approved', 'Rejected', 'Closed'] }
@@ -234,7 +234,7 @@ router.get('/', async (req, res) => {
                 { $match: { tenantId: req.user.tenantId } },
                 { $group: { _id: '$status', count: { $sum: 1 } } }
             ]);
-            const pendingReviews = await Assessment.countDocuments({ tenantId, status: 'Submitted' });
+            const pendingReviews = await Assessment.countDocuments({ tenantId, status: { $in: ['Submitted', 'Under Review'] } });
 
             // My initiated assessments
             const myAssessments = await Assessment.countDocuments({
@@ -259,8 +259,7 @@ router.get('/', async (req, res) => {
             const vendorIds = assignedVendors.map(v => v._id);
 
             // All pending reviews - Submitted vendor assessments (regardless of assignment)
-            const pendingReviews = await Assessment.find({
-                status: 'Submitted',
+                status: { $in: ['Submitted', 'Under Review'] },
                 assessmentType: 'Vendor'
             })
                 .populate('vendorId', 'name')
