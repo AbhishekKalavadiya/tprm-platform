@@ -259,6 +259,7 @@ router.get('/', async (req, res) => {
             const vendorIds = assignedVendors.map(v => v._id);
 
             // All pending reviews - Submitted vendor assessments (regardless of assignment)
+            const pendingReviews = await Assessment.find({
                 status: { $in: ['Submitted', 'Under Review'] },
                 assessmentType: 'Vendor'
             })

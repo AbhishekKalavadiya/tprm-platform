@@ -164,6 +164,7 @@ router.get('/assessment/:assessmentId', RequirePermission('risks_view'), async (
 
         res.status(200).json({
             success: true,
+            data: result.risks, // Provide data field as expected by AssessmentDetail.tsx
             ...result
         });
     } catch (error) {
