@@ -210,7 +210,9 @@ class AssessmentService {
             if (parentAssessment.assessmentType === 'Inherent') {
                 const defaultVQ = await Questionnaire.findOne({ usageType: 'Vendor', isDefault: true });
                 if (defaultVQ) {
-                    await this.createChildAssessment(parentAssessment, defaultVQ, userId);
+                    const childAssessment = await this.createChildAssessment(parentAssessment, defaultVQ, userId);
+                    // AUTOMATION: Automatically send the questionnaire (handles account creation and email)
+                    await this.sendVendorQuestionnaire(childAssessment._id, userId);
                 }
             }
             return;
@@ -222,7 +224,9 @@ class AssessmentService {
             if (this.evaluateTriggerRule(rule, parentAssessment)) {
                 const childQ = await Questionnaire.findById(rule.vendorQuestionnaireId);
                 if (childQ) {
-                    await this.createChildAssessment(parentAssessment, childQ, userId);
+                    const childAssessment = await this.createChildAssessment(parentAssessment, childQ, userId);
+                    // AUTOMATION: Automatically send the questionnaire
+                    await this.sendVendorQuestionnaire(childAssessment._id, userId);
                 }
             }
         }
@@ -554,7 +558,7 @@ class AssessmentService {
 
             if (emailRecipients.length > 0) {
                 try {
-                    const emailService = require('../../shared/services/emailService');
+                    const emailService = require('../../shared/utils/emailService');
                     await Promise.allSettled(emailRecipients.map(recipient =>
                         emailService.sendEmail({
                             to: recipient.email,
