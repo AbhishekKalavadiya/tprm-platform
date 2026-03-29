@@ -1,6 +1,6 @@
 const axios = require('axios');
 
-const API_URL = 'http://localhost:5003/api';
+const API_URL = 'http://localhost:5002/api';
 
 async function runTest() {
     let token;
@@ -38,7 +38,7 @@ async function runTest() {
                     name: 'Debug Admin',
                     email: email,
                     password: password,
-                    companyName: 'Debug Tenant',
+                    companyName: 'Debug Tenant 1774799487118',
                     role: 'Administrator'
                 });
                 console.log('Registration successful:', regRes.data);

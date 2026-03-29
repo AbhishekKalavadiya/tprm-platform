@@ -8,7 +8,8 @@ import {
     Shield,
     RotateCcw,
     ShieldCheck,
-    AlertCircle
+    AlertCircle,
+    Save
 } from 'lucide-react';
 import { Assessment, Risk, Questionnaire } from '../types';
 import { Button } from './ui/button';
@@ -31,8 +32,8 @@ interface AssessmentLifecycleStagesProps {
     setSaving: (saving: boolean) => void;
     vendorComments: Record<string, string>;
     setVendorComments: (comments: Record<string, string>) => void;
-    responseFlags: Record<string, boolean>;
-    setResponseFlags: (flags: Record<string, boolean>) => void;
+    responseFlags: Record<string, any>;
+    setResponseFlags: (flags: Record<string, any>) => void;
     responseComments: Record<string, string>;
     setResponseComments: (comments: Record<string, string>) => void;
     isAssessorReview?: boolean;
@@ -323,6 +324,28 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                             setActiveThread={setActiveThread}
                                             hasRole={hasRole}
                                         />
+
+                                        {isAssessorReview && (
+                                            <div className="mt-8 pt-6 border-t flex justify-end gap-3">
+                                                <Button 
+                                                    variant="outline"
+                                                    size="lg" 
+                                                    onClick={() => onAction('save_review_draft')} 
+                                                    className="border-primary text-primary hover:bg-primary/5 shadow-sm font-semibold"
+                                                >
+                                                    <Save className="mr-2 h-4 w-4" />
+                                                    Save Progress
+                                                </Button>
+                                                <Button 
+                                                    size="lg" 
+                                                    onClick={() => onAction('open_rating_modal')} 
+                                                    className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-md font-semibold"
+                                                >
+                                                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                                                    Submit Rating
+                                                </Button>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -348,17 +371,29 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                     <div className="flex items-center gap-3">
                                         <ShieldCheck className="h-5 w-5 text-orange-500" />
                                         <div>
-                                            <p className="font-medium">{risks.length} Findings Identified</p>
-                                            <p className="text-xs text-muted-foreground">Critical/High: {risks.filter(r => ['Critical', 'High'].includes(r.riskLevel || '')).length}</p>
+                                            <p className="font-medium">
+                                                {(() => {
+                                                    const flaggedCount = Object.values(responseFlags).filter(f => f).length;
+                                                    return (risks.length + flaggedCount);
+                                                })()} Findings Identified
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {(() => {
+                                                    const flaggedCount = Object.values(responseFlags).filter(f => f).length;
+                                                    const formalRisksHighCount = risks.filter(r => ['Critical', 'High'].includes(r.riskLevel || '')).length;
+                                                    
+                                                    // Count flagged questions with weight >= 4 as High/Critical precursors
+                                                    const flaggedHighCount = questionnaire?.questions?.filter(q => 
+                                                        responseFlags[q.questionId] && (q.weight || 0) >= 4
+                                                    ).length || 0;
+                                                    
+                                                    return `Critical/High: ${formalRisksHighCount + flaggedHighCount}`;
+                                                })()}
+                                            </p>
                                         </div>
                                     </div>
                                     <Button variant="outline" size="sm" onClick={() => onAction('view_risks')}>Manage Findings</Button>
                                 </div>
-                                {isAssessorReview && (
-                                    <div className="flex justify-end">
-                                        <Button size="sm" onClick={() => onAction('submit_review')}>Complete Review</Button>
-                                    </div>
-                                )}
                             </div>
                         </AccordionContent>
                     </AccordionItem>

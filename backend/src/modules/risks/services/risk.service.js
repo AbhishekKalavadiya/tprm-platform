@@ -549,7 +549,8 @@ class RiskService {
             byStatus,
             byApproval,
             overdueCount,
-            pendingApproval
+            pendingApproval,
+            assessment
         ] = await Promise.all([
             this.Risk.countDocuments(query),
             this.Risk.aggregate([
@@ -565,17 +566,35 @@ class RiskService {
                 { $group: { _id: '$adminApprovalStatus', count: { $sum: 1 } } }
             ]),
             this.Risk.countDocuments({ ...query, isOverdue: true, currentStatus: { $nin: ['Resolved', 'Accepted', 'Closed'] } }),
-            this.Risk.countDocuments({ ...query, adminApprovalStatus: { $in: ['Draft', 'Pending Admin Review'] } })
+            this.Risk.countDocuments({ ...query, adminApprovalStatus: { $in: ['Draft', 'Pending Admin Review'] } }),
+            filters.assessmentId ? this.db.model('Assessment').findById(filters.assessmentId) : null
         ]);
 
-        return {
+        const stats = {
             total,
             byLevel: this.aggregateToObject(byLevel),
             byStatus: this.aggregateToObject(byStatus),
             byApproval: this.aggregateToObject(byApproval),
             overdue: overdueCount,
-            pendingApproval
+            pendingApproval,
+            questionnaireFlags: 0
         };
+
+        // If assessment provided, add flagged items to stats if not already covered by formal risks
+        if (assessment && assessment.responses) {
+            const flaggedResponses = assessment.responses.filter(r => r.status === 'Flagged');
+            stats.questionnaireFlags = flaggedResponses.length;
+            
+            // Integrate severity levels into byLevel breakdown if they exist
+            flaggedResponses.forEach(r => {
+                if (r.severity) {
+                    if (!stats.byLevel[r.severity]) stats.byLevel[r.severity] = 0;
+                    stats.byLevel[r.severity]++;
+                }
+            });
+        }
+
+        return stats;
     }
 
     /**

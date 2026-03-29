@@ -51,9 +51,28 @@ router.get('/', RequirePermission('assessments_view'), async (req, res) => {
                 { vendorId: { $in: myVendorIds } }
             ];
         } else if (req.user.role === 'Vendor') {
+            let Vendor;
+            try {
+                Vendor = req.db.model('Vendor');
+            } catch (error) {
+                const VendorFactory = require('../../vendors/models/Vendor');
+                Vendor = VendorFactory(req.db);
+            }
+
+            const myVendors = await Vendor.find({
+                $or: [
+                    { contactEmail: req.user.email },
+                    ...(req.user.vendorId ? [{ _id: req.user.vendorId }] : [])
+                ]
+            }).select('_id');
+            
+            const myVendorIds = myVendors.map(v => v._id);
+
+            query.assessmentType = 'Vendor'; // Vendors should strictly ONLY see Vendor-type assessments
             query.$or = [
                 { assignedTo: req.user._id },
-                { initiatedBy: req.user._id }
+                { initiatedBy: req.user._id },
+                { vendorId: { $in: myVendorIds } }
             ];
         }
 
@@ -199,6 +218,20 @@ router.put('/:id/assessor-submit', RequirePermission('assessments_manage'), asyn
         const service = new AssessmentService(req.db);
         const result = await service.assessorSubmit(req.params.id, req.body, req.user._id);
         res.status(200).json({ success: true, message: 'Assessor rating submitted', data: result });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * PUT /api/assessments/:id/review-save
+ * Draft saving of assessor findings (flags/comments)
+ */
+router.put('/:id/review-save', RequirePermission('assessments_manage'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const result = await service.updateAssessorReview(req.params.id, req.body, req.user._id);
+        res.status(200).json({ success: true, message: 'Review findings saved', data: result });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

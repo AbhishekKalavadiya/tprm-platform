@@ -51,12 +51,16 @@ router.get('/', RequirePermission('vendors_view'), async (req, res) => {
     try {
         const service = new VendorService(req.db);
 
-        // RBAC logic to restrict query (should be in Service or here)
-        // Replicating legacy logic:
+        // RBAC logic to restrict query
         const filters = { ...req.query };
 
-        // TODO: Move this RBAC logic to a cleaner place
-        // if (req.user.role === 'Vendor') filters._id = req.user.vendorId;
+        if (req.user.role === 'Business Owner') {
+            const AssessmentModel = req.db.models.Assessment || require('../../assessments/models/Assessment')(req.db);
+            const myAssignedAssessments = await AssessmentModel.distinct('vendorId', { assignedTo: req.user._id });
+            
+            filters._businessOwnerId = req.user._id;
+            filters._allowedVendorIds = myAssignedAssessments;
+        }
 
         const result = await service.getAll(filters, {
             page: parseInt(req.query.page),
@@ -111,6 +115,20 @@ router.get('/:id', RequirePermission('vendors_view'), async (req, res) => {
         const vendor = await service.getById(req.params.id);
 
         if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        // RBAC: Business Owners can only see vendors they own or are assigned to
+        if (req.user.role === 'Business Owner') {
+            const AssessmentModel = req.db.models.Assessment || require('../../assessments/models/Assessment')(req.db);
+            const isAssigned = await AssessmentModel.exists({ vendorId: req.params.id, assignedTo: req.user._id });
+
+            const internalOwnerId = vendor.internalOwner ? vendor.internalOwner._id.toString() : null;
+            const businessOwnerId = vendor.businessOwnerId ? vendor.businessOwnerId._id.toString() : null;
+            const userId = req.user._id.toString();
+
+            if (internalOwnerId !== userId && businessOwnerId !== userId && !isAssigned) {
+                return res.status(403).json({ success: false, message: 'Forbidden: You do not have access to this vendor.' });
+            }
+        }
 
         res.status(200).json({ success: true, data: { vendor } });
     } catch (error) {

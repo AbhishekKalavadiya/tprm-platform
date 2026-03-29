@@ -364,11 +364,97 @@ class AssessmentService {
             }
         }
 
+        // Calculate Assessment Score (Overall Score)
+        const questionnaire = await this.db.model('Questionnaire').findById(assessment.questionnaireId);
+        if (questionnaire) {
+            assessment.riskScore = this.calculateRiskScore(assessment, questionnaire);
+        }
+
         await assessment.save();
 
         // Auto-Trigger Approval Workflow Notifications
         // ... (Existing notification logic) ...
 
+        return assessment;
+    }
+
+    /**
+     * Calculates a 0-100 risk score based on weighted answers.
+     * Higher score = Better (Lower Risk).
+     */
+    calculateRiskScore(assessment, questionnaire) {
+        if (!questionnaire.questions || questionnaire.questions.length === 0) return 0;
+
+        let totalWeight = 0;
+        let weightedScore = 0;
+
+        questionnaire.questions.forEach(q => {
+            const resp = assessment.responses.find(r => r.questionId === q.questionId);
+            const weight = q.weight || 1;
+            totalWeight += weight;
+
+            if (resp) {
+                const ans = resp.answer;
+                // Simple scoring logic: 
+                // 'Yes' = 1 (Best), 'No' = 0 (Risk), 'N/A' = Ignore weight
+                if (ans === 'Yes' || ans === true) {
+                    weightedScore += weight;
+                } else if (ans === 'N/A' || ans === 'Partial') {
+                    // Partial gets half weight, N/A removes from denominator
+                    if (ans === 'Partial') weightedScore += (weight * 0.5);
+                    else totalWeight -= weight; 
+                }
+                // 'No' adds 0 to weightedScore
+            }
+        });
+
+        if (totalWeight <= 0) return 100;
+        return Math.round((weightedScore / totalWeight) * 100);
+    }
+
+    /**
+     * Update Assessor Review Findings (Draft)
+     * Does not transition state.
+     */
+    async updateAssessorReview(id, data, userId) {
+        const assessment = await this.Assessment.findById(id);
+        if (!assessment) throw new Error('Assessment not found');
+
+        if (data.responseFlags || data.responseComments) {
+            const flags = data.responseFlags || {};
+            const comments = data.responseComments || {};
+
+            const allQuestionIds = new Set([...Object.keys(flags), ...Object.keys(comments)]);
+            for (const questionId of allQuestionIds) {
+                const respIndex = assessment.responses.findIndex(r => r.questionId === questionId);
+                if (respIndex > -1) {
+                    // Update Severity & Status
+                    const severity = flags[questionId]; // Now a string: Critical, High, etc.
+                    assessment.responses[respIndex].status = severity ? 'Flagged' : 'Answered';
+                    assessment.responses[respIndex].severity = severity || null;
+                    
+                    // Add Internal Comment if provided and different from last
+                    if (comments[questionId]) {
+                        if (!assessment.responses[respIndex].internalComments) assessment.responses[respIndex].internalComments = [];
+                        
+                        const lastComment = assessment.responses[respIndex].internalComments.length > 0 
+                            ? assessment.responses[respIndex].internalComments[assessment.responses[respIndex].internalComments.length - 1].comment 
+                            : null;
+
+                        if (comments[questionId] !== lastComment) {
+                            assessment.responses[respIndex].internalComments.push({
+                                userId,
+                                comment: comments[questionId],
+                                createdAt: new Date()
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        assessment.reviewStartedDate = assessment.reviewStartedDate || new Date();
+        await assessment.save();
         return assessment;
     }
 

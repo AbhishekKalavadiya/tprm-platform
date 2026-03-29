@@ -346,7 +346,8 @@ router.get('/', async (req, res) => {
             const myPendingTasks = await Assessment.find({
                 $or: [
                     { assignedTo: req.user._id, status: { $in: ['Sent', 'In Progress'] } },
-                    { reviewedBy: req.user._id, status: 'Under Review' } // If explicitly assigned for review
+                    { reviewedBy: req.user._id, status: 'Under Review' }, // If explicitly assigned for review
+                    { status: 'Submitted' } // Assessments waiting for an assessor to pick up and review
                 ]
             })
                 .populate('vendorId', 'name')
@@ -367,11 +368,42 @@ router.get('/', async (req, res) => {
             // My Assessments count
             const myAssessmentsCount = await Assessment.countDocuments({ assignedTo: req.user._id });
 
+            // PENDING COUNTS (For Stat Cards)
+            const myPendingCount = await Assessment.countDocuments({
+                $or: [
+                    { assignedTo: req.user._id, status: { $in: ['Sent', 'In Progress'] } },
+                    { reviewedBy: req.user._id, status: 'Under Review' },
+                    { status: 'Submitted' }
+                ]
+            });
+
+            // Completed Reviews by this Assessor
+            const reviewedByMe = await Assessment.find({
+                reviewedBy: req.user._id,
+                status: { $in: ['Pending Approval', 'Approved', 'Rejected', 'Completed'] }
+            })
+                .populate('vendorId', 'name')
+                .populate('questionnaireId', 'title')
+                .sort({ updatedAt: -1 })
+                .limit(10);
+
+            const reviewedByMeCount = await Assessment.countDocuments({
+                reviewedBy: req.user._id,
+                status: { $in: ['Pending Approval', 'Approved', 'Rejected', 'Completed'] }
+            });
+
+            // Assigned Vendors (Vendors where this user is internal owner)
+            const assignedVendors = await Vendor.countDocuments({ internalOwner: req.user._id, isActive: true });
+
             dashboardData = {
                 ...dashboardData,
                 vendors: { total: totalVendors, byRisk: vendorsByRisk },
                 assessments: { total: totalAssessments, pendingReviews, byStatus: assessmentsByStatus, myAssessments: myAssessmentsCount },
-                myPendingTasks
+                myPendingTasks,
+                myPendingCount,
+                reviewedByMe,
+                reviewedByMeCount,
+                assignedVendors
             };
         }
         else {

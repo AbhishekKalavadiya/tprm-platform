@@ -22,8 +22,8 @@ interface QuestionnaireFormProps {
     setSaving: (saving: boolean) => void;
     vendorComments: Record<string, string>;
     setVendorComments: (comments: Record<string, string>) => void;
-    responseFlags: Record<string, boolean>;
-    setResponseFlags: (flags: Record<string, boolean>) => void;
+    responseFlags: Record<string, any>;
+    setResponseFlags: (flags: Record<string, any>) => void;
     responseComments: Record<string, string>;
     setResponseComments: (comments: Record<string, string>) => void;
     isAssessorReview?: boolean;
@@ -279,26 +279,39 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
                                         )}
 
                                         {/* Assessor Review Block (Compact) */}
-                                        {(isAssessorReview || ((isCompleted || isAdminReview) && (responseFlags[q.questionId] || responseComments[q.questionId]))) && (
+                                        {(isAssessorReview || ((isCompleted || isAdminReview || !hasRole('Vendor')) && (responseFlags[q.questionId] || responseComments[q.questionId]))) && (
                                             <div className={cn("text-xs p-3 rounded border", isAssessorReview ? "bg-white border-dashed" : "bg-yellow-50 border-yellow-200")}>
                                                 {isAssessorReview ? (
                                                     <div className="space-y-2">
                                                         <div className="flex items-center justify-between">
                                                             <span className="font-semibold text-muted-foreground">Assessor Review</span>
-                                                            <div className="flex items-center gap-1.5">
-                                                                <Checkbox
-                                                                    id={`flag-${q.questionId}`}
-                                                                    checked={responseFlags[q.questionId] || false}
-                                                                    onCheckedChange={(checked) => setResponseFlags({ ...responseFlags, [q.questionId]: checked as boolean })}
-                                                                    className="h-3.5 w-3.5"
-                                                                />
-                                                                <Label htmlFor={`flag-${q.questionId}`} className="font-normal text-xs">Flag</Label>
+                                                            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                                                <span className="text-[10px] text-muted-foreground mr-1 uppercase font-semibold">Mark:</span>
+                                                                {[
+                                                                    { id: 'Critical', label: 'C', color: 'bg-red-500 hover:bg-red-600', active: 'bg-red-600 text-white ring-2 ring-red-200 ring-offset-1', inactive: 'bg-red-50 text-red-700 border-red-200' },
+                                                                    { id: 'High', label: 'H', color: 'bg-orange-500 hover:bg-orange-600', active: 'bg-orange-600 text-white ring-2 ring-orange-200 ring-offset-1', inactive: 'bg-orange-50 text-orange-700 border-orange-200' },
+                                                                    { id: 'Medium', label: 'M', color: 'bg-yellow-500 hover:bg-yellow-600', active: 'bg-yellow-600 text-white ring-2 ring-yellow-200 ring-offset-1', inactive: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
+                                                                    { id: 'Low', label: 'L', color: 'bg-green-500 hover:bg-green-600', active: 'bg-green-600 text-white ring-2 ring-green-200 ring-offset-1', inactive: 'bg-green-50 text-green-700 border-green-200' }
+                                                                ].map((sev) => (
+                                                                    <button
+                                                                        key={sev.id}
+                                                                        type="button"
+                                                                        onClick={() => setResponseFlags({ ...responseFlags, [q.questionId]: responseFlags[q.questionId] === sev.id ? null : sev.id })}
+                                                                        title={`Mark as ${sev.id}`}
+                                                                        className={cn(
+                                                                            "flex items-center justify-center w-6 h-6 rounded-md text-[10px] font-bold border transition-all",
+                                                                            responseFlags[q.questionId] === sev.id ? sev.active : sev.inactive
+                                                                        )}
+                                                                    >
+                                                                        {sev.label}
+                                                                    </button>
+                                                                ))}
                                                             </div>
                                                         </div>
                                                         <div className="flex gap-2">
                                                             <Input
                                                                 className="h-7 text-xs"
-                                                                placeholder="Finding/Comment..."
+                                                                placeholder="Assessor note/finding details..."
                                                                 value={responseComments[q.questionId] || ''}
                                                                 onChange={(e) => setResponseComments({ ...responseComments, [q.questionId]: e.target.value })}
                                                             />
@@ -312,7 +325,20 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
                                                         <div className="flex items-center gap-2 cursor-help" title="Assessor Finding">
                                                             <AlertCircle className="h-3.5 w-3.5 text-yellow-600" />
                                                             <span className="font-semibold text-yellow-800">Review Finding</span>
-                                                            {responseFlags[q.questionId] && <Badge variant="outline" className="text-[10px] h-4 px-1 border-yellow-300 text-yellow-700 bg-yellow-100">Flagged</Badge>}
+                                                            {responseFlags[q.questionId] && (
+                                                                <Badge 
+                                                                    variant="outline" 
+                                                                    className={cn(
+                                                                        "text-[10px] h-4 px-1.5 border capitalize",
+                                                                        responseFlags[q.questionId] === 'Critical' ? "bg-red-50 text-red-700 border-red-200" :
+                                                                        responseFlags[q.questionId] === 'High' ? "bg-orange-50 text-orange-700 border-orange-200" :
+                                                                        responseFlags[q.questionId] === 'Medium' ? "bg-yellow-50 text-yellow-700 border-yellow-200" :
+                                                                        "bg-green-50 text-green-700 border-green-200"
+                                                                    )}
+                                                                >
+                                                                    {responseFlags[q.questionId]}
+                                                                </Badge>
+                                                            )}
                                                         </div>
                                                         {responseComments[q.questionId] && <p className="text-yellow-700 pl-5">{responseComments[q.questionId]}</p>}
                                                     </div>

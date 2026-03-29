@@ -164,10 +164,25 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                                 </div>
                                 <div>
                                     <p className="text-muted-foreground text-xs">Overall Score</p>
-                                    <p className="font-medium flex items-center gap-2">
-                                        {assessment.riskScore ?? 'N/A'}
-                                        {/* Simple score visualization could go here */}
-                                    </p>
+                                    <div className="flex items-center gap-2">
+                                        <span className={cn(
+                                            "text-lg font-bold",
+                                            (assessment.riskScore || 0) >= 80 ? "text-green-600" :
+                                            (assessment.riskScore || 0) >= 60 ? "text-yellow-600" : "text-red-600"
+                                        )}>
+                                            {assessment.riskScore ?? '0'}%
+                                        </span>
+                                        <div className="flex-1 max-w-[100px] h-2 bg-slate-200 rounded-full overflow-hidden">
+                                            <div 
+                                                className={cn(
+                                                    "h-full transition-all",
+                                                    (assessment.riskScore || 0) >= 80 ? "bg-green-500" :
+                                                    (assessment.riskScore || 0) >= 60 ? "bg-yellow-500" : "bg-red-500"
+                                                )}
+                                                style={{ width: `${assessment.riskScore || 0}%` }}
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -191,21 +206,24 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                                         </div>
                                     </div>
                                     <div className="p-4 border rounded-lg bg-white">
-                                        <p className="text-sm font-medium mb-3 text-muted-foreground">Approval Status</p>
+                                        <div className="flex items-center justify-between mb-3 ">
+                                            <p className="text-sm font-medium text-muted-foreground">Internal Findings</p>
+                                            <Badge variant="secondary" className="bg-slate-100 text-slate-700">{riskStats.questionnaireFlags || 0} Flags</Badge>
+                                        </div>
                                         <div className="space-y-2">
                                             <div className="flex justify-between text-sm">
-                                                <span>Pending Approval</span>
+                                                <span>Risks Pending Approval</span>
                                                 <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">{riskStats.pendingApproval || 0}</Badge>
                                             </div>
                                             <div className="flex justify-between text-sm">
-                                                <span>Approved</span>
-                                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">{riskStats.byApproval?.Approved || 0}</Badge>
+                                                <span>Active Remediation</span>
+                                                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">{riskStats.byStatus?.['In Remediation'] || 0}</Badge>
                                             </div>
-                                            {/* Warning if draft/pending risks exist */}
-                                            {(riskStats.pendingApproval > 0) && (
-                                                <div className="mt-3 p-2 bg-red-50 text-red-700 text-xs rounded border border-red-100 flex items-start gap-2">
+                                            {/* Warning if draft/pending risks or flags exist */}
+                                            {(riskStats.pendingApproval > 0 || riskStats.questionnaireFlags > 0) && (
+                                                <div className="mt-3 p-2 bg-yellow-50 text-yellow-800 text-[10px] leading-tight rounded border border-yellow-100 flex items-start gap-2">
                                                     <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
-                                                    <span>Warning: There are {riskStats.pendingApproval} risks pending approval. You should approve or reject them before final decision.</span>
+                                                    <span>Found {riskStats.questionnaireFlags} flagged concern(s) in the questionnaire.</span>
                                                 </div>
                                             )}
                                         </div>
@@ -226,32 +244,38 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <Button
                                         variant="outline"
-                                        className="h-auto py-4 flex flex-col gap-2 hover:bg-green-50 hover:border-green-200 hover:text-green-700"
+                                        className="h-auto min-h-[140px] py-6 flex flex-col items-center justify-start gap-3 hover:bg-green-50 hover:border-green-200 hover:text-green-700 group transition-all whitespace-normal"
                                         onClick={() => setAction('Approve')}
                                     >
-                                        <CheckCircle className="h-6 w-6 text-green-600" />
-                                        <span className="font-semibold">Approve</span>
-                                        <span className="text-xs text-muted-foreground text-center px-2">Approve vendor without conditions. Vendor becomes Active.</span>
+                                        <CheckCircle className="h-7 w-7 text-green-600 transition-transform group-hover:scale-110" />
+                                        <div className="flex flex-col gap-1 items-center">
+                                            <span className="font-bold text-sm text-center">Approve</span>
+                                            <span className="text-[11px] text-muted-foreground text-center px-2 leading-normal">Fully approve vendor. Status becomes Active.</span>
+                                        </div>
                                     </Button>
 
                                     <Button
                                         variant="outline"
-                                        className="h-auto py-4 flex flex-col gap-2 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-700"
+                                        className="h-auto min-h-[140px] py-6 flex flex-col items-center justify-start gap-3 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-700 group transition-all whitespace-normal"
                                         onClick={() => setAction('Condition')}
                                     >
-                                        <AlertTriangle className="h-6 w-6 text-orange-600" />
-                                        <span className="font-semibold">Approve with Conditions</span>
-                                        <span className="text-xs text-muted-foreground text-center px-2">Approve with required remediation. Vendor becomes Active.</span>
+                                        <AlertTriangle className="h-7 w-7 text-orange-600 transition-transform group-hover:scale-110" />
+                                        <div className="flex flex-col gap-1 items-center">
+                                            <span className="font-bold text-sm text-center">Approve with Conditions</span>
+                                            <span className="text-[11px] text-muted-foreground text-center px-2 leading-normal">Approve with mandatory remediation.</span>
+                                        </div>
                                     </Button>
 
                                     <Button
                                         variant="outline"
-                                        className="h-auto py-4 flex flex-col gap-2 hover:bg-red-50 hover:border-red-200 hover:text-red-700"
+                                        className="h-auto min-h-[140px] py-6 flex flex-col items-center justify-start gap-3 hover:bg-red-50 hover:border-red-200 hover:text-red-700 group transition-all whitespace-normal"
                                         onClick={() => setAction('Reject')}
                                     >
-                                        <XCircle className="h-6 w-6 text-red-600" />
-                                        <span className="font-semibold">Reject Vendor</span>
-                                        <span className="text-xs text-muted-foreground text-center px-2">Reject the vendor relationship entirely. Vendor becomes Rejected.</span>
+                                        <XCircle className="h-7 w-7 text-red-600 transition-transform group-hover:scale-110" />
+                                        <div className="flex flex-col gap-1 items-center">
+                                            <span className="font-bold text-sm text-center">Reject Vendor</span>
+                                            <span className="text-[11px] text-muted-foreground text-center px-2 leading-normal">Deny vendor relationship. Status becomes Rejected.</span>
+                                        </div>
                                     </Button>
                                 </div>
                             ) : (

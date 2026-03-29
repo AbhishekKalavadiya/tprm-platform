@@ -16,10 +16,12 @@ const ResponseSchema = new mongoose.Schema({
     // Reference to question ID in the questionnaire
     questionId: { type: String, required: true },
     answer: { type: mongoose.Schema.Types.Mixed, default: null },
+    comment: { type: String, default: null }, // Vendor's optional comment/additional info
     attachments: [{ fileName: String, fileUrl: String, fileType: String, uploadedAt: { type: Date, default: Date.now } }],
     internalComments: [{ userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, comment: String, createdAt: { type: Date, default: Date.now } }],
     followUpQuestions: [{ question: String, askedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, askedAt: { type: Date, default: Date.now }, response: String, respondedAt: Date }],
     status: { type: String, enum: ['Pending', 'Answered', 'Needs Clarification', 'Accepted', 'Flagged'], default: 'Pending' },
+    severity: { type: String, enum: ['Critical', 'High', 'Medium', 'Low'], default: null }, // Assessor classification
     score: { type: Number, default: null },
     updatedAt: { type: Date, default: Date.now }
 }, { _id: true });

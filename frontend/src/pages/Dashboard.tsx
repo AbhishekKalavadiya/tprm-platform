@@ -1201,8 +1201,8 @@ const Dashboard: React.FC = () => {
                             )}
 
                             <Grid cols={3} gap={4}>
-                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.myPendingTasks?.length || 0} label="Pending Reviews" iconClassName="bg-amber-50" />
-                                <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={(Array.isArray(data?.reviewedByMe) ? data.reviewedByMe.length : (data?.reviewedByMe || 0))} label="Completed Reviews" iconClassName="bg-emerald-50" />
+                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.myPendingCount || 0} label="Pending Reviews" iconClassName="bg-amber-50" />
+                                <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={data?.reviewedByMeCount || 0} label="Completed Reviews" iconClassName="bg-emerald-50" />
                                 <StatCard icon={<Users className="w-6 h-6 text-blue-600" />} value={data?.assignedVendors || 0} label="Assigned Vendors" iconClassName="bg-blue-50" />
                             </Grid>
 

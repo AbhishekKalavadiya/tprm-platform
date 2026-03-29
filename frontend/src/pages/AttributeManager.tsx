@@ -241,8 +241,8 @@ const AttributeManager: React.FC = () => {
                 api.get('/custom-attributes', { params: { entityType: entityFilter } }),
                 api.get('/custom-attributes/groups/list', { params: { entityType: entityFilter } })
             ]);
-            setAttributes(attrRes.data.data.attributes);
-            setGroups(groupRes.data.data.groups);
+            setAttributes(Array.isArray(attrRes.data) ? attrRes.data : (attrRes.data?.data?.attributes || []));
+            setGroups(Array.isArray(groupRes.data) ? groupRes.data : (groupRes.data?.data?.groups || []));
         } catch (error) {
             console.error('Error fetching attributes:', error);
         } finally {

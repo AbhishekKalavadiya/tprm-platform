@@ -73,7 +73,7 @@ const AssessmentDetail: React.FC = () => {
     const [saving, setSaving] = useState<boolean>(false);
     // Removed local error/success state
     const [activeTab, setActiveTab] = useState<string>('questions');
-    const [responseFlags, setResponseFlags] = useState<Record<string, boolean>>({}); // Track flagged responses
+    const [responseFlags, setResponseFlags] = useState<Record<string, any>>({}); // Track flagged responses (Severity levels)
     const [responseComments, setResponseComments] = useState<Record<string, string>>({}); // Track comments per response
     const [vendorComments, setVendorComments] = useState<Record<string, string>>({}); // Track vendor comments per response (NEW)
     const [showRatingModal, setShowRatingModal] = useState<boolean>(false);
@@ -177,7 +177,7 @@ const AssessmentDetail: React.FC = () => {
 
                 // Initialize answers state from existing assessment responses
                 const initialAnswers: Record<string, any> = {};
-                const initialFlags: Record<string, boolean> = {};
+                const initialFlags: Record<string, any> = {};
                 const initialComments: Record<string, string> = {};
                 const initialVendorComments: Record<string, string> = {}; // Initialize vendor comments
                 if (assessData.responses) {
@@ -185,8 +185,10 @@ const AssessmentDetail: React.FC = () => {
                         initialAnswers[r.questionId] = r.answer;
                         // Load vendor comment
                         if (r.comment) initialVendorComments[r.questionId] = r.comment;
-                        // Load assessor flags (stored in response status)
-                        if (r.status === 'Flagged') initialFlags[r.questionId] = true;
+                        // Load finding severity
+                        if (r.severity) initialFlags[r.questionId] = r.severity;
+                        else if (r.status === 'Flagged') initialFlags[r.questionId] = 'Medium'; // Default legacy
+                        
                         // Load assessor comments (stored in internalComments array)
                         if (r.internalComments && r.internalComments.length > 0) {
                             // Get the latest comment
@@ -274,7 +276,7 @@ const AssessmentDetail: React.FC = () => {
                         showToast('Assessment submitted successfully!', 'success');
                         // Refresh data
                         const res = await api.get(`/assessments/${id}`);
-                        setAssessment(res.data.data);
+                        setAssessment(res.data.data.assessment || res.data.data);
                         window.scrollTo(0, 0);
                     } catch (err) {
                         showToast('Failed to submit assessment', 'error');
@@ -302,6 +304,23 @@ const AssessmentDetail: React.FC = () => {
         }
     };
 
+    // Assessor Review Save (Draft)
+    const handleSaveReview = async () => {
+        try {
+            setSaving(true);
+            await api.put(`/assessments/${id}/review-save`, {
+                responseFlags,
+                responseComments
+            });
+            showToast('Review findings saved successfully', 'success');
+        } catch (err: any) {
+            console.error(err);
+            showToast(err.response?.data?.message || 'Failed to save review findings', 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
     // New Approval Workflow (Modal Based)
     const handleFinalDecision = async (decision: 'Approved' | 'Approved with Conditions' | 'Rejected', notes: string) => {
         try {
@@ -311,7 +330,7 @@ const AssessmentDetail: React.FC = () => {
 
             // Refresh data
             const res = await api.get(`/assessments/${id}`);
-            setAssessment(res.data.data);
+            setAssessment(res.data.data.assessment || res.data.data);
             window.scrollTo(0, 0);
         } catch (err: any) {
             console.error(err);
@@ -341,7 +360,7 @@ const AssessmentDetail: React.FC = () => {
                     showToast(`Assessment ${decision}d successfully`, 'success');
                     // Refresh data
                     const res = await api.get(`/assessments/${id}`);
-                    setAssessment(res.data.data);
+                    setAssessment(res.data.data.assessment || res.data.data);
                     window.scrollTo(0, 0);
                 } catch (err) {
                     showToast('Failed to record decision', 'error');
@@ -447,7 +466,7 @@ const AssessmentDetail: React.FC = () => {
     );
 
     const isReviewable = !isEditable && (isAdmin || isAssessor) && ['Submitted', 'Under Review'].includes(assessment.status);
-    const isAssessorReview = !!(isAssessor && ['Submitted', 'Under Review'].includes(assessment.status) && isVendorAssessment);
+    const isAssessorReview = !!((isAssessor || isAdmin) && ['Submitted', 'Under Review'].includes(assessment.status) && isVendorAssessment);
     const isAdminReview = !!(hasPermission('approve_risks') && assessment.status === 'Pending Approval');
 
     const isCompleted = ['Completed', 'Approved', 'Rejected'].includes(assessment.status);
@@ -542,6 +561,15 @@ const AssessmentDetail: React.FC = () => {
                 case 'start_review': // Explicit start review
                     await api.put(`/assessments/${id}/start-review`);
                     break;
+                case 'open_rating_modal':
+                    setShowRatingModal(true);
+                    setSaving(false);
+                    return; // Early return completely skips API refresh, preserving unsaved local edits
+
+                case 'save_review_draft':
+                    await handleSaveReview();
+                    return; // Preserve local state after save
+
 
                 // --- APPROVAL ACTIONS ---
                 case 'submit_approval': // From Lifecycle Component
@@ -678,9 +706,14 @@ const AssessmentDetail: React.FC = () => {
                             )}
 
                             {isAssessorReview && (
-                                <Button size="sm" onClick={() => setShowRatingModal(true)} disabled={saving}>
-                                    <CheckCircle className="mr-2 h-3.5 w-3.5" /> Submit Rating
-                                </Button>
+                                <>
+                                    <Button variant="outline" size="sm" onClick={handleSaveReview} disabled={saving}>
+                                        <Save className="mr-2 h-3.5 w-3.5" /> Save Progress
+                                    </Button>
+                                    <Button size="sm" onClick={() => setShowRatingModal(true)} disabled={saving}>
+                                        <CheckCircle className="mr-2 h-3.5 w-3.5" /> Submit Rating
+                                    </Button>
+                                </>
                             )}
 
                             {canReturnToVendor && (

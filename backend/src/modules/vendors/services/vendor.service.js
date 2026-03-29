@@ -96,15 +96,28 @@ class VendorService {
         if (filters.industry) query.industry = filters.industry;
 
         if (filters.search) {
-            query.$or = [
-                { name: { $regex: filters.search, $options: 'i' } },
-                { contactName: { $regex: filters.search, $options: 'i' } },
-                { contactEmail: { $regex: filters.search, $options: 'i' } }
-            ];
+            if (!query.$and) query.$and = [];
+            query.$and.push({
+                $or: [
+                    { name: { $regex: filters.search, $options: 'i' } },
+                    { contactName: { $regex: filters.search, $options: 'i' } },
+                    { contactEmail: { $regex: filters.search, $options: 'i' } }
+                ]
+            });
         }
 
-        // RBAC / Ownership filters should be applied by Controller before calling this, 
-        // or passed in 'filters'
+        // RBAC / Ownership filters from Controller
+        if (filters._businessOwnerId) {
+            if (!query.$and) query.$and = [];
+            const rbacOr = [
+                { internalOwner: filters._businessOwnerId },
+                { businessOwnerId: filters._businessOwnerId }
+            ];
+            if (filters._allowedVendorIds && filters._allowedVendorIds.length > 0) {
+                rbacOr.push({ _id: { $in: filters._allowedVendorIds } });
+            }
+            query.$and.push({ $or: rbacOr });
+        }
 
         const page = options.page || 1;
         const limit = options.limit || 10;
@@ -142,18 +155,30 @@ class VendorService {
 
         // RBAC: Business Owners only see their assigned vendors
         if (userRole === 'Business Owner' && userId) {
-            query.$or = [
+            // fetch assigned assessments
+            const AssessmentModel = this.db.models.Assessment || require('../../assessments/models/Assessment')(this.db);
+            const myAssignedAssessments = await AssessmentModel.distinct('vendorId', { assignedTo: userId });
+
+            const rbacOr = [
                 { businessOwnerId: userId },
                 { internalOwner: userId }
             ];
+
+            if (myAssignedAssessments && myAssignedAssessments.length > 0) {
+                rbacOr.push({ _id: { $in: myAssignedAssessments } });
+            }
+            if (!query.$and) query.$and = [];
+            query.$and.push({ $or: rbacOr });
         }
 
-        // Optional explicit filter
-        if (filters.business_owner_id) {
-            query.$or = [
+        // Optional explicit filter (only if not already filtered by Business Owner role)
+        if (filters.business_owner_id && userRole !== 'Business Owner') {
+            const explicitOr = [
                 { businessOwnerId: filters.business_owner_id },
                 { internalOwner: filters.business_owner_id }
             ];
+            if (!query.$and) query.$and = [];
+            query.$and.push({ $or: explicitOr });
         }
 
         const vendors = await this.Vendor.find(query)
