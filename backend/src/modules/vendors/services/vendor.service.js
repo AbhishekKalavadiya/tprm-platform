@@ -243,6 +243,27 @@ class VendorService {
             return false;
         }
     }
+
+    async getUniqueContacts() {
+        return this.Vendor.aggregate([
+            { $match: { contactName: { $exists: true, $ne: "" } } },
+            { $sort: { contactEmail: -1, lastActivityDate: -1 } }, // Prefer records with email and newer ones
+            {
+                $group: {
+                    _id: "$contactName",
+                    email: { $first: "$contactEmail" }
+                }
+            },
+            {
+                $project: {
+                    _id: 0,
+                    name: "$_id",
+                    email: 1
+                }
+            },
+            { $sort: { name: 1 } }
+        ]);
+    }
 }
 
 module.exports = VendorService;

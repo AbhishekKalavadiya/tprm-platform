@@ -107,6 +107,20 @@ router.get('/active', RequirePermission('vendors_view'), async (req, res) => {
 });
 
 /**
+ * GET /api/vendors/contacts
+ * Get unique contact names and emails from all vendors for suggestions.
+ */
+router.get('/contacts', RequirePermission('vendors_view'), async (req, res) => {
+    try {
+        const service = new VendorService(req.db);
+        const contacts = await service.getUniqueContacts();
+        res.status(200).json({ success: true, data: contacts });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
  * GET /api/vendors/:id
  */
 router.get('/:id', RequirePermission('vendors_view'), async (req, res) => {

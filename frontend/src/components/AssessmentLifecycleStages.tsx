@@ -371,25 +371,35 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                     <div className="flex items-center gap-3">
                                         <ShieldCheck className="h-5 w-5 text-orange-500" />
                                         <div>
-                                            <p className="font-medium">
+                                            <p className="font-semibold text-slate-800">
                                                 {(() => {
                                                     const flaggedCount = Object.values(responseFlags).filter(f => f).length;
                                                     return (risks.length + flaggedCount);
                                                 })()} Findings Identified
                                             </p>
-                                            <p className="text-xs text-muted-foreground">
-                                                {(() => {
-                                                    const flaggedCount = Object.values(responseFlags).filter(f => f).length;
-                                                    const formalRisksHighCount = risks.filter(r => ['Critical', 'High'].includes(r.riskLevel || '')).length;
+                                            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+                                                {['Critical', 'High', 'Medium', 'Low'].map(level => {
+                                                    const count = 
+                                                        risks.filter(r => r.riskLevel === level).length + 
+                                                        Object.values(responseFlags).filter(f => f === level).length;
                                                     
-                                                    // Count flagged questions with weight >= 4 as High/Critical precursors
-                                                    const flaggedHighCount = questionnaire?.questions?.filter(q => 
-                                                        responseFlags[q.questionId] && (q.weight || 0) >= 4
-                                                    ).length || 0;
+                                                    if (count === 0) return null;
                                                     
-                                                    return `Critical/High: ${formalRisksHighCount + flaggedHighCount}`;
-                                                })()}
-                                            </p>
+                                                    return (
+                                                        <div key={level} className="flex items-center gap-1.5 min-w-max">
+                                                            <div className={cn(
+                                                                "h-1.5 w-1.5 rounded-full",
+                                                                level === 'Critical' ? "bg-red-500" :
+                                                                level === 'High' ? "bg-orange-500" :
+                                                                level === 'Medium' ? "bg-yellow-500" : "bg-green-500"
+                                                            )} />
+                                                            <span className="text-[11px] font-medium text-slate-500">
+                                                                {level}: <span className="text-slate-900">{count}</span>
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
                                         </div>
                                     </div>
                                     <Button variant="outline" size="sm" onClick={() => onAction('view_risks')}>Manage Findings</Button>

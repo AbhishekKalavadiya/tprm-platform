@@ -157,13 +157,17 @@ const RequirePermission = (requiredPermission) => {
         };
 
         // 2.1 Custom Permissions Override (Feature Flags)
-        // If user has explicit feature permissions, check those first
+        // If user has explicit feature permissions, they override the role defaults.
         if (req.user.features && req.user.features.length > 0) {
             if (req.user.features.includes(requiredPermission)) {
                 return next();
+            } else {
+                console.warn(`[AuthGuard] Access Denied: User ${req.user._id} lacks modular permission '${requiredPermission}'`);
+                return res.status(403).json({
+                    success: false,
+                    message: `Access Denied: User lacks modular permission '${requiredPermission}'`
+                });
             }
-            // If feature is missing, DO NOT deny immediately.
-            // Fallback to Role-Based Access Control (Additive Permission Model)
         }
 
         const allowedRoles = permissions[requiredPermission];

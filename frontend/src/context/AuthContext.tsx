@@ -104,10 +104,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         // Feature-based check (if features are explicitly set)
         if (user.features && user.features.length > 0) {
-            if (user.features.includes(permission)) {
-                return true;
-            }
-            // Additive Model: Fallback to role-based check if feature is not found
+            return user.features.includes(permission); // OVERRIDE Model
         }
 
         // Role permissions - MUST MATCH backend AuthGuard.js permissions

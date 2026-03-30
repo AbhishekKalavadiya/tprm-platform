@@ -54,6 +54,7 @@ import {
     TypographySmall
 } from '../components/ui/typography';
 import { Container, Grid, VStack, HStack } from "../components/ui/layout";
+import { Combobox, ComboboxOption } from '../components/ui/combobox';
 
 // Risk tier badge colors
 const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
@@ -115,6 +116,7 @@ const Vendors: React.FC = () => {
     const [internalOwners, setInternalOwners] = useState<User[]>([]);
     const [assessors, setAssessors] = useState<User[]>([]);
     const [dataElementOptions, setDataElementOptions] = useState<Option[]>([]);
+    const [contactSuggestions, setContactSuggestions] = useState<ComboboxOption[]>([]);
     const [modalConfig, setModalConfig] = useState<any>({});
     const [sortConfig, setSortConfig] = useState<{ key: string | null, direction: 'asc' | 'desc' | 'none' }>({ key: null, direction: 'none' });
 
@@ -195,6 +197,21 @@ const Vendors: React.FC = () => {
         }
     };
 
+    // Fetch unique vendor contacts for suggestions
+    const fetchContacts = async () => {
+        try {
+            const response = await api.get('/vendors/contacts');
+            const suggestions = response.data.data.map((c: any) => ({
+                value: c.name,
+                label: c.name,
+                email: c.email
+            }));
+            setContactSuggestions(suggestions);
+        } catch (err) {
+            console.error('Failed to load contacts');
+        }
+    };
+
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
 
@@ -202,6 +219,7 @@ const Vendors: React.FC = () => {
         fetchVendors();
         fetchInternalOwners();
         fetchSettings();
+        fetchContacts();
     }, [search, filterRisk, filterStatus]);
 
     // Handle edit query param from VendorDetail page
@@ -913,33 +931,21 @@ const Vendors: React.FC = () => {
 
                                         <div className="space-y-2">
                                             <Label>Internal Business Owner</Label>
-                                            <Select value={formData.internalOwner} onValueChange={(val: string) => handleSelectChange('internalOwner', val)}>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select Internal Owner" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {internalOwners.map((user: User) => (
-                                                        <SelectItem key={user._id} value={user._id}>
-                                                            {user.name} ({user.role})
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                            <Combobox
+                                                options={internalOwners.map(u => ({ value: u._id, label: u.name, email: u.email }))}
+                                                value={formData.internalOwner}
+                                                onChange={(val) => handleSelectChange('internalOwner', val)}
+                                                placeholder="Search Internal Owner"
+                                            />
                                         </div>
                                         <div className="space-y-2">
                                             <Label>Assessor (Optional)</Label>
-                                            <Select value={formData.assessorId} onValueChange={(val: string) => handleSelectChange('assessorId', val)}>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select Assessor" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {assessors.map(user => (
-                                                        <SelectItem key={user._id} value={user._id}>
-                                                            {user.name}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                            <Combobox
+                                                options={assessors.map(u => ({ value: u._id, label: u.name, email: u.email }))}
+                                                value={formData.assessorId}
+                                                onChange={(val) => handleSelectChange('assessorId', val)}
+                                                placeholder="Search Assessor"
+                                            />
                                         </div>
                                         <div className="space-y-2">
                                             <Label>Data Elements</Label>
@@ -968,11 +974,39 @@ const Vendors: React.FC = () => {
 
                                         <div className="space-y-2">
                                             <Label htmlFor="contactName">Vendor PoC Name *</Label>
-                                            <Input id="contactName" name="contactName" value={formData.contactName} onChange={handleChange} required />
+                                            <Combobox
+                                                options={contactSuggestions}
+                                                value={formData.contactName}
+                                                onChange={(val) => handleSelectChange('contactName', val)}
+                                                onSelect={(opt) => {
+                                                    if (opt.email) {
+                                                        setFormData(prev => ({ ...prev, contactEmail: opt.email || prev.contactEmail }));
+                                                    }
+                                                }}
+                                                onPreview={(opt) => {
+                                                    setFormData(prev => ({ ...prev, contactEmail: opt.email || "" }));
+                                                }}
+                                                placeholder="Search or enter name"
+                                                allowCustom={true}
+                                            />
                                         </div>
                                         <div className="space-y-2">
                                             <Label htmlFor="contactEmail">Vendor PoC Email *</Label>
-                                            <Input id="contactEmail" type="email" name="contactEmail" value={formData.contactEmail} onChange={handleChange} required />
+                                            <Combobox
+                                                options={contactSuggestions.map(c => ({ value: c.email || '', label: c.email || '', name: c.label }))}
+                                                value={formData.contactEmail}
+                                                onChange={(val) => handleSelectChange('contactEmail', val)}
+                                                onSelect={(opt) => {
+                                                    if (opt.name) {
+                                                        setFormData(prev => ({ ...prev, contactName: opt.name || prev.contactName }));
+                                                    }
+                                                }}
+                                                onPreview={(opt) => {
+                                                    setFormData(prev => ({ ...prev, contactName: opt.name || "" }));
+                                                }}
+                                                placeholder="Search or enter email"
+                                                allowCustom={true}
+                                            />
                                         </div>
                                         <div className="space-y-2">
                                             <Label htmlFor="description">Description</Label>
