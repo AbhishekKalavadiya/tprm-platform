@@ -50,6 +50,18 @@ class RiskService {
         const assessments = await Assessment.find({ vendorId: vendor._id });
         const config = TenantConfig ? await TenantConfig.findOne().sort({ updatedAt: -1 }) : null;
 
+        // Force 'Pending Inherent' if Inherent is not completed
+        const inherentAssessments = assessments.filter(a => a.assessmentType === 'Inherent');
+        const latestInherent = inherentAssessments.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+        
+        if (!latestInherent || !['Completed', 'Approved', 'Closed'].includes(latestInherent.status)) {
+            vendor.riskScore = null;
+            vendor.riskTier = 'Unassigned';
+            vendor.scoringResults = {};
+            await vendor.save();
+            return { totalScore: null, tier: 'Unassigned', scoringResults: {}, breakdown: {}, recommendations: [] };
+        }
+
         // Calculate
         const result = await this.calculateRisk(vendor, assessments, config);
 
@@ -80,6 +92,13 @@ class RiskService {
 
         const assessments = await Assessment.find({ vendorId: vendor._id });
         const config = TenantConfig ? await TenantConfig.findOne().sort({ updatedAt: -1 }) : null;
+
+        const inherentAssessments = assessments.filter(a => a.assessmentType === 'Inherent');
+        const latestInherent = inherentAssessments.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+        
+        if (!latestInherent || !['Completed', 'Approved', 'Closed'].includes(latestInherent.status)) {
+            return { totalScore: null, tier: 'Unassigned', scoringResults: {}, breakdown: {}, recommendations: [] };
+        }
 
         return this.calculateRisk(vendor, assessments, config);
     }

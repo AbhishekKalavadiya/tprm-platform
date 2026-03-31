@@ -75,7 +75,8 @@ const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
         'Critical': 'bg-red-100 text-red-800 border-red-200',
         'High': 'bg-orange-100 text-orange-800 border-orange-200',
         'Medium': 'bg-blue-100 text-blue-800 border-blue-200',
-        'Low': 'bg-green-100 text-green-800 border-green-200'
+        'Low': 'bg-green-100 text-green-800 border-green-200',
+        'Unassigned': 'bg-slate-100 text-slate-500 border-slate-200'
     };
     return <Badge variant="outline" className={cn("px-2 py-0.5 text-xs font-medium border", styles[tier] || 'bg-secondary')}>{tier || 'Unassessed'}</Badge>;
 };
@@ -549,6 +550,29 @@ const VendorDetail: React.FC = () => {
                                                         </a>
                                                     ) : null
                                                 } />
+                                                {(() => {
+                                                    const inherentAssessments = assessments.filter(a => a.assessmentType === 'Inherent');
+                                                    const latestInherent = inherentAssessments.sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime())[0];
+                                                    const isComplete = latestInherent && ['Completed', 'Approved', 'Closed'].includes(latestInherent.status);
+                                                    
+                                                    return (
+                                                        <AttributeRow 
+                                                            label="Inherent Risk Score" 
+                                                            value={
+                                                                isComplete && latestInherent.riskScore != null ? (
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className="font-semibold text-slate-800">{latestInherent.riskScore}</span>
+                                                                        <RiskBadge tier={latestInherent.riskLevel || 'Unknown'} />
+                                                                    </div>
+                                                                ) : (
+                                                                    <Badge variant="outline" className="bg-slate-100 text-slate-500 border-slate-200">
+                                                                        Unassigned
+                                                                    </Badge>
+                                                                )
+                                                            } 
+                                                        />
+                                                    );
+                                                })()}
                                             </AttributeGrid>
                                             {vendor.description && (
                                                 <p className="text-sm text-muted-foreground mt-2 pt-2 border-t">{vendor.description}</p>

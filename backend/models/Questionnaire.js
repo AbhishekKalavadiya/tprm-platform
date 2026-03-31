@@ -42,6 +42,7 @@ const QuestionSchema = new mongoose.Schema({
         type: String,
         enum: [
             'Yes/No',
+            'Yes/No/NA',
             'Single-Select',
             'Multiple-Select',
             'Free Text',

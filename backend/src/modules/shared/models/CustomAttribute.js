@@ -123,6 +123,21 @@ const CustomAttributeSchema = new mongoose.Schema({
     timestamps: true
 });
 
+// Pre-validation hook to auto-generate key from name if missing
+CustomAttributeSchema.pre('validate', function (next) {
+    if (this.name && !this.key) {
+        // Generate key: slugify, uppercase, remove non-alphanumeric except underscore
+        this.key = this.name
+            .trim()
+            .toUpperCase()
+            .replace(/\s+/g, '_')
+            .replace(/[^A-Z0-9_]/g, '');
+    } else if (this.key) {
+        this.key = this.key.trim().toUpperCase();
+    }
+    next();
+});
+
 // Index for unique key (tenant isolation is at database level)
 CustomAttributeSchema.index({ key: 1 }, { unique: true });
 

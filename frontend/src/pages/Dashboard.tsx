@@ -857,10 +857,19 @@ const Dashboard: React.FC = () => {
                                     <CardContent className="flex justify-center h-[300px]">
                                         <Doughnut
                                             data={{
-                                                labels: data?.vendors?.byRisk?.map((i: any) => i._id || 'Unrated') || [],
+                                                labels: data?.vendors?.byRisk?.map((i: any) => i._id || 'Unassigned') || [],
                                                 datasets: [{
                                                     data: data?.vendors?.byRisk?.map((i: any) => i.count) || [],
-                                                    backgroundColor: ['#ef4444', '#f97316', '#3b82f6', '#10b981', '#94a3b8'],
+                                                    backgroundColor: (data?.vendors?.byRisk || []).map((i: any) => {
+                                                        const colors: Record<string, string> = {
+                                                            'Critical': '#ef4444',
+                                                            'High': '#f97316',
+                                                            'Medium': '#3b82f6',
+                                                            'Low': '#10b981',
+                                                            'Unassigned': '#94a3b8'
+                                                        };
+                                                        return colors[i._id] || '#94a3b8';
+                                                    }),
                                                     borderWidth: 0
                                                 }]
                                             }}

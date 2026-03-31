@@ -143,13 +143,40 @@ AssessmentSchema.methods.calculateRiskScore = async function () {
     for (const response of this.responses) {
         const question = questionnaire.questions.find(q => q.questionId === response.questionId);
         const isScored = question && question.isScored !== undefined ? question.isScored : true;
-        if (!question || !isScored || response.score === null || response.score === undefined) continue;
-        const weight = question.weight || 1;
-        totalScore += response.score * weight;
+        if (!question || !isScored) continue;
+        
+        let answerScore = response.score;
+        let weight = question.weight || 1;
+
+        // Binary Scoring for Inherent Risk
+        if (this.assessmentType === 'Inherent') {
+            if (response.answer === 'Yes') {
+                answerScore = 1;
+            } else if (response.answer === 'No' || response.answer === 'N/A' || response.answer === 'NA') {
+                answerScore = 0;
+            } else {
+                answerScore = 0; // Default or unanswered
+            }
+            
+            weight = Math.min(10, Math.max(1, weight));
+            response.score = answerScore;
+        } else {
+            if (answerScore === null || answerScore === undefined) continue;
+        }
+
+        if (answerScore === null || answerScore === undefined) continue;
+
+        totalScore += answerScore * weight;
         totalWeight += weight;
     }
 
-    const questionnaireScore = totalWeight > 0 ? (totalScore / totalWeight) : 0;
+    let questionnaireScore = 0;
+    if (this.assessmentType === 'Inherent') {
+        questionnaireScore = totalWeight > 0 ? (totalScore / totalWeight) * 10 : 0;
+    } else {
+        questionnaireScore = totalWeight > 0 ? (totalScore / totalWeight) : 0;
+    }
+    
     this.riskScore = Math.round(questionnaireScore * 100) / 100;
 
     // --- STEP 2: LOAD & RESOLVE FORMULA ---
@@ -175,42 +202,33 @@ AssessmentSchema.methods.calculateRiskScore = async function () {
     // --- STEP 3: PREPARE VARIABLES FOR CUSTOM FORMULA ---
     let variables = {
         'QuestionnaireScore': questionnaireScore,
-        'TotalInherent': 0,
-        'SumInherentScore': 0,
-        'InherentScoreSum': 0
+        'InherentRiskScore': this.assessmentType === 'Inherent' ? questionnaireScore : 0
     };
 
-    const usesInherent = selectedFormula.expression.includes('TotalInherent') ||
-        selectedFormula.expression.includes('SumInherentScore') ||
-        selectedFormula.expression.includes('InherentScoreSum') ||
-        selectedFormula.expression.includes('[Q');
-
-    if (usesInherent && this.vendorId) {
+    // If it's a Vendor assessment, we need to pull the LATEST Inherent Risk Score if it's not already in the scope
+    if (this.assessmentType !== 'Inherent' && this.vendorId) {
         const Assessment = db.model('Assessment');
         const inherentAssessment = await Assessment.findOne({
             vendorId: this.vendorId,
-            assessmentType: 'Inherent',
-            status: { $in: ['Completed', 'Approved', 'Closed'] }
+            assessmentType: 'Inherent'
         }).sort({ createdAt: -1 });
 
-        if (inherentAssessment) {
-            variables['TotalInherent'] = inherentAssessment.riskScore || 0;
-            let sumInherentScore = 0;
-            if (inherentAssessment.responses) {
-                const Questionnaire = db.model('Questionnaire');
-                const inherentQ = await Questionnaire.findById(inherentAssessment.questionnaireId);
-                inherentAssessment.responses.forEach(resp => {
-                    // For now, simple score summation
-                    // In future, mapped by Question ID if needed
-                    const score = (resp.score !== null && resp.score !== undefined) ? resp.score : 0;
-                    sumInherentScore += score;
-                    // Also allow referencing specific questions if needed
-                    // variables[`[${resp.questionId}]`] = score; 
-                });
-            }
-            variables['SumInherentScore'] = sumInherentScore;
-            variables['InherentScoreSum'] = sumInherentScore;
+        // Enforce Inherent Dependency Rule: Control assessments cannot be scored until Inherent is completed
+        if (!inherentAssessment || !['Completed', 'Approved', 'Closed'].includes(inherentAssessment.status)) {
+            this.riskScore = null;
+            this.riskLevel = 'Unassigned';
+            return null;
         }
+
+        variables['InherentRiskScore'] = inherentAssessment.riskScore || 0;
+    }
+
+    // Support for specific question references [Q...]
+    const usesQuestionRefs = selectedFormula.expression.includes('[Q');
+    if (usesQuestionRefs) {
+        this.responses.forEach(resp => {
+            variables[`[${resp.questionId}]`] = resp.score || 0;
+        });
     }
 
     // --- STEP 4: EVALUATE EXPRESSION ---
@@ -259,11 +277,22 @@ AssessmentSchema.methods.calculateRiskScore = async function () {
 };
 
 AssessmentSchema.methods.mapScoreToLevel = function (score, formula = null) {
-    const lookupScore = Math.round(score);
     if (formula && formula.ranges && formula.ranges.length > 0) {
-        const match = formula.ranges.find(r => lookupScore >= r.min && lookupScore <= r.max);
+        // More precise matching depending on how scale is defined
+        const match = formula.ranges.find(r => score >= r.min && score <= r.max);
         if (match) return match.label;
     }
+    
+    // Static Fallback for Inherent (0-10 scale)
+    if (this.assessmentType === 'Inherent') {
+        if (score > 7) return 'Critical';
+        if (score > 5) return 'High';
+        if (score > 3) return 'Medium';
+        return 'Low';
+    }
+
+    // Default Fallback
+    const lookupScore = Math.round(score);
     if (lookupScore >= 5) return 'Critical';
     if (score >= 4.5) return 'Critical';
     if (score >= 3.5) return 'Very High';

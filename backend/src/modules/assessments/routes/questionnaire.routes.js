@@ -146,6 +146,9 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
             return res.status(400).json({ success: false, message: 'Excel file is empty or has no data rows' });
         }
 
+        // Determine questionnaire usageType
+        const usageType = req.body.usageType || 'Vendor';
+
         // Transform Excel rows into Question format
         const questions = data.map((row, index) => {
             // Parse options (comma-separated for Select types)
@@ -167,6 +170,18 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
                 ];
             }
 
+            const weight = parseFloat(row['Weight']) || 1;
+
+            // STRICT VALIDATION FOR INHERENT RISK
+            if (usageType === 'Inherent') {
+                if (questionType !== 'Yes/No/NA') {
+                    throw new Error(`Row ${index + 2}: Inherent Risk assessments strictly only support 'Yes/No/NA' question types. Found '${questionType}'.`);
+                }
+                if (weight < 1 || weight > 10) {
+                    throw new Error(`Row ${index + 2}: Inherent Risk weights must be between 1 and 10. Found '${weight}'.`);
+                }
+            }
+
             return {
                 questionId: `Q${Date.now()}_${index}`,
                 text: row['Question Text'] || row['Text'] || 'Untitled Question',
@@ -174,7 +189,7 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
                 isRequired: row['Required'] === 'Yes' || row['Required'] === 'true' || row['Required'] === true,
                 isScored: row['Is Scored'] !== 'No' && row['Is Scored'] !== 'false', // Default true
                 category: row['Category'] || 'General',
-                weight: parseFloat(row['Weight']) || 1,
+                weight: weight,
                 options: options,
                 helpText: row['Help Text'] || '',
                 order: index
@@ -189,7 +204,7 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
             title,
             description: req.body.description || 'Imported from Excel file',
             type: req.body.type || 'Custom',
-            usageType: req.body.usageType || 'Vendor',
+            usageType: usageType,
             questions,
             estimatedTime: Math.ceil(questions.length * 2), // ~2 min per question
             createdBy: req.user._id,
@@ -238,23 +253,37 @@ router.post('/from-template', RequirePermission('questionnaires_manage'), async 
         }
 
         // Create questionnaire from template
+        const usageType = req.body.usageType || template.usageType || 'Vendor';
+
         const questionnaire = await Questionnaire.create({
             title: req.body.title || template.title,
             description: req.body.description || template.description,
             type: req.body.type || template.type || 'Custom',
-            usageType: req.body.usageType || template.usageType || 'Vendor',
-            questions: template.questions.map((q, index) => ({
-                questionId: q.questionId || `Q_${Date.now()}_${index}`,
-                text: q.text,
-                type: q.type || 'Yes/No',
-                options: q.options || [],
-                isRequired: q.isRequired !== false,
-                isScored: q.isScored !== false,
-                category: q.category || 'General',
-                weight: q.weight || 1,
-                helpText: q.helpText || '',
-                order: index
-            })),
+            usageType: usageType,
+            questions: template.questions.map((q, index) => {
+                const weight = q.weight || 1;
+                const type = q.type || 'Yes/No';
+
+                // Validation for safety
+                if (usageType === 'Inherent') {
+                    if (type !== 'Yes/No/NA') {
+                        throw new Error(`Template Error: Inherent Risk assessments strictly only support 'Yes/No/NA' question types. Found '${type}'.`);
+                    }
+                }
+
+                return {
+                    questionId: q.questionId || `Q_${Date.now()}_${index}`,
+                    text: q.text,
+                    type: type,
+                    options: q.options || [],
+                    isRequired: q.isRequired !== false,
+                    isScored: q.isScored !== false,
+                    category: q.category || 'General',
+                    weight: usageType === 'Inherent' ? Math.min(10, Math.max(1, weight)) : weight,
+                    helpText: q.helpText || '',
+                    order: index
+                };
+            }),
             categories: template.categories || [],
             estimatedTime: req.body.estimatedTime || template.estimatedTime || 30,
             createdBy: req.user._id,

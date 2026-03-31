@@ -11,6 +11,7 @@ import React, { useState, useEffect, forwardRef, useImperativeHandle } from 'rea
 import api from '../services/api';
 import { TenantConfig, RiskFormula, FormulaToken } from '../types';
 import { useToast } from '../context/ToastContext';
+import { cn } from '../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -409,9 +410,8 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                     <FormulaValidator
                                         tokens={editingFormula.tokens || []}
                                         sampleValues={{
-                                            'SumInherentScore': 10,
-                                            'TotalInherent': 3,
-                                            'QuestionnaireScore': 2.5
+                                            'InherentRiskScore': 5.5,
+                                            'QuestionnaireScore': 0.8
                                         }}
                                     />
                                 </div>
@@ -448,17 +448,15 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                     <div className="p-4 space-y-2">
                                         <TabsContent value="system" className="mt-0 space-y-2">
                                             <TypographyMuted className="text-xs italic mb-2">System Variables</TypographyMuted>
-                                            <Button variant="outline" className="w-full justify-start font-mono text-xs h-8" onClick={() => insertVariable('SumInherentScore', 'Sum of Inherent Scores')}>
-                                                <Plus className="h-3 w-3 mr-2 text-muted-foreground" /> [SumInherentScore]
-                                            </Button>
-                                            <Button variant="outline" className="w-full justify-start font-mono text-xs h-8" onClick={() => insertVariable('TotalInherent', 'Total Inherent Risk')}>
-                                                <Plus className="h-3 w-3 mr-2 text-muted-foreground" /> [TotalInherent]
-                                            </Button>
                                             <Button variant="outline" className="w-full justify-start font-mono text-xs h-8" onClick={() => insertVariable('QuestionnaireScore', 'Questionnaire Score')}>
                                                 <Plus className="h-3 w-3 mr-2 text-muted-foreground" /> [QuestionnaireScore]
                                             </Button>
+                                            <Button variant="outline" className="w-full justify-start font-mono text-xs h-8" onClick={() => insertVariable('InherentRiskScore', 'Inherent Risk Score')}>
+                                                <Plus className="h-3 w-3 mr-2 text-muted-foreground" /> [InherentRiskScore]
+                                            </Button>
                                             <div className="mt-3 p-2 bg-blue-50 rounded text-xs text-blue-700">
-                                                <strong>SumInherentScore</strong>: Sum of all inherent question scores (0-5 each, unanswered = 0)
+                                                <strong>InherentRiskScore</strong>: Standardized Inherent Risk Score (0-10 scale). 
+                                                <br/><strong>QuestionnaireScore</strong>: Normalized score of current assessment (0-1).
                                             </div>
                                         </TabsContent>
 
@@ -537,7 +535,7 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                 </Container>
             )}
 
-            <Container className={embedded ? "p-0" : "pb-8"}>
+            <Container className={embedded ? "p-0 h-full flex flex-col" : "pb-8 h-full flex flex-col"}>
                 {loading ? (
                     <div className="flex-1 flex items-center justify-center min-h-[200px] text-muted-foreground">
                         <Loader2 className="mr-2 h-6 w-6 animate-spin" /> Loading settings...
@@ -716,7 +714,18 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                 </Card>
                             ))}
                             {(!config?.riskFormulas || config?.riskFormulas.length === 0) && (
-                                <div className="text-center p-8 text-muted-foreground border rounded-md border-dashed">No custom formulas created.</div>
+                                <div className="text-center p-12 text-muted-foreground border-2 border-dashed rounded-xl bg-slate-50/50 flex flex-col items-center gap-4">
+                                    <div className="p-3 bg-white rounded-full shadow-sm border border-slate-100">
+                                        <Plus className="h-6 w-6 text-slate-400" />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <p className="font-medium text-slate-900">No risk formulas created</p>
+                                        <p className="text-sm">Create a formula to define custom risk calculation logic.</p>
+                                    </div>
+                                    <Button onClick={createNewFormula} variant="outline" size="sm">
+                                        <Plus className="mr-2 h-4 w-4" /> Create First Formula
+                                    </Button>
+                                </div>
                             )}
                         </TabsContent>
                     </Tabs>
@@ -726,7 +735,7 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
     );
 
     return (
-        <div className={embedded ? "" : "h-full flex flex-col overflow-hidden"}>
+        <div className={cn("flex flex-col", embedded ? "h-full min-h-[400px]" : "h-full overflow-hidden")}>
             {MainContent}
             <ConfirmationModal
                 show={deleteConfirmation.show}

@@ -197,6 +197,7 @@ const AttributeManager: React.FC = () => {
 
     // Form state
     const [formData, setFormData] = useState({
+        key: '',
         name: '',
         description: '',
         responseType: 'Text',
@@ -430,6 +431,7 @@ const AttributeManager: React.FC = () => {
     const openEditAttribute = (attr: CustomAttribute) => {
         setEditingAttribute(attr);
         setFormData({
+            key: attr.key,
             name: attr.name,
             description: attr.description || '',
             responseType: attr.responseType,
@@ -454,6 +456,7 @@ const AttributeManager: React.FC = () => {
     const resetAttributeForm = () => {
         setEditingAttribute(null);
         setFormData({
+            key: '',
             name: '',
             description: '',
             responseType: 'Text',
@@ -785,7 +788,13 @@ const AttributeManager: React.FC = () => {
                             </TabsContent>
 
                             {/* Risk Formulas Tab */}
-                            <TabsContent value="scoring" className="mt-4 h-full flex flex-col">
+                            <TabsContent 
+                                value="scoring" 
+                                forceMount 
+                                className={cn(
+                                    activeTab === 'scoring' ? "mt-4 h-full flex flex-col" : "hidden"
+                                )}
+                            >
                                 <div className="flex-1 overflow-auto">
                                     <ScoringSettings ref={scoringRef} embedded={true} />
                                 </div>
@@ -819,8 +828,31 @@ const AttributeManager: React.FC = () => {
                             <Input
                                 id="name"
                                 value={formData.name}
-                                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                                onChange={(e) => {
+                                    const nextName = e.target.value;
+                                    setFormData(prev => {
+                                        const nextData = { ...prev, name: nextName };
+                                        // Auto-generate key if not edited or empty
+                                        if (!editingAttribute || !prev.key) {
+                                            nextData.key = nextName.trim().toUpperCase().replace(/\s+/g, '_').replace(/[^A-Z0-9_]/g, '');
+                                        }
+                                        return nextData;
+                                    });
+                                }}
                                 placeholder="e.g., Contract Renewal Date"
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="key" className="text-xs font-semibold">Key *</Label>
+                                <span className="text-[10px] text-muted-foreground uppercase">Unique identifier</span>
+                            </div>
+                            <Input
+                                id="key"
+                                value={formData.key}
+                                onChange={(e) => setFormData(prev => ({ ...prev, key: e.target.value.toUpperCase().replace(/\s+/g, '_').replace(/[^A-Z0-9_]/g, '') }))}
+                                placeholder="E.G. CONTRACT_RENEWAL_DATE"
+                                className="font-mono text-xs uppercase"
                             />
                         </div>
                         <div className="grid gap-2">

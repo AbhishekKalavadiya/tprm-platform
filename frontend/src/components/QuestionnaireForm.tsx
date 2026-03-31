@@ -142,7 +142,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
 
                                     {/* Input Controls */}
                                     <div className="w-full">
-                                        {q.type === 'Yes/No' && (
+                                        {(q.type === 'Yes/No' || q.type === 'Yes/No/NA') && (
                                             <div className="flex bg-muted/50 p-1 rounded-md w-fit">
                                                 <button
                                                     onClick={() => isEditable && handleAnswerChange(q.questionId, 'Yes')}
@@ -168,6 +168,20 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
                                                 >
                                                     No
                                                 </button>
+                                                {q.type === 'Yes/No/NA' && (
+                                                    <button
+                                                        onClick={() => isEditable && handleAnswerChange(q.questionId, 'N/A')}
+                                                        disabled={!isEditable}
+                                                        className={cn(
+                                                            "px-4 py-1.5 rounded text-xs font-medium transition-all w-20",
+                                                            answers[q.questionId] === 'N/A' || answers[q.questionId] === 'NA'
+                                                                ? "bg-white shadow text-slate-800 font-semibold"
+                                                                : "text-muted-foreground hover:bg-white/50"
+                                                        )}
+                                                    >
+                                                        N/A
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
 

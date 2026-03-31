@@ -144,7 +144,7 @@ const QuestionnaireDetail: React.FC = () => {
         } else {
             setCurrentQuestion(null);
             setQForm({
-                text: '', type: 'Yes/No', isRequired: true, isScored: true, weight: 1, category: 'General', options: [],
+                text: '', type: questionnaire?.usageType === 'Inherent' ? 'Yes/No/NA' : 'Yes/No', isRequired: true, isScored: true, weight: 1, category: 'General', options: [],
                 conditionalLogic: { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' }
             });
         }
@@ -440,13 +440,22 @@ const QuestionnaireDetail: React.FC = () => {
                                                     <SelectValue placeholder="Select type" />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="Yes/No">Yes / No</SelectItem>
-                                                    <SelectItem value="Free Text">Free Text</SelectItem>
-                                                    <SelectItem value="Single-Select">Single Select</SelectItem>
-                                                    <SelectItem value="Multiple-Select">Multiple Select</SelectItem>
-                                                    <SelectItem value="Numeric">Numeric</SelectItem>
-                                                    <SelectItem value="Date">Date</SelectItem>
-                                                    <SelectItem value="File Upload">File Upload</SelectItem>
+                                                    {questionnaire?.usageType === 'Inherent' ? (
+                                                        <>
+                                                            <SelectItem value="Yes/No/NA">Yes / No / N/A</SelectItem>
+                                                            <SelectItem value="Yes/No">Yes / No (Legacy)</SelectItem>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <SelectItem value="Yes/No">Yes / No</SelectItem>
+                                                            <SelectItem value="Free Text">Free Text</SelectItem>
+                                                            <SelectItem value="Single-Select">Single Select</SelectItem>
+                                                            <SelectItem value="Multiple-Select">Multiple Select</SelectItem>
+                                                            <SelectItem value="Numeric">Numeric</SelectItem>
+                                                            <SelectItem value="Date">Date</SelectItem>
+                                                            <SelectItem value="File Upload">File Upload</SelectItem>
+                                                        </>
+                                                    )}
                                                 </SelectContent>
                                             </Select>
                                         </div>
@@ -506,7 +515,7 @@ const QuestionnaireDetail: React.FC = () => {
 
                                             {qForm.isScored && (
                                                 <div className="space-y-2">
-                                                    <Label htmlFor="weight">Inherent Risk Score (1-5)</Label>
+                                                    <Label htmlFor="weight">Inherent Risk Score (1-10)</Label>
                                                     <Select
                                                         value={qForm.weight.toString()}
                                                         onValueChange={(val) => setQForm({ ...qForm, weight: parseInt(val) })}
@@ -515,36 +524,13 @@ const QuestionnaireDetail: React.FC = () => {
                                                             <SelectValue placeholder="Select Risk Score" />
                                                         </SelectTrigger>
                                                         <SelectContent>
-                                                            <SelectItem value="1">
-                                                                <div className="flex items-center gap-2">
-                                                                    <div className="w-3 h-3 rounded-full bg-emerald-500 border border-emerald-600"></div>
-                                                                    <span>1 - Low</span>
-                                                                </div>
-                                                            </SelectItem>
-                                                            <SelectItem value="2">
-                                                                <div className="flex items-center gap-2">
-                                                                    <div className="w-3 h-3 rounded-full bg-yellow-400 border border-yellow-500"></div>
-                                                                    <span>2 - Medium</span>
-                                                                </div>
-                                                            </SelectItem>
-                                                            <SelectItem value="3">
-                                                                <div className="flex items-center gap-2">
-                                                                    <div className="w-3 h-3 rounded-full bg-orange-400 border border-orange-500"></div>
-                                                                    <span>3 - High</span>
-                                                                </div>
-                                                            </SelectItem>
-                                                            <SelectItem value="4">
-                                                                <div className="flex items-center gap-2">
-                                                                    <div className="w-3 h-3 rounded-full bg-red-500 border border-red-600"></div>
-                                                                    <span>4 - Very High</span>
-                                                                </div>
-                                                            </SelectItem>
-                                                            <SelectItem value="5">
-                                                                <div className="flex items-center gap-2">
-                                                                    <div className="w-3 h-3 rounded-full bg-red-900 border border-red-950"></div>
-                                                                    <span>5 - Critical</span>
-                                                                </div>
-                                                            </SelectItem>
+                                                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => (
+                                                                <SelectItem key={w} value={w.toString()}>
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span>{w} {w <= 3 ? '- Low' : w <= 5 ? '- Medium' : w <= 7 ? '- High' : '- Critical'}</span>
+                                                                    </div>
+                                                                </SelectItem>
+                                                            ))}
                                                         </SelectContent>
                                                     </Select>
                                                 </div>

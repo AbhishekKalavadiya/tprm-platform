@@ -190,7 +190,7 @@ export interface QuestionOption {
 export interface Question {
     questionId: string;
     text: string;
-    type: 'Text' | 'Yes/No' | 'Multiple Choice' | 'Select' | 'Multiple-Select' | 'Date' | 'File Upload' | 'Free Text' | 'Single-Select' | 'Numeric';
+    type: 'Text' | 'Yes/No' | 'Yes/No/NA' | 'Multiple Choice' | 'Select' | 'Multiple-Select' | 'Date' | 'File Upload' | 'Free Text' | 'Single-Select' | 'Numeric';
     options?: QuestionOption[];
     required?: boolean;
     isRequired?: boolean;

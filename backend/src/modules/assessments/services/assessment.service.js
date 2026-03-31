@@ -367,7 +367,8 @@ class AssessmentService {
         // Calculate Assessment Score (Overall Score)
         const questionnaire = await this.db.model('Questionnaire').findById(assessment.questionnaireId);
         if (questionnaire) {
-            assessment.riskScore = this.calculateRiskScore(assessment, questionnaire);
+            // Using the model method which handles Inherent dependency and Custom Formulas
+            await assessment.calculateRiskScore();
         }
 
         await assessment.save();
@@ -379,37 +380,11 @@ class AssessmentService {
     }
 
     /**
-     * Calculates a 0-100 risk score based on weighted answers.
-     * Higher score = Better (Lower Risk).
+     * @deprecated Use assessment.calculateRiskScore() instance method instead.
      */
     calculateRiskScore(assessment, questionnaire) {
-        if (!questionnaire.questions || questionnaire.questions.length === 0) return 0;
-
-        let totalWeight = 0;
-        let weightedScore = 0;
-
-        questionnaire.questions.forEach(q => {
-            const resp = assessment.responses.find(r => r.questionId === q.questionId);
-            const weight = q.weight || 1;
-            totalWeight += weight;
-
-            if (resp) {
-                const ans = resp.answer;
-                // Simple scoring logic: 
-                // 'Yes' = 1 (Best), 'No' = 0 (Risk), 'N/A' = Ignore weight
-                if (ans === 'Yes' || ans === true) {
-                    weightedScore += weight;
-                } else if (ans === 'N/A' || ans === 'Partial') {
-                    // Partial gets half weight, N/A removes from denominator
-                    if (ans === 'Partial') weightedScore += (weight * 0.5);
-                    else totalWeight -= weight; 
-                }
-                // 'No' adds 0 to weightedScore
-            }
-        });
-
-        if (totalWeight <= 0) return 100;
-        return Math.round((weightedScore / totalWeight) * 100);
+        // Keeping this as a internal utility for pure previews if needed, but the model is truth
+        return 0; // Or better, just point to Assessment.js logic if possible
     }
 
     /**

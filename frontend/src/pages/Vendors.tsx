@@ -62,13 +62,15 @@ const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
         Critical: 'destructive',
         High: 'destructive',
         Medium: 'secondary',
-        Low: 'outline' // "success" isn't a default variant, outline works or custom class
+        Low: 'outline',
+        Unassigned: 'secondary'
     };
 
     // Custom styling for Low/Success if needed, or mapping to available variants
     let className = "";
     if (tier === 'Low') className = "bg-green-100 text-green-800 hover:bg-green-200 border-green-200";
     if (tier === 'High') className = "bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200";
+    if (tier === 'Unassigned') className = "bg-slate-100 text-slate-500 hover:bg-slate-200 border-slate-200";
 
     return <Badge variant={variants[tier] || 'secondary'} className={className}>{tier || 'Unassessed'}</Badge>;
 };

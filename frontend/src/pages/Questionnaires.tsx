@@ -329,13 +329,13 @@ const Questionnaires: React.FC = () => {
     const downloadSample = () => {
         const headers = ['Question Text', 'Type', 'Required', 'Is Scored', 'Category', 'Weight', 'Options', 'Help Text'];
         const sampleRows = [
-            ['Do you have a documented Information Security Policy?', 'Yes/No', 'Yes', 'Yes', 'Governance', '3', '', 'Upload policy document if available'],
-            ['What encryption standards do you use for data at rest?', 'Free Text', 'Yes', 'No', 'Data Protection', '2', '', 'e.g., AES-256, RSA-2048'],
-            ['Select all applicable compliance certifications', 'Multiple-Select', 'No', 'Yes', 'Compliance', '1', 'SOC2, ISO27001, PCI-DSS, HIPAA, GDPR', 'Select all that your organization holds'],
-            ['What is your primary data center location?', 'Single-Select', 'Yes', 'Yes', 'Infrastructure', '2', 'US, EU, Asia, Australia, Other', 'Primary location where customer data is stored'],
-            ['When was your last security audit conducted?', 'Date', 'No', 'No', 'Audit', '1', '', 'Enter date of most recent third-party audit'],
-            ['How many full-time security staff do you employ?', 'Numeric', 'No', 'Yes', 'Staffing', '1', '', 'Include only dedicated security personnel'],
-            ['Upload your SOC2 Report', 'File Upload', 'No', 'No', 'Documents', '1', '', 'Type I or Type II accepted'],
+            // Instructions/Inherent Rules
+            ['IMPORTANT: For Inherent Risk usageType, Type must be strictly "Yes/No/NA" and Weight must be "1-10"', 'Instruction', '-', '-', '-', '-', '-', 'Do not delete headers'],
+            ['Do you have a documented Information Security Policy?', 'Yes/No', 'Yes', 'Yes', 'Governance', '3', '', 'Standard Vendor Question'],
+            ['Does the vendor have access to Sensitive PII?', 'Yes/No/NA', 'Yes', 'Yes', 'Data Privacy', '9', '', 'Strict Inherent Risk Question'],
+            ['What encryption standards do you use for data at rest?', 'Free Text', 'Yes', 'No', 'Data Protection', '2', '', 'Standard Vendor Question (NOT FOR INHERENT)'],
+            ['Does the vendor host data outside the US/EU?', 'Yes/No/NA', 'Yes', 'Yes', 'Geography', '5', '', 'Strict Inherent Risk Question'],
+            ['Select all applicable compliance certifications', 'Multiple-Select', 'No', 'Yes', 'Compliance', '1', 'SOC2, ISO27001, PCI-DSS', 'Standard Vendor Question'],
         ];
 
         const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);

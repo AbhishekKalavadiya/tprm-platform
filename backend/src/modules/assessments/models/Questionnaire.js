@@ -11,7 +11,7 @@ const mongoose = require('mongoose');
 const QuestionSchema = new mongoose.Schema({
     questionId: { type: String, required: true },
     text: { type: String, required: true, maxlength: 2000 },
-    type: { type: String, enum: ['Yes/No', 'Single-Select', 'Multiple-Select', 'Free Text', 'Text', 'Numeric', 'Date', 'File Upload'], required: true },
+    type: { type: String, enum: ['Yes/No', 'Yes/No/NA', 'Single-Select', 'Multiple-Select', 'Free Text', 'Text', 'Numeric', 'Date', 'File Upload'], required: true },
     options: [{ value: String, label: String, score: Number, riskLevelId: String }],
     isRequired: { type: Boolean, default: true },
     isScored: { type: Boolean, default: true },

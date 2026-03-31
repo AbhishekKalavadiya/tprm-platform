@@ -312,25 +312,25 @@ const INHERENT_RISK = {
     usageType: 'Inherent',
     estimatedTime: 15,
     questions: [
-        { questionId: 'IR_DS_01', text: 'Will this vendor have access to Personally Identifiable Information (PII)?', type: 'Yes/No', isRequired: true, category: 'Data Sensitivity', weight: 5, helpText: 'Names, addresses, SSN, email, phone numbers' },
-        { questionId: 'IR_DS_02', text: 'Will this vendor process or store Protected Health Information (PHI)?', type: 'Yes/No', isRequired: true, category: 'Data Sensitivity', weight: 5 },
-        { questionId: 'IR_DS_03', text: 'Will this vendor have access to payment card data (PCI)?', type: 'Yes/No', isRequired: true, category: 'Data Sensitivity', weight: 5 },
-        { questionId: 'IR_DS_04', text: 'Will this vendor have access to financial or banking data?', type: 'Yes/No', isRequired: true, category: 'Data Sensitivity', weight: 5 },
-        { questionId: 'IR_DS_05', text: 'How many records will the vendor access?', type: 'Single-Select', options: [{ label: '< 1,000', value: 'low', score: 1 }, { label: '1,000 - 100,000', value: 'medium', score: 3 }, { label: '100,000 - 1M', value: 'high', score: 7 }, { label: '> 1M', value: 'critical', score: 10 }], isRequired: true, category: 'Data Sensitivity', weight: 4 },
+        { questionId: 'IR_DS_01', text: 'Will this vendor have access to Personally Identifiable Information (PII)?', type: 'Yes/No/NA', isRequired: true, category: 'Data Sensitivity', weight: 8, helpText: 'Names, addresses, SSN, email, phone numbers' },
+        { questionId: 'IR_DS_02', text: 'Will this vendor process or store Protected Health Information (PHI)?', type: 'Yes/No/NA', isRequired: true, category: 'Data Sensitivity', weight: 10 },
+        { questionId: 'IR_DS_03', text: 'Will this vendor have access to payment card data (PCI)?', type: 'Yes/No/NA', isRequired: true, category: 'Data Sensitivity', weight: 10 },
+        { questionId: 'IR_DS_04', text: 'Will this vendor have access to financial or banking data?', type: 'Yes/No/NA', isRequired: true, category: 'Data Sensitivity', weight: 8 },
+        { questionId: 'IR_DS_05', text: 'Will this vendor handle more than 100,000 records?', type: 'Yes/No/NA', isRequired: true, category: 'Data Sensitivity', weight: 7 },
 
-        { questionId: 'IR_CR_01', text: 'Is this vendor critical to business operations?', type: 'Yes/No', isRequired: true, category: 'Criticality', weight: 5, helpText: 'Would failure cause significant business disruption?' },
-        { questionId: 'IR_CR_02', text: 'Is there an alternative vendor available?', type: 'Yes/No', isRequired: true, category: 'Criticality', weight: 3 },
-        { questionId: 'IR_CR_03', text: 'What is the maximum tolerable downtime for this service?', type: 'Single-Select', options: [{ label: '< 1 hour', value: 'critical', score: 10 }, { label: '1-4 hours', value: 'high', score: 7 }, { label: '4-24 hours', value: 'medium', score: 3 }, { label: '> 24 hours', value: 'low', score: 1 }], isRequired: true, category: 'Criticality', weight: 4 },
+        { questionId: 'IR_CR_01', text: 'Is this vendor critical to business operations?', type: 'Yes/No/NA', isRequired: true, category: 'Criticality', weight: 10, helpText: 'Would failure cause significant business disruption?' },
+        { questionId: 'IR_CR_02', text: 'Is this vendor a sole source provider (no alternatives)?', type: 'Yes/No/NA', isRequired: true, category: 'Criticality', weight: 6 },
+        { questionId: 'IR_CR_03', text: 'Is the required Recovery Time Objective (RTO) less than 4 hours?', type: 'Yes/No/NA', isRequired: true, category: 'Criticality', weight: 8 },
 
-        { questionId: 'IR_AC_01', text: 'Will this vendor have access to internal production systems?', type: 'Yes/No', isRequired: true, category: 'Access Level', weight: 5 },
-        { questionId: 'IR_AC_02', text: 'Will this vendor have access to intellectual property?', type: 'Yes/No', isRequired: true, category: 'Access Level', weight: 5 },
-        { questionId: 'IR_AC_03', text: 'Will this vendor have physical access to facilities?', type: 'Yes/No', isRequired: true, category: 'Access Level', weight: 3 },
-        { questionId: 'IR_AC_04', text: 'What level of system access will be provided?', type: 'Single-Select', options: [{ label: 'No access', value: 'none', score: 0 }, { label: 'Read-only', value: 'read', score: 2 }, { label: 'Read/Write', value: 'write', score: 5 }, { label: 'Admin/Root', value: 'admin', score: 10 }], isRequired: true, category: 'Access Level', weight: 5 },
+        { questionId: 'IR_AC_01', text: 'Will this vendor have access to internal production systems?', type: 'Yes/No/NA', isRequired: true, category: 'Access Level', weight: 10 },
+        { questionId: 'IR_AC_02', text: 'Will this vendor have access to critical intellectual property?', type: 'Yes/No/NA', isRequired: true, category: 'Access Level', weight: 9 },
+        { questionId: 'IR_AC_03', text: 'Will this vendor have physical access to data center facilities?', type: 'Yes/No/NA', isRequired: true, category: 'Access Level', weight: 5 },
+        { questionId: 'IR_AC_04', text: 'Will the vendor be provided with administrative/root privileges?', type: 'Yes/No/NA', isRequired: true, category: 'Access Level', weight: 10 },
 
-        { questionId: 'IR_FI_01', text: 'What is the estimated annual spend with this vendor?', type: 'Single-Select', options: [{ label: '< $10,000', value: 'low', score: 1 }, { label: '$10,000 - $100,000', value: 'medium', score: 3 }, { label: '$100,000 - $1M', value: 'high', score: 7 }, { label: '> $1M', value: 'critical', score: 10 }], isRequired: true, category: 'Financial', weight: 3 },
+        { questionId: 'IR_FI_01', text: 'Is the estimated annual spend with this vendor greater than $100,000?', type: 'Yes/No/NA', isRequired: true, category: 'Financial', weight: 5 },
 
-        { questionId: 'IR_REG_01', text: 'Is this vendor subject to regulatory requirements?', type: 'Multiple-Select', options: [{ label: 'HIPAA', value: 'hipaa' }, { label: 'PCI DSS', value: 'pci' }, { label: 'SOX', value: 'sox' }, { label: 'GDPR', value: 'gdpr' }, { label: 'CCPA', value: 'ccpa' }, { label: 'None', value: 'none' }], isRequired: true, category: 'Regulatory', weight: 4 },
-        { questionId: 'IR_REG_02', text: 'Where is the vendor headquartered?', type: 'Single-Select', options: [{ label: 'United States', value: 'us' }, { label: 'European Union', value: 'eu' }, { label: 'UK', value: 'uk' }, { label: 'Canada', value: 'ca' }, { label: 'Other', value: 'other' }], isRequired: true, category: 'Regulatory', weight: 2 }
+        { questionId: 'IR_REG_01', text: 'Is the vendor subject to HIPAA or PCI-DSS regulatory requirements?', type: 'Yes/No/NA', isRequired: true, category: 'Regulatory', weight: 7 },
+        { questionId: 'IR_REG_02', text: 'Is the vendor headquartered outside of the United States/EU?', type: 'Yes/No/NA', isRequired: true, category: 'Regulatory', weight: 4 }
     ],
     categories: [
         { name: 'Data Sensitivity', order: 1, description: 'Type and volume of data accessed' },
