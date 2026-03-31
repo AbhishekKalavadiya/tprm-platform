@@ -266,6 +266,14 @@ if (!process.env.VERCEL) {
     } catch (err) {
         console.warn('⚠️ Assessment Reminder Service initialization skipped:', err.message);
     }
+
+    // Reassessment Cron
+    try {
+        const startReassessmentCron = require('./src/modules/assessments/services/reassessmentCron');
+        startReassessmentCron();
+    } catch (err) {
+        console.warn('⚠️ Reassessment Cron initialization skipped:', err.message);
+    }
 } else {
     console.log('ℹ️ Running on Vercel: Background schedulers disabled.');
 }
