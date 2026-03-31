@@ -291,6 +291,59 @@ router.post('/:id/onboarding', async (req, res) => {
     }
 });
 
+/**
+ * POST /api/vendors/:id/reassess
+ * Manually trigger a reassessment for an active vendor.
+ * Only Risk Managers and Admins can trigger this.
+ */
+router.post('/:id/reassess', RequirePermission('vendors_manage'), async (req, res) => {
+    try {
+        const ReassessmentService = require('../../assessments/services/reassessment.service');
+        const reassessmentService = new ReassessmentService(req.db);
+
+        const { reassessment_date, immediate } = req.body;
+
+        if (immediate) {
+            const result = await reassessmentService.triggerReassessment(
+                req.params.id,
+                req.user._id,
+                { immediate: true }
+            );
+            return res.status(200).json({
+                success: true,
+                message: 'Reassessment triggered immediately',
+                data: result
+            });
+        }
+
+        if (!reassessment_date) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide a reassessment_date or set immediate: true'
+            });
+        }
+
+        // Schedule for a future date (just set the date, cron will trigger it)
+        const VendorService = require('../services/vendor.service');
+        const service = new VendorService(req.db);
+        const vendor = await service.getById(req.params.id);
+
+        if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        vendor.next_reassessment_due = new Date(reassessment_date);
+        vendor.lastActivityDate = new Date();
+        await vendor.save();
+
+        res.status(200).json({
+            success: true,
+            message: `Reassessment scheduled for ${new Date(reassessment_date).toLocaleDateString()}`,
+            data: { vendor }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 router.get('/:id/risk-breakdown', RequirePermission('vendors_view'), async (req, res) => {
     try {
         const RiskService = require('../../risk_engine/services/risk.service');
