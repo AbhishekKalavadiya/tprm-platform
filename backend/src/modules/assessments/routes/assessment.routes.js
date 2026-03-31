@@ -244,8 +244,8 @@ router.put('/:id/review-save', RequirePermission('assessments_manage'), async (r
 router.put('/:id/approve-decision', RequirePermission('approve_risks'), async (req, res) => {
     try {
         const service = new AssessmentService(req.db);
-        const { decision, notes } = req.body; // decision: 'Approved', 'Approved with Conditions', 'Rejected'
-        const result = await service.approveAssessment(req.params.id, decision, notes, req.user._id);
+        const { decision, notes, reassessment_date } = req.body; // decision: 'Approved', 'Approved with Conditions', 'Rejected'
+        const result = await service.approveAssessment(req.params.id, decision, notes, req.user._id, reassessment_date);
         res.status(200).json({ success: true, message: `Assessment ${decision}`, data: result });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

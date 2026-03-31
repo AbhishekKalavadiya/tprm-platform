@@ -448,7 +448,7 @@ class AssessmentService {
      * Final Approval Workflow (Admin Only)
      * Outcomes: Approve, Approve with Conditions, Reject
      */
-    async approveAssessment(id, decision, notes, userId) {
+    async approveAssessment(id, decision, notes, userId, reassessmentDate) {
         const assessment = await this.Assessment.findById(id).populate('vendorId');
         if (!assessment) throw new Error('Assessment not found');
 
@@ -556,6 +556,21 @@ class AssessmentService {
             } catch (e) {
                 console.warn('[AssessmentService] Vendor state transition warning:', e.message);
                 // Don't fail the API call just because state machine might have restrictions
+            }
+        }
+
+        // Set or update reassessment date from admin decision
+        if (reassessmentDate && ['Approved', 'Approved with Conditions'].includes(decision)) {
+            try {
+                const Vendor = this.db.model('Vendor');
+                const vendorDoc = await Vendor.findById(assessment.vendorId._id || assessment.vendorId);
+                if (vendorDoc) {
+                    vendorDoc.next_reassessment_due = new Date(reassessmentDate);
+                    vendorDoc.lastActivityDate = new Date();
+                    await vendorDoc.save();
+                }
+            } catch (err) {
+                console.error('[AssessmentService] Failed to set reassessment date:', err.message);
             }
         }
 
