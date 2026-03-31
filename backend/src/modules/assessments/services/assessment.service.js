@@ -371,6 +371,17 @@ class AssessmentService {
             await assessment.calculateRiskScore();
         }
 
+        // Save reassessment date suggestion if provided by assessor
+        if (ratingData.reassessment_date) {
+            const Vendor = this.db.model('Vendor');
+            const vendor = await Vendor.findById(assessment.vendorId);
+            if (vendor) {
+                vendor.next_reassessment_due = new Date(ratingData.reassessment_date);
+                vendor.lastActivityDate = new Date();
+                await vendor.save();
+            }
+        }
+
         await assessment.save();
 
         // Auto-Trigger Approval Workflow Notifications
