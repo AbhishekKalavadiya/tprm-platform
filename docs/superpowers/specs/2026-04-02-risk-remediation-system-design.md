@@ -40,12 +40,12 @@ This design covers:
 **FR-1:** System shall support a linear remediation workflow with conditional escalation
 **FR-2:** Remediation plans shall be creatable by Risk Manager, Assessor, and Administrator
 **FR-3:** Remediation plans shall require approval from both Business Owner and Risk Manager
-**FR-4:** Remediation validation shall be performed by designated validator (Administrator or Risk Manager)
+**FR-4:** Remediation validation shall be performed by designated validator (Administrator or Risk Manager) before final approval
 **FR-5:** Risk closure shall require approval from both Business Owner and Risk Manager
 **FR-6:** System shall support approval override in urgent situations with required justification
 **FR-7:** System shall provide pre-built remediation templates for common risks
 **FR-8:** Vendors shall be able to upload evidence during remediation
-**FR-9:** Business Owner shall be able to validate evidence
+**FR-9:** Evidence validation shall be performed by Administrator or Risk Manager (BO reviews but does not officially validate)
 **FR-10:** Both Vendor and Business Owner shall be able to edit/delete evidence
 **FR-11:** System shall send automated reminders before SLA deadlines
 **FR-12:** System shall automatically escalate risks to Business Manager when SLA deadline passes
@@ -400,6 +400,11 @@ remediationDeadline: {
   index: true
 },
 
+businessManagerId: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: 'User'
+},
+
 slaConfig: {
   riskLevel: {
     type: String,
@@ -531,15 +536,43 @@ currentStatus: {
     // NEW REMEDIATION STATES
     'Awaiting Remediation Plan',
     'Remediation Plan Review',
+    'Remediation In Progress',
     'Escalated',
-    'Remediation Rejected'
+    'Awaiting Validation',
+    'Pending Validation'
   ],
   default: 'Identified',
   index: true
 }
 ```
 
-### 4.5 Updated Model: User
+**State Clarifications:**
+- "Remediation Rejected" was removed from final enum (kept for backward compatibility if needed)
+- "Awaiting Vendor Response" is used for evidence upload (vendor responds to risk)
+- "Remediation In Progress" replaces "In Remediation" to be more specific
+- "Awaiting Validation" = Vendor has submitted evidence, waiting for Admin/RM validation
+- "Pending Validation" = Evidence validated, waiting for BO+RM final approval
+- Validation is separate from final approval (two-step process)
+
+### 4.5 Business Manager Assignment Mechanism
+
+**Assignment Process:**
+
+1. **Initial Assignment:** When risk enters "Remediation In Progress" state, if Business Manager field is empty, Risk Manager can assign a Business Manager
+2. **Manual Reassignment:** Risk Manager/Admin can change Business Manager at any time during remediation
+3. **Auto-assignment (Optional):** Can be enabled per tenant to auto-assign based on risk category/type mapping
+4. **Escalation Context:** Business Manager only receives notifications for risks they are assigned to
+
+**Assignment Fields on Risk Model:**
+- `businessManagerId` (ObjectId reference to User)
+- Assigned by Risk Manager/Admin during risk creation or plan approval
+
+**Assignment UI:**
+- Business Manager dropdown in remediation plan form
+- "Assign Business Manager" button available when risk in "Remediation In Progress" state
+- Display current Business Manager name on risk detail page
+
+### 4.6 Updated Model: User
 
 **Location:** `backend/src/modules/access_control/models/User.js` (add to existing schema)
 
@@ -800,6 +833,57 @@ remediationSLA: {
 | PUT | `/` | Update SLA configuration | `admin` |
 | POST | `/test` | Send test reminders | `admin` |
 
+### 5.6 API Error Response Format
+
+**Standard Error Response Structure:**
+
+```javascript
+{
+  "success": false,
+  "error": {
+    "code": "RISK_NOT_FOUND",
+    "message": "Risk with specified ID does not exist",
+    "details": {
+      "riskId": "string"
+    }
+  }
+}
+```
+
+**Common Error Codes:**
+
+| Code | HTTP Status | Description |
+|------|-------------|-------------|
+| RISK_NOT_FOUND | 404 | Risk does not exist or access denied |
+| INVALID_STATE_TRANSITION | 400 | Cannot transition from current state to requested state |
+| PERMISSION_DENIED | 403 | User lacks required permission |
+| VALIDATION_FAILED | 400 | Request validation failed (e.g., missing required fields) |
+| FILE_TOO_LARGE | 413 | Uploaded file exceeds size limit |
+| INVALID_FILE_TYPE | 400 | File type not allowed |
+| SLA_CONFIG_INVALID | 400 | SLA configuration invalid |
+| APPROVAL_OVERRIDE_REJECTED | 400 | Override reason too short (< 50 chars) |
+| DUPLICATE_RESOURCE | 409 | Resource already exists |
+| RATE_LIMIT_EXCEEDED | 429 | Too many requests |
+
+**Success Response Format:**
+
+```javascript
+{
+  "success": true,
+  "data": {
+    // Response data varies by endpoint
+  }
+}
+```
+
+**Base Path:** `/api/admin/remediation-sla`
+
+| Method | Endpoint | Description | Permissions |
+|---------|-----------|-------------|--------------|
+| GET | `/` | Get current SLA configuration | `admin` |
+| PUT | `/` | Update SLA configuration | `admin` |
+| POST | `/test` | Send test reminders | `admin` |
+
 ---
 
 ## 6. UI Components
@@ -902,7 +986,81 @@ remediationSLA: {
 
 ---
 
-## 7. Notification System
+## 7. Email Service Configuration
+
+### 7.1 Environment Variables
+
+**Required for Email Sending:**
+
+```bash
+# Email Service Provider (choose one)
+EMAIL_SERVICE=nodemailer        # or sendgrid, ses, mailgun
+
+# SMTP Configuration (for nodemailer)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=true
+SMTP_USER=your-email@gmail.com
+SMTP_PASS=your-app-password
+
+# SendGrid Configuration (if using sendgrid)
+SENDGRID_API_KEY=SG.xxxxxxxx
+SENDGRID_FROM=noreply@yourdomain.com
+
+# AWS SES Configuration (if using SES)
+AWS_ACCESS_KEY_ID=AKIAXXXXX
+AWS_SECRET_ACCESS_KEY=xxxxxxxxxxxx
+AWS_REGION=us-east-1
+SES_FROM=noreply@yourdomain.com
+
+# Email Templates Directory
+EMAIL_TEMPLATES_DIR=backend/src/modules/risks/templates
+```
+
+### 7.2 Email Service Implementation
+
+**Location:** `backend/src/shared/services/emailService.js`
+
+```javascript
+const sendEmail = async (to, subject, htmlBody, textBody) => {
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: process.env.SMTP_SECURE,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS
+    }
+  });
+
+  await transporter.sendMail({
+    from: process.env.SMTP_USER,
+    to,
+    subject,
+    html: htmlBody,
+    text: textBody
+  });
+};
+```
+
+### 7.3 Template Rendering
+
+**Use Handlebars or EJS for dynamic content:**
+
+```javascript
+const renderTemplate = (templateName, data) => {
+  const template = fs.readFileSync(
+    `${process.env.EMAIL_TEMPLATES_DIR}/${templateName}.hbs`,
+    'utf-8'
+  );
+  const compiledTemplate = Handlebars.compile(template);
+  return compiledTemplate(data);
+};
+```
+
+---
+
+## 8. Notification System
 
 ### 7.1 Notification Types
 
@@ -1140,15 +1298,15 @@ class FileStorageService {
     this.storageType = process.env.FILE_STORAGE_TYPE || 'local'; // 'local' or 's3'
   }
 
-  async uploadFile(file, riskId, userId) {
+  async uploadFile(file, riskId, userId, tenantId) {
     if (this.storageType === 's3') {
-      return this.uploadToS3(file, riskId, userId);
+      return this.uploadToS3(file, riskId, userId, tenantId);
     } else {
-      return this.uploadToLocal(file, riskId, userId);
+      return this.uploadToLocal(file, riskId, userId, tenantId);
     }
   }
 
-  async uploadToS3(file, riskId, userId) {
+  async uploadToS3(file, riskId, userId, tenantId) {
     const s3 = new AWS.S3();
     const key = `tenants/${tenantId}/risks/${riskId}/evidence/${file.originalname}`;
 
@@ -1162,7 +1320,7 @@ class FileStorageService {
     return `https://${process.env.S3_BUCKET}.s3.amazonaws.com/${key}`;
   }
 
-  async uploadToLocal(file, riskId, userId) {
+  async uploadToLocal(file, riskId, userId, tenantId) {
     const uploadPath = `uploads/tenants/${tenantId}/risks/${riskId}/evidence/`;
     const filePath = path.join(uploadPath, file.originalname);
 
