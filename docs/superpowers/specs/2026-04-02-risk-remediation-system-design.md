@@ -553,6 +553,7 @@ currentStatus: {
 - "Awaiting Validation" = Vendor has submitted evidence, waiting for Admin/RM validation
 - "Pending Validation" = Evidence validated, waiting for BO+RM final approval
 - Validation is separate from final approval (two-step process)
+- Validation Rejection: When Admin/RM rejects evidence, status returns to "Remediation In Progress" for vendor to submit additional evidence
 
 ### 4.5 Business Manager Assignment Mechanism
 
@@ -988,6 +989,86 @@ remediationSLA: {
 
 ---
 
+## 7. Notification System
+
+### 7.1 Notification Types
+
+| Type | Trigger | Recipients |
+|-------|----------|------------|
+| `plan_approval_required` | Plan submitted for review | Business Owner, Risk Manager |
+| `plan_approved` | Plan approved by both | Risk Manager/Assessor/Admin (creator), Vendor |
+| `plan_rejected` | Plan rejected | Risk Manager/Assessor/Admin (creator) |
+| `sla_reminder` | Reminder deadline reached | Vendor |
+| `escalation_bm` | Risk escalated to Business Manager | Business Manager |
+| `escalation_vendor` | Risk escalated to Business Manager | Vendor, Business Owner |
+| `evidence_uploaded` | New evidence uploaded | Business Owner |
+| `validation_requested` | Ready for validation | Admin, Risk Manager |
+| `final_approval_required` | Ready for final approval | Business Owner, Risk Manager |
+| `risk_resolved` | Risk closed | All stakeholders |
+| `override_used` | Approval override used | Risk Manager, Administrator (auditors) |
+
+### 7.2 Email Templates
+
+**Location:** `backend/src/modules/risks/templates/email-templates.js`
+
+**Templates to implement:**
+1. Plan Review Required
+2. Plan Approved
+3. Plan Rejected
+4. SLA Reminder (3 days, 1 day, etc.)
+5. Escalation to Business Manager
+6. Escalation to Vendor
+7. Evidence Uploaded
+8. Validation Requested
+9. Final Approval Required
+10. Risk Resolved
+11. Approval Override Used
+
+### 7.3 In-App Notification Model
+
+**Location:** `backend/src/modules/risks/models/Notification.js` (new)
+
+```javascript
+const NotificationSchema = new mongoose.Schema({
+  notificationId: String,
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+    index: true
+  },
+  type: {
+    type: String,
+    required: true,
+    enum: ['plan_approval_required', 'plan_approved', 'plan_rejected',
+            'sla_reminder', 'escalation_bm', 'escalation_vendor',
+            'evidence_uploaded', 'validation_requested', 'final_approval_required',
+            'risk_resolved', 'override_used']
+  },
+  riskId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Risk'
+  },
+  riskTitle: String,
+  message: String,
+  actionUrl: String,
+  read: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+    index: true
+  }
+}, { timestamps: false });
+
+NotificationSchema.index({ userId: 1, read: 1, createdAt: -1 });
+```
+
+---
+
 ## 8. Email Service Configuration
 
 ### 7.1 Environment Variables
@@ -1265,6 +1346,11 @@ const escalateRisk = async (risk, tenant) => {
   });
 
   // Notify Business Manager
+  if (!risk.businessManagerId) {
+    console.error(`No Business Manager assigned to risk ${risk.riskId}, skipping escalation notification`);
+    return;
+  }
+  
   await sendNotification({
     type: 'escalation_bm',
     userId: risk.businessManagerId,
@@ -1780,7 +1866,7 @@ module.exports = async (db) => {
 | Remediation In Progress | Awaiting Validation | Vendor submits evidence | Vendor |
 | Awaiting Validation | Pending Validation | Validated by Admin/RM | Admin/RM |
 | Pending Validation | Resolved | BO + RM approve | BO, RM |
-| Pending Validation | Awaiting Validation | Rejected (needs more evidence) | BO, RM |
+| Pending Validation | Awaiting Validation | Rejected (needs more evidence) | Admin, RM |
 | Pending Validation | Resolved | Override (with reason) | RM/Admin |
 
 ---
