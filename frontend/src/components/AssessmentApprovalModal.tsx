@@ -13,7 +13,7 @@ import { Textarea } from './ui/textarea';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
-import { AlertCircle, CheckCircle, XCircle, AlertTriangle, Shield, FileText, Activity } from 'lucide-react';
+import { AlertCircle, CheckCircle, XCircle, AlertTriangle, Shield, FileText, Activity, RefreshCw } from 'lucide-react';
 import { Assessment } from '../types';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -30,7 +30,7 @@ interface AssessmentApprovalModalProps {
     isOpen: boolean;
     onClose: () => void;
     assessment: Assessment;
-    onDecision: (decision: 'Approved' | 'Approved with Conditions' | 'Rejected', notes: string) => Promise<void>;
+    onDecision: (decision: 'Approved' | 'Approved with Conditions' | 'Rejected', notes: string, reassessmentDate?: string | null) => Promise<void>;
 }
 
 export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = ({
@@ -45,16 +45,29 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
     const [notes, setNotes] = useState('');
     const [riskStats, setRiskStats] = useState<any>(null);
     const [action, setAction] = useState<'Approve' | 'Condition' | 'Reject' | null>(null);
+    const [reassessmentDate, setReassessmentDate] = useState('');
 
-    // Fetch Risk Stats on open
+    // Fetch Risk Stats and vendor reassessment date on open
     useEffect(() => {
         if (isOpen && assessment?._id) {
             fetchRiskStats();
+            // Fetch existing reassessment date from vendor
+            const vendorId = typeof assessment.vendorId === 'object'
+                ? (assessment.vendorId as any)._id
+                : assessment.vendorId;
+            if (vendorId) {
+                api.get(`/vendors/${vendorId}`).then(res => {
+                    const v = res.data?.data?.vendor;
+                    if (v?.next_reassessment_due) {
+                        setReassessmentDate(new Date(v.next_reassessment_due).toISOString().split('T')[0]);
+                    }
+                }).catch(() => {});
+            }
         } else {
-            // Reset state on close/change
             setNotes('');
             setAction(null);
             setRiskStats(null);
+            setReassessmentDate('');
         }
     }, [isOpen, assessment]);
 
@@ -97,7 +110,7 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
             }
 
             // @ts-ignore
-            await onDecision(decision, notes);
+            await onDecision(decision, notes, reassessmentDate || null);
             onClose();
         } catch (err) {
             // Error handling done in parent usually, but just in case
@@ -232,6 +245,37 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                             ) : (
                                 <p className="text-sm text-muted-foreground">No risk data available.</p>
                             )}
+                        </div>
+
+                        <Separator />
+
+                        {/* Reassessment Scheduling */}
+                        <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                            <TypographyH4 className="mb-2 text-base flex items-center gap-2 text-blue-900">
+                                <RefreshCw className="h-4 w-4" /> Reassessment Schedule
+                            </TypographyH4>
+                            <TypographyMuted className="text-xs mb-3">
+                                Set a future date for vendor reassessment. If the assessor already suggested a date, it is pre-filled below.
+                            </TypographyMuted>
+                            <div className="flex items-center gap-3">
+                                <input
+                                    type="date"
+                                    value={reassessmentDate}
+                                    onChange={(e) => setReassessmentDate(e.target.value)}
+                                    min={new Date().toISOString().split('T')[0]}
+                                    className="flex h-9 w-full max-w-[220px] rounded-md border border-input bg-white px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                />
+                                {reassessmentDate && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setReassessmentDate('')}
+                                        className="text-xs text-muted-foreground"
+                                    >
+                                        Clear
+                                    </Button>
+                                )}
+                            </div>
                         </div>
 
                         <Separator />
