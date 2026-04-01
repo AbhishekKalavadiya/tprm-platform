@@ -27,6 +27,7 @@ import { Search, Filter, Briefcase, AlertTriangle, ShieldCheck, ChevronRight, Al
 import { Vendor } from '../types';
 import { cn } from '../lib/utils';
 import { TypographyH2, TypographyP } from '../components/ui/typography';
+import { ReassessmentDateDialog } from '../components/ReassessmentDateDialog';
 
 const ActiveVendors: React.FC = () => {
     const navigate = useNavigate();
@@ -40,6 +41,7 @@ const ActiveVendors: React.FC = () => {
     const [riskFilter, setRiskFilter] = useState<string>('all');
     const [ownerFilter, setOwnerFilter] = useState<string>('all'); // simplified owner filter for now
     const [hasRisksFilter, setHasRisksFilter] = useState<string>('all');
+    const [reassessVendor, setReassessVendor] = useState<Vendor | null>(null);
 
     // Permission checks
     const canManageCM = hasPermission('cm_manage'); // Full access (Admin, Risk Manager)
@@ -62,6 +64,25 @@ const ActiveVendors: React.FC = () => {
             showToast('Failed to load active vendors', 'error');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleReassess = async (date: string | null, immediate: boolean) => {
+        if (!reassessVendor) return;
+        try {
+            await api.post(`/vendors/${reassessVendor._id}/reassess`, {
+                reassessment_date: date,
+                immediate
+            });
+            showToast(
+                immediate
+                    ? `Reassessment started for ${reassessVendor.name}`
+                    : `Reassessment scheduled for ${reassessVendor.name}`,
+                'success'
+            );
+            fetchActiveVendors();
+        } catch (err: any) {
+            showToast(err.response?.data?.message || 'Failed to trigger reassessment', 'error');
         }
     };
 
@@ -259,15 +280,19 @@ const ActiveVendors: React.FC = () => {
                                                 >
                                                     <ShieldCheck className="h-3 w-3" /> Risks
                                                 </Button>
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    disabled
-                                                    className="gap-1 hidden group-hover:flex opacity-60 cursor-not-allowed"
-                                                    title="Coming soon — Periodic reassessment capability"
-                                                >
-                                                    <RefreshCw className="h-3 w-3" /> Reassess
-                                                </Button>
+                                                {(user?.role === 'Administrator' || user?.role === 'Risk Manager') && (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="gap-1 hidden group-hover:flex text-blue-600 border-blue-200 hover:bg-blue-50"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setReassessVendor(vendor);
+                                                        }}
+                                                    >
+                                                        <RefreshCw className="h-3 w-3" /> Reassess
+                                                    </Button>
+                                                )}
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
@@ -284,6 +309,15 @@ const ActiveVendors: React.FC = () => {
                     </TableBody>
                 </Table>
             </div>
+
+            {/* Reassessment Dialog */}
+            <ReassessmentDateDialog
+                isOpen={!!reassessVendor}
+                onClose={() => setReassessVendor(null)}
+                vendorName={reassessVendor?.name || ''}
+                currentReassessmentDate={(reassessVendor as any)?.next_reassessment_due}
+                onConfirm={handleReassess}
+            />
         </div>
     );
 };
