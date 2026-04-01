@@ -572,6 +572,8 @@ currentStatus: {
 - "Assign Business Manager" button available when risk in "Remediation In Progress" state
 - Display current Business Manager name on risk detail page
 
+**Note:** Auto-assignment feature removed from scope. Business Manager must be assigned manually by Risk Manager/Admin during remediation plan creation or while risk is in "Remediation In Progress" state.
+
 ### 4.6 Updated Model: User
 
 **Location:** `backend/src/modules/access_control/models/User.js` (add to existing schema)
@@ -986,7 +988,7 @@ remediationSLA: {
 
 ---
 
-## 7. Email Service Configuration
+## 8. Email Service Configuration
 
 ### 7.1 Environment Variables
 
@@ -1060,9 +1062,9 @@ const renderTemplate = (templateName, data) => {
 
 ---
 
-## 8. Notification System
+## 10. Notification System
 
-### 7.1 Notification Types
+### 10.1 Notification Types
 
 | Type | Trigger | Recipients |
 |-------|----------|------------|
@@ -1078,7 +1080,7 @@ const renderTemplate = (templateName, data) => {
 | `risk_resolved` | Risk closed | All stakeholders |
 | `override_used` | Approval override used | Risk Manager, Administrator (auditors) |
 
-### 7.2 Email Templates
+### 10.2 Email Templates
 
 **Location:** `backend/src/modules/risks/templates/email-templates.js`
 
@@ -1095,7 +1097,7 @@ const renderTemplate = (templateName, data) => {
 10. Risk Resolved
 11. Approval Override Used
 
-### 7.3 In-App Notification Model
+### 10.3 In-App Notification Model
 
 **Location:** `backend/src/modules/risks/models/Notification.js` (new)
 
@@ -1140,9 +1142,9 @@ NotificationSchema.index({ userId: 1, read: 1, createdAt: -1 });
 
 ---
 
-## 8. SLA and Escalation Logic
+## 9. SLA and Escalation Logic
 
-### 8.1 SLA Calculation
+### 9.1 SLA Calculation
 
 **Function:** `getRemediationDeadline(risk, tenantSLA)`
 
@@ -1162,7 +1164,7 @@ const getRemediationDeadline = (risk, tenantSLA) => {
 };
 ```
 
-### 8.2 Escalation Check
+### 9.2 Escalation Check
 
 **Function:** `shouldEscalate(risk, tenantSLA)`
 
@@ -1182,7 +1184,7 @@ const shouldEscalate = (risk, tenantSLA) => {
 };
 ```
 
-### 8.3 Reminder Check
+### 9.3 Reminder Check
 
 **Function:** `checkReminders(risk, tenantSLA)`
 
@@ -1202,7 +1204,7 @@ const checkReminders = (risk, tenantSLA) => {
 };
 ```
 
-### 8.4 Cron Job Implementation
+### 9.4 Cron Job Implementation
 
 **Location:** `backend/src/modules/risks/jobs/remediationSLACheck.js`
 
@@ -1286,9 +1288,9 @@ const escalateRisk = async (risk, tenant) => {
 
 ---
 
-## 9. File Storage Strategy
+## 11. File Storage Strategy
 
-### 9.1 Storage Interface
+### 11.1 Storage Interface
 
 **Location:** `backend/src/shared/services/fileStorage.js`
 
@@ -1340,7 +1342,7 @@ class FileStorageService {
 }
 ```
 
-### 9.2 File Size Limits
+### 11.2 File Size Limits
 
 | File Type | Max Size | Reason |
 |-----------|-----------|---------|
@@ -1350,7 +1352,7 @@ class FileStorageService {
 | Other | 25MB | Default limit |
 | **Total per risk** | **100MB** | Storage management |
 
-### 9.3 File Type Validation
+### 11.3 File Type Validation
 
 **Allowed Types:**
 - Images: jpg, jpeg, png, gif, webp
@@ -1375,9 +1377,9 @@ const validateFileType = (mimeType) => {
 
 ---
 
-## 10. Security & Access Control
+## 12. Security & Access Control
 
-### 10.1 Role Permissions
+### 12.1 Role Permissions
 
 **Update to:** `backend/config/rolePermissions.js`
 
@@ -1404,7 +1406,7 @@ const validateFileType = (mimeType) => {
 }
 ```
 
-### 10.2 Evidence Access Control
+### 12.2 Evidence Access Control
 
 **Rules:**
 - **Vendor:** Can upload evidence to their own risks, can edit/delete their own uploads
@@ -1439,7 +1441,7 @@ const checkEvidenceAccess = async (req, res, next) => {
 };
 ```
 
-### 10.3 Audit Trail
+### 12.3 Audit Trail
 
 **All audit actions logged:**
 - Remediation plan created
@@ -1474,9 +1476,9 @@ const logRemediationAction = async (action, userId, riskId, details) => {
 
 ---
 
-## 11. Pre-Seeded Data
+## 13. Pre-Seeded Data
 
-### 11.1 Default SLA Configuration
+### 13.1 Default SLA Configuration
 
 **Applied to all new tenants:**
 
@@ -1518,7 +1520,7 @@ const defaultSLAConfig = {
 };
 ```
 
-### 11.2 Default Remediation Templates
+### 13.2 Default Remediation Templates
 
 **Location:** `backend/seed/remediationTemplates.js`
 
@@ -1561,7 +1563,7 @@ const defaultSLAConfig = {
 
 ---
 
-## 12. Implementation Phases
+## 14. Implementation Phases
 
 ### Phase 1: Core Infrastructure (Weeks 1-2)
 
@@ -1649,30 +1651,30 @@ const defaultSLAConfig = {
 
 ---
 
-## 13. Technical Considerations
+## 15. Technical Considerations
 
-### 13.1 Performance
+### 15.1 Performance
 
 - **SLA Check Optimization:** Use indexed queries for `currentStatus` and `remediationDeadline`
 - **File Upload:** Implement streaming upload to avoid memory issues
 - **Notifications:** Use queue system for async sending
 - **Caching:** Cache SLA configuration to reduce DB queries
 
-### 13.2 Scalability
+### 15.2 Scalability
 
 - **Multi-Tenant:** Ensure SLA check scales to 10,000+ tenants
 - **File Storage:** S3 recommended for production, local acceptable for <100 tenants
 - **Notification Queue:** Use Redis or Bull for reliable delivery
 - **Database Indexes:** All query fields properly indexed
 
-### 13.3 Error Handling
+### 15.3 Error Handling
 
 - **File Upload:** Graceful handling of upload failures with retry logic
 - **SLA Check:** Continue processing if single risk fails
 - **Notifications:** Log failures but don't block workflow
 - **State Transitions:** Validate state before transition to prevent invalid states
 
-### 13.4 Monitoring
+### 15.4 Monitoring
 
 - **SLA Check Duration:** Monitor cron job execution time
 - **Notification Delivery:** Track send success/failure rates
@@ -1681,9 +1683,9 @@ const defaultSLAConfig = {
 
 ---
 
-## 14. Migration Plan
+## 16. Migration Plan
 
-### 14.1 Database Migrations
+### 16.1 Database Migrations
 
 **Migration Script:** `backend/migrations/20260402_add_remediation_system.js`
 
@@ -1704,13 +1706,13 @@ module.exports = async (db) => {
 };
 ```
 
-### 14.2 Data Migration
+### 16.2 Data Migration
 
 - **No data migration needed** - remediation system is additive
 - **Existing risks** continue to use old workflow until remediation plan is created
 - **New risks** automatically use new workflow when approved by admin
 
-### 14.3 Rollback Plan
+### 16.3 Rollback Plan
 
 - **Disable SLA cron job** if issues occur
 - **Feature flag** to disable remediation system per tenant
@@ -1719,9 +1721,9 @@ module.exports = async (db) => {
 
 ---
 
-## 15. Acceptance Criteria
+## 17. Acceptance Criteria
 
-### 15.1 Functional Acceptance
+### 17.1 Functional Acceptance
 
 - [ ] Users can create remediation plans using templates
 - [ ] Remediation plans require dual approval (BO + RM)
@@ -1736,7 +1738,7 @@ module.exports = async (db) => {
 - [ ] Notifications delivered via email and in-app
 - [ ] All actions logged in audit trail
 
-### 15.2 Non-Functional Acceptance
+### 17.2 Non-Functional Acceptance
 
 - [ ] System supports 10,000 concurrent remediation workflows
 - [ ] SLA check completes within 5 minutes for 1,000 tenants
@@ -1745,7 +1747,7 @@ module.exports = async (db) => {
 - [ ] Notifications delivered within 5 minutes
 - [ ] Complete audit trail maintained
 
-### 15.3 Security Acceptance
+### 17.3 Security Acceptance
 
 - [ ] Evidence access control enforced by role
 - [ ] File type validation prevents malicious uploads
@@ -1755,7 +1757,7 @@ module.exports = async (db) => {
 
 ---
 
-## 16. Open Questions
+## 18. Open Questions
 
 **OQ-1:** Should we add a "Hold" state for remediation when vendor needs extension? (Not in current design)
 **OQ-2:** Should Business Manager be able to modify risk details directly, or only intervene in remediation? (Current: intervention only)
@@ -1763,7 +1765,7 @@ module.exports = async (db) => {
 
 ---
 
-## 17. Appendix: Workflow State Transition Matrix
+## 19. Appendix: Workflow State Transition Matrix
 
 | From State | To State | Trigger | Required By |
 |------------|-----------|----------|-------------|
@@ -1783,7 +1785,7 @@ module.exports = async (db) => {
 
 ---
 
-## 18. Glossary
+## 20. Glossary
 
 - **BO:** Business Owner
 - **RM:** Risk Manager
