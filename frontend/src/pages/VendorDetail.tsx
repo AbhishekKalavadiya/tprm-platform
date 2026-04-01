@@ -36,7 +36,8 @@ import {
     Download,
     Upload,
     Plus,
-    Loader2
+    Loader2,
+    RefreshCw
 } from 'lucide-react';
 import api, { API_BASE_URL } from '../services/api';
 import { Vendor, Assessment, TenantConfig, Risk } from '../types';
@@ -383,7 +384,13 @@ const VendorDetail: React.FC = () => {
                             <div className="flex items-center gap-2 scale-90 origin-left">
                                 <h1 className="text-xl font-bold text-slate-900 tracking-tight">{vendor.name}</h1>
                                 <VendorStatusBadge status={(vendor as any).vendor_status || vendor.status} />
-                                <RiskBadge tier={vendor.riskTier || ''} />
+                                <RiskBadge tier={(vendor as any).inherentRiskTier && (vendor as any).inherentRiskTier !== 'Unassigned' ? (vendor as any).inherentRiskTier : 'Unassigned'} />
+                                {assessments.some(a => a.assessment_type === 'Periodic') && (
+                                    <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs">
+                                        <RefreshCw className="h-3 w-3 mr-1" />
+                                        Reassessment
+                                    </Badge>
+                                )}
                             </div>
                             <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
                                 <div className="flex items-center gap-1">
@@ -534,120 +541,123 @@ const VendorDetail: React.FC = () => {
                             </TabsList>
 
                             {/* Overview Tab */}
-                            <TabsContent value="overview" className="flex-1 min-h-0 mt-0">
+                            <TabsContent value="overview" className="flex-1 min-h-0 mt-4">
                                 <div className="flex gap-6 h-full">
                                     {/* LEFT PANEL - 70% - Main Attributes (scrollable) */}
                                     <div className="flex-1 min-w-0 space-y-4 h-full overflow-y-auto pr-2 pb-10">
-                                        {/* General Information */}
-                                        <VendorAttributeGroup title="General Information" icon={<Building2 className="h-4 w-4" />}>
-                                            <AttributeGrid>
-                                                <AttributeRow label="Industry" value={vendor.industry} />
-                                                <AttributeRow label="Department" value={vendor.department} />
-                                                <AttributeRow label="Website" value={
-                                                    vendor.website ? (
-                                                        <a href={vendor.website} target="_blank" rel="noreferrer" className="text-primary hover:underline text-sm">
-                                                            {vendor.website.replace(/^https?:\/\//, '')}
-                                                        </a>
-                                                    ) : null
-                                                } />
-                                                {(() => {
-                                                    const inherentAssessments = assessments.filter(a => a.assessmentType === 'Inherent');
-                                                    const latestInherent = inherentAssessments.sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime())[0];
-                                                    const isComplete = latestInherent && ['Completed', 'Approved', 'Closed'].includes(latestInherent.status);
-                                                    
-                                                    return (
-                                                        <AttributeRow 
-                                                            label="Inherent Risk Score" 
-                                                            value={
-                                                                isComplete && latestInherent.riskScore != null ? (
-                                                                    <div className="flex items-center gap-2">
-                                                                        <span className="font-semibold text-slate-800">{latestInherent.riskScore}</span>
-                                                                        <RiskBadge tier={latestInherent.riskLevel || 'Unknown'} />
-                                                                    </div>
-                                                                ) : (
-                                                                    <Badge variant="outline" className="bg-slate-100 text-slate-500 border-slate-200">
-                                                                        Unassigned
-                                                                    </Badge>
-                                                                )
-                                                            } 
-                                                        />
-                                                    );
-                                                })()}
-                                            </AttributeGrid>
-                                            {vendor.description && (
-                                                <p className="text-sm text-muted-foreground mt-2 pt-2 border-t">{vendor.description}</p>
-                                            )}
-                                            {vendor.tags && vendor.tags.length > 0 && (
-                                                <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t">
-                                                    {vendor.tags.map(tag => (
-                                                        <Badge key={tag} variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                                                            {tag}
-                                                        </Badge>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </VendorAttributeGroup>
+                                        {/* 2-Column Grid for Overview Sections */}
+                                        <div className="grid grid-cols-2 gap-4">
+                                            {/* General Information */}
+                                            <VendorAttributeGroup title="General Information" icon={<Building2 className="h-4 w-4" />}>
+                                                <AttributeGrid>
+                                                    <AttributeRow label="Industry" value={vendor.industry} />
+                                                    <AttributeRow label="Department" value={vendor.department} />
+                                                    <AttributeRow label="Website" value={
+                                                        vendor.website ? (
+                                                            <a href={vendor.website} target="_blank" rel="noreferrer" className="text-primary hover:underline text-sm">
+                                                                {vendor.website.replace(/^https?:\/\//, '')}
+                                                            </a>
+                                                        ) : null
+                                                    } />
+                                                    {(() => {
+                                                        const inherentAssessments = assessments.filter(a => a.assessmentType === 'Inherent');
+                                                        const latestInherent = inherentAssessments.sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime())[0];
+                                                        const isComplete = latestInherent && ['Completed', 'Approved', 'Closed'].includes(latestInherent.status);
 
-                                        {/* Contact Details */}
-                                        <VendorAttributeGroup title="Contact Details" icon={<User className="h-4 w-4" />}>
-                                            <div className="space-y-2">
-                                                <div className="flex items-center gap-2 text-sm">
-                                                    <User className="h-3.5 w-3.5 text-muted-foreground" />
-                                                    <span className="font-medium">{vendor.contactName}</span>
-                                                </div>
-                                                <div className="flex items-center gap-2 text-sm">
-                                                    <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-                                                    <a href={`mailto:${vendor.contactEmail}`} className="text-primary hover:underline">{vendor.contactEmail}</a>
-                                                </div>
-                                                {vendor.contactPhone && (
-                                                    <div className="flex items-center gap-2 text-sm">
-                                                        <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                                                        <span>{vendor.contactPhone}</span>
+                                                        return (
+                                                            <AttributeRow
+                                                                label="Inherent Risk Score"
+                                                                value={
+                                                                    isComplete && latestInherent.riskScore != null ? (
+                                                                        <div className="flex items-center gap-2">
+                                                                            <span className="font-semibold text-slate-800">{latestInherent.riskScore}</span>
+                                                                            <RiskBadge tier={latestInherent.riskLevel || 'Unknown'} />
+                                                                        </div>
+                                                                    ) : (
+                                                                        <Badge variant="outline" className="bg-slate-100 text-slate-500 border-slate-200">
+                                                                            Unassigned
+                                                                        </Badge>
+                                                                    )
+                                                                }
+                                                            />
+                                                        );
+                                                    })()}
+                                                </AttributeGrid>
+                                                {vendor.description && (
+                                                    <p className="text-sm text-muted-foreground mt-2 pt-2 border-t">{vendor.description}</p>
+                                                )}
+                                                {vendor.tags && vendor.tags.length > 0 && (
+                                                    <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t">
+                                                        {vendor.tags.map(tag => (
+                                                            <Badge key={tag} variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                                                                {tag}
+                                                            </Badge>
+                                                        ))}
                                                     </div>
                                                 )}
-                                            </div>
-                                        </VendorAttributeGroup>
+                                            </VendorAttributeGroup>
 
-                                        {/* Data Handling */}
-                                        {vendor.dataElements && vendor.dataElements.length > 0 && (
-                                            <VendorAttributeGroup title="Data Handling" icon={<Database className="h-4 w-4" />}>
-                                                <div className="flex flex-wrap gap-1.5">
-                                                    {vendor.dataElements.map(element => (
-                                                        <Badge key={element} variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">
-                                                            {element}
-                                                        </Badge>
-                                                    ))}
+                                            {/* Contact Details */}
+                                            <VendorAttributeGroup title="Contact Details" icon={<User className="h-4 w-4" />}>
+                                                <div className="space-y-2">
+                                                    <div className="flex items-center gap-2 text-sm">
+                                                        <User className="h-3.5 w-3.5 text-muted-foreground" />
+                                                        <span className="font-medium">{vendor.contactName}</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 text-sm">
+                                                        <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+                                                        <a href={`mailto:${vendor.contactEmail}`} className="text-primary hover:underline">{vendor.contactEmail}</a>
+                                                    </div>
+                                                    {vendor.contactPhone && (
+                                                        <div className="flex items-center gap-2 text-sm">
+                                                            <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                                                            <span>{vendor.contactPhone}</span>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </VendorAttributeGroup>
-                                        )}
 
-                                        {/* Internal Assignments */}
-                                        <VendorAttributeGroup title="Internal Assignments" icon={<Users className="h-4 w-4" />}>
-                                            <AttributeGrid>
-                                                <div className="space-y-0.5">
-                                                    <span className="text-xs text-muted-foreground">Internal Owner</span>
-                                                    {getUser(vendor.internalOwner) ? (
-                                                        <div className="text-sm">
-                                                            <div className="font-medium">{getUser(vendor.internalOwner).name}</div>
-                                                            <div className="text-xs text-muted-foreground">{getUser(vendor.internalOwner).email}</div>
-                                                        </div>
-                                                    ) : (
-                                                        <span className="text-sm text-muted-foreground italic">Not assigned</span>
-                                                    )}
-                                                </div>
-                                                <div className="space-y-0.5">
-                                                    <span className="text-xs text-muted-foreground">Assessor</span>
-                                                    {getUser(vendor.assessorId) ? (
-                                                        <div className="text-sm">
-                                                            <div className="font-medium">{getUser(vendor.assessorId).name}</div>
-                                                            <div className="text-xs text-muted-foreground">{getUser(vendor.assessorId).email}</div>
-                                                        </div>
-                                                    ) : (
-                                                        <span className="text-sm text-muted-foreground italic">Not assigned</span>
-                                                    )}
-                                                </div>
-                                            </AttributeGrid>
-                                        </VendorAttributeGroup>
+                                            {/* Data Handling */}
+                                            {vendor.dataElements && vendor.dataElements.length > 0 && (
+                                                <VendorAttributeGroup title="Data Handling" icon={<Database className="h-4 w-4" />}>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {vendor.dataElements.map(element => (
+                                                            <Badge key={element} variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">
+                                                                {element}
+                                                            </Badge>
+                                                        ))}
+                                                    </div>
+                                                </VendorAttributeGroup>
+                                            )}
+
+                                            {/* Internal Assignments */}
+                                            <VendorAttributeGroup title="Internal Assignments" icon={<Users className="h-4 w-4" />}>
+                                                <AttributeGrid>
+                                                    <div className="space-y-0.5">
+                                                        <span className="text-xs text-muted-foreground">Internal Owner</span>
+                                                        {getUser(vendor.internalOwner) ? (
+                                                            <div className="text-sm">
+                                                                <div className="font-medium">{getUser(vendor.internalOwner).name}</div>
+                                                                <div className="text-xs text-muted-foreground">{getUser(vendor.internalOwner).email}</div>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-sm text-muted-foreground italic">Not assigned</span>
+                                                        )}
+                                                    </div>
+                                                    <div className="space-y-0.5">
+                                                        <span className="text-xs text-muted-foreground">Assessor</span>
+                                                        {getUser(vendor.assessorId) ? (
+                                                            <div className="text-sm">
+                                                                <div className="font-medium">{getUser(vendor.assessorId).name}</div>
+                                                                <div className="text-xs text-muted-foreground">{getUser(vendor.assessorId).email}</div>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-sm text-muted-foreground italic">Not assigned</span>
+                                                        )}
+                                                    </div>
+                                                </AttributeGrid>
+                                            </VendorAttributeGroup>
+                                        </div>
 
                                         {/* Risk Scoring Formulas */}
                                         {tenantConfig?.riskFormulas && tenantConfig.riskFormulas.some(f => f.isActive !== false) && (
