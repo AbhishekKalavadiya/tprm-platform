@@ -323,10 +323,10 @@ const AssessmentDetail: React.FC = () => {
     };
 
     // New Approval Workflow (Modal Based)
-    const handleFinalDecision = async (decision: 'Approved' | 'Approved with Conditions' | 'Rejected', notes: string) => {
+    const handleFinalDecision = async (decision: 'Approved' | 'Approved with Conditions' | 'Rejected', notes: string, reassessmentDate?: string | null) => {
         try {
             setSaving(true);
-            await api.put(`/assessments/${id}/approve-decision`, { decision, notes });
+            await api.put(`/assessments/${id}/approve-decision`, { decision, notes, reassessment_date: reassessmentDate || null });
             showToast(`Assessment marked as ${decision}`, 'success');
 
             // Refresh data
