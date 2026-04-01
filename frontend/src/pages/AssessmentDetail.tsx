@@ -79,6 +79,7 @@ const AssessmentDetail: React.FC = () => {
     const [showRatingModal, setShowRatingModal] = useState<boolean>(false);
     const [finalRating, setFinalRating] = useState<string>('Medium');
     const [finalNotes, setFinalNotes] = useState<string>('');
+    const [reassessmentDate, setReassessmentDate] = useState('');
     // const [showModal, setShowModal] = useState<boolean>(false); // Replaced by modalConfig
     const [modalConfig, setModalConfig] = useState<any>({ show: false }); // { title, message, variant, onConfirm, showInput... }
     const [showApprovalModal, setShowApprovalModal] = useState<boolean>(false);
@@ -793,11 +794,9 @@ const AssessmentDetail: React.FC = () => {
                             />
                         </div>
 
-                        {/* Assessor Rating Submission Dialog - Moved outside loop */}
-
                         {/* Assessor Rating Submission Dialog */}
-                        < Dialog open={showRatingModal} onOpenChange={setShowRatingModal} >
-                            <DialogContent>
+                        <Dialog open={showRatingModal} onOpenChange={setShowRatingModal}>
+                            <DialogContent className="max-w-xl">
                                 <DialogHeader>
                                     <DialogTitle>Submit Assessment Rating</DialogTitle>
                                 </DialogHeader>
@@ -820,10 +819,50 @@ const AssessmentDetail: React.FC = () => {
                                         <Label htmlFor="notes">Assessment Notes</Label>
                                         <Textarea
                                             id="notes"
-                                            rows={4}
+                                            rows={3}
                                             placeholder="Add your overall assessment notes..."
                                             value={finalNotes}
                                             onChange={(e) => setFinalNotes(e.target.value)}
+                                        />
+                                    </div>
+
+                                    {/* Flags Summary */}
+                                    {(() => {
+                                        const flaggedResponses = Object.entries(responseFlags || {}).filter(([_, v]) => v);
+                                        if (flaggedResponses.length === 0) return null;
+                                        const counts: Record<string, number> = {};
+                                        flaggedResponses.forEach(([_, severity]) => {
+                                            const s = severity as string;
+                                            counts[s] = (counts[s] || 0) + 1;
+                                        });
+                                        return (
+                                            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                                                <p className="text-xs font-semibold text-amber-800 mb-2">Flagged Findings</p>
+                                                <div className="flex gap-3">
+                                                    {counts['Critical'] && <Badge variant="outline" className="bg-red-100 text-red-800 border-red-200">Critical: {counts['Critical']}</Badge>}
+                                                    {counts['High'] && <Badge variant="outline" className="bg-orange-100 text-orange-800 border-orange-200">High: {counts['High']}</Badge>}
+                                                    {counts['Medium'] && <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">Medium: {counts['Medium']}</Badge>}
+                                                    {counts['Low'] && <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200">Low: {counts['Low']}</Badge>}
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+
+                                    {/* Reassessment Date */}
+                                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                        <Label htmlFor="reassessment-date" className="text-xs font-semibold text-blue-800">
+                                            Suggest Reassessment Date (Optional)
+                                        </Label>
+                                        <p className="text-[11px] text-blue-600 mb-2">
+                                            The Admin/Risk Manager can review and modify this during approval.
+                                        </p>
+                                        <Input
+                                            id="reassessment-date"
+                                            type="date"
+                                            value={reassessmentDate}
+                                            onChange={(e) => setReassessmentDate(e.target.value)}
+                                            min={new Date().toISOString().split('T')[0]}
+                                            className="bg-white"
                                         />
                                     </div>
                                 </div>
@@ -840,11 +879,12 @@ const AssessmentDetail: React.FC = () => {
                                                     notes: finalNotes,
                                                     decisionNotes: finalNotes,
                                                     responseFlags,
-                                                    responseComments
+                                                    responseComments,
+                                                    reassessment_date: reassessmentDate || null
                                                 });
                                                 showToast('Assessment risk rating submitted successfully', 'success');
                                                 setShowRatingModal(false);
-                                                // Refresh
+                                                setReassessmentDate('');
                                                 const res = await api.get(`/assessments/${id}`);
                                                 setAssessment(res.data.data.assessment || res.data.data);
                                             } catch (err) {
@@ -859,7 +899,7 @@ const AssessmentDetail: React.FC = () => {
                                     </Button>
                                 </DialogFooter>
                             </DialogContent>
-                        </Dialog >
+                        </Dialog>
 
                         <ConfirmationModal
                             show={modalConfig.show}
