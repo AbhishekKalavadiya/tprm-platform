@@ -837,12 +837,20 @@ const Vendors: React.FC = () => {
                                                     <TableCell className="p-4 text-xs max-w-[100px] truncate" title={vendor.industry}>{vendor.industry}</TableCell>
                                                     <TableCell className="p-4">
                                                         <div className="flex flex-col gap-1">
-                                                            <RiskBadge tier={vendor.riskTier || 'Unassessed'} />
-                                                            {vendor.riskScore != null && (
-                                                                <span className="text-xs text-muted-foreground">
-                                                                    Score: {vendor.riskScore}
-                                                                </span>
-                                                            )}
+                                                            {(() => {
+                                                                const tier = (vendor as any).inherentRiskTier;
+                                                                const hasCompletedInherent = tier && tier !== 'Unassigned';
+                                                                return (
+                                                                    <>
+                                                                        <RiskBadge tier={hasCompletedInherent ? tier : 'Unassigned'} />
+                                                                        {hasCompletedInherent && vendor.riskScore != null && (
+                                                                            <span className="text-xs text-muted-foreground">
+                                                                                Score: {vendor.riskScore}
+                                                                            </span>
+                                                                        )}
+                                                                    </>
+                                                                );
+                                                            })()}
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="p-4">

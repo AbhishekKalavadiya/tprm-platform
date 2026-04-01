@@ -23,6 +23,7 @@ export interface Vendor {
     website?: string;
     dataElements?: string[]; // Added dataElements
     riskTier?: 'Critical' | 'High' | 'Medium' | 'Low';
+    inherentRiskTier?: 'Critical' | 'High' | 'Medium' | 'Low' | 'Unassigned';
     riskScore?: number; // Automated risk score (0-100)
     tags?: string[]; // Added tags/labels
     vendor_status?: string; // For syncing with Risk Management
