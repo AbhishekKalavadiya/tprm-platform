@@ -97,7 +97,9 @@ const ActiveVendors: React.FC = () => {
         // Handle "My Vendors" filter if Business Owner
         const matchesOwner = ownerFilter === 'all' || (ownerFilter === 'my' && (
             (typeof vendor.businessOwnerId === 'object' && (vendor.businessOwnerId as any)._id === user?.id) ||
-            vendor.businessOwnerId === user?.id
+            vendor.businessOwnerId === user?.id ||
+            (typeof vendor.internalOwner === 'object' && (vendor.internalOwner as any)._id === user?.id) ||
+            vendor.internalOwner === user?.id
         ));
 
         const matchesHasRisks = hasRisksFilter === 'all'
@@ -223,11 +225,12 @@ const ActiveVendors: React.FC = () => {
                             filteredVendors.map((vendor) => {
                                 const indicator = getRiskIndicator(vendor);
                                 const IndicatorIcon = indicator.icon;
-                                const ownerName = typeof vendor.businessOwnerId === 'object' ? (vendor.businessOwnerId as any)?.name : 'Unassigned';
+                                const ownerName = (typeof vendor.internalOwner === 'object' ? (vendor.internalOwner as any)?.name : null) || 
+                                                  (typeof vendor.businessOwnerId === 'object' ? (vendor.businessOwnerId as any)?.name : 'Unassigned');
                                 const approvalDate = vendor.statusHistory?.find((h: any) => h.status === 'Approved - Active')?.changedAt;
 
                                 return (
-                                    <TableRow key={vendor._id} className="group hover:bg-slate-50/50">
+                                    <TableRow key={vendor._id} className="hover:bg-slate-50/50">
                                         <TableCell>
                                             <div className={cn("w-3 h-3 rounded-full", indicator.color)} title={indicator.label} />
                                         </TableCell>
@@ -276,7 +279,7 @@ const ActiveVendors: React.FC = () => {
                                                     variant="outline"
                                                     size="sm"
                                                     onClick={() => navigate(`/risks?vendorId=${vendor._id}&status=open`)}
-                                                    className="gap-1 hidden group-hover:flex"
+                                                    className="gap-1 flex"
                                                 >
                                                     <ShieldCheck className="h-3 w-3" /> Risks
                                                 </Button>
@@ -284,7 +287,7 @@ const ActiveVendors: React.FC = () => {
                                                     <Button
                                                         variant="outline"
                                                         size="sm"
-                                                        className="gap-1 hidden group-hover:flex text-blue-600 border-blue-200 hover:bg-blue-50"
+                                                        className="gap-1 flex text-blue-600 border-blue-200 hover:bg-blue-50"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setReassessVendor(vendor);

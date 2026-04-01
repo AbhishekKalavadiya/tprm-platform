@@ -93,6 +93,68 @@ router.get('/', RequirePermission('assessments_view'), async (req, res) => {
 });
 
 /**
+ * GET /api/assessments/vendor/:vendorId/findings
+ * Returns all flagged/identified findings across assessments for a vendor.
+ * Each finding includes the question text, answer, severity, assessment name, and date.
+ */
+router.get('/vendor/:vendorId/findings', RequirePermission('assessments_view'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const assessments = await service.Assessment.find({
+            vendorId: req.params.vendorId
+        })
+            .populate('questionnaireId', 'title questions sections')
+            .sort({ createdAt: -1 });
+
+        const findings = [];
+        for (const assessment of assessments) {
+            if (!assessment.responses || assessment.responses.length === 0) continue;
+
+            // Build question text lookup from questionnaire
+            const questionMap = {};
+            const questionnaire = assessment.questionnaireId;
+            if (questionnaire && questionnaire.questions && Array.isArray(questionnaire.questions)) {
+                for (const q of questionnaire.questions) {
+                    // questionId is a string field, text is the question text
+                    const key = q.questionId || q._id?.toString();
+                    questionMap[key] = q.text || q.questionText || q.label || 'Unknown Question';
+                }
+            }
+
+            // Extract flagged responses
+            for (const resp of assessment.responses) {
+                if (resp.status === 'Flagged' || resp.severity) {
+                    findings.push({
+                        _id: resp._id,
+                        assessmentId: assessment._id,
+                        assessmentName: assessment.name,
+                        assessmentType: assessment.assessmentType,
+                        assessmentStatus: assessment.status,
+                        questionId: resp.questionId,
+                        questionText: questionMap[resp.questionId] || 'Question',
+                        answer: resp.answer,
+                        severity: resp.severity || 'Medium',
+                        status: resp.status,
+                        comment: resp.comment,
+                        internalComments: resp.internalComments || [],
+                        identifiedDate: assessment.submittedDate || assessment.createdAt,
+                        score: resp.score
+                    });
+                }
+            }
+        }
+
+        res.status(200).json({
+            success: true,
+            data: { findings, total: findings.length }
+        });
+    } catch (error) {
+        console.error('[Assessment Routes] GET /vendor/:vendorId/findings error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
  * GET /api/assessments/:id
  */
 router.get('/:id', RequirePermission('assessments_view'), async (req, res) => {

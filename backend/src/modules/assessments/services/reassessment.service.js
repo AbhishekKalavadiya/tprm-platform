@@ -3,8 +3,6 @@
  * Creates a new Inherent Risk assessment for a vendor (periodic reassessment).
  */
 
-const ensureInherentRiskTemplate = require('../../shared/utils/onboardingHelper');
-
 class ReassessmentService {
     constructor(db) {
         this.db = db;

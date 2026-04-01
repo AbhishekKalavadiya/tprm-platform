@@ -92,6 +92,7 @@ const VendorDetail: React.FC = () => {
     const [vendor, setVendor] = useState<Vendor | null>(null);
     const [assessments, setAssessments] = useState<Assessment[]>([]);
     const [risks, setRisks] = useState<Risk[]>([]);
+    const [findings, setFindings] = useState<any[]>([]);
     const [tenantConfig, setTenantConfig] = useState<TenantConfig | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -294,14 +295,16 @@ const VendorDetail: React.FC = () => {
     const fetchData = async () => {
         try {
             setLoading(true);
-            const [vendorRes, assessmentsRes, risksRes] = await Promise.all([
+            const [vendorRes, assessmentsRes, risksRes, findingsRes] = await Promise.all([
                 api.get(`/vendors/${id}`),
                 api.get(`/assessments?vendorId=${id}`),
-                api.get(`/risks?vendorId=${id}`)
+                api.get(`/risks?vendorId=${id}`),
+                api.get(`/assessments/vendor/${id}/findings`).catch(() => ({ data: { data: { findings: [] } } }))
             ]);
             setVendor(vendorRes.data.data.vendor);
             setAssessments(assessmentsRes.data.data.assessments || []);
             setRisks(risksRes.data.risks || risksRes.data.data?.risks || []);
+            setFindings(findingsRes.data.data?.findings || []);
 
             // Optional: Fetch Tenant Config (Non-blocking)
             try {
@@ -360,12 +363,25 @@ const VendorDetail: React.FC = () => {
         return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     };
 
+    // Determine risk tier accent color for the page
+    const riskTierAccent = (() => {
+        const tier = (vendor as any).inherentRiskTier;
+        if (tier === 'Critical') return 'from-red-500 to-red-400';
+        if (tier === 'High') return 'from-orange-500 to-orange-400';
+        if (tier === 'Medium') return 'from-amber-500 to-amber-400';
+        if (tier === 'Low') return 'from-emerald-500 to-emerald-400';
+        return 'from-slate-400 to-slate-300';
+    })();
+
     return (
-        <div className="h-full flex flex-col bg-slate-50 dark:bg-slate-900/50">
-            <Container className="py-6 flex-1 flex flex-col min-h-0">
-                <VStack gap={6} className="h-full">
+        <div className="h-full flex flex-col bg-slate-50/70 dark:bg-slate-900/50">
+            {/* Risk Tier Accent Bar */}
+            <div className={cn("h-1 w-full bg-gradient-to-r", riskTierAccent)} />
+
+            <Container className="py-5 flex-1 flex flex-col min-h-0">
+                <VStack gap={5} className="h-full">
                     {/* Header */}
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <div className="flex flex-col gap-1">
                             {/* Breadcrumbs & Back Button Row */}
                             <div className="flex items-center gap-2 mb-1">
@@ -381,8 +397,8 @@ const VendorDetail: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2 scale-90 origin-left">
-                                <h1 className="text-xl font-bold text-slate-900 tracking-tight">{vendor.name}</h1>
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vendor.name}</h1>
                                 <VendorStatusBadge status={(vendor as any).vendor_status || vendor.status} />
                                 <RiskBadge tier={(vendor as any).inherentRiskTier && (vendor as any).inherentRiskTier !== 'Unassigned' ? (vendor as any).inherentRiskTier : 'Unassigned'} />
                                 {assessments.some(a => a.assessment_type === 'Periodic') && (
@@ -397,37 +413,31 @@ const VendorDetail: React.FC = () => {
                                     <Shield className="h-3 w-3" />
                                     {vendor.industry}
                                 </div>
-                                <div className="flex items-center gap-1">
-                                    <Globe className="h-3 w-3" />
-                                    {vendor.website || 'No website'}
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <Clock className="h-3 w-3" />
-                                    Last Activity: {formatDate(vendor.lastActivityDate) || 'Never'}
-                                </div>
+                                {vendor.website && (
+                                    <a href={vendor.website} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-blue-600 transition-colors">
+                                        <Globe className="h-3 w-3" />
+                                        {vendor.website.replace(/^https?:\/\//, '')}
+                                    </a>
+                                )}
                             </div>
                         </div>
 
                         <div className="flex items-center gap-2">
-                            {/* Last Activity Button */}
+                            {/* Last Activity Chip */}
                             {vendor.lastActivityDate && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="flex items-center gap-1.5 h-8 bg-slate-50 border-slate-200 text-slate-600 mr-2 shadow-sm hover:bg-slate-100 hover:text-slate-900"
+                                <button
                                     onClick={() => setHistoryOpen(true)}
+                                    className="flex items-center gap-1.5 h-7 px-3 rounded-full bg-slate-100 border border-slate-200 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors text-xs"
                                 >
-                                    <Clock className="h-3.5 w-3.5 text-slate-400" />
-                                    <span className="text-xs font-medium">
-                                        Last Activity: {new Date(vendor.lastActivityDate).toLocaleDateString()}
-                                    </span>
-                                </Button>
+                                    <Clock className="h-3 w-3" />
+                                    {new Date(vendor.lastActivityDate).toLocaleDateString()}
+                                </button>
                             )}
 
                             {((vendor as any).vendor_status || vendor.status) !== 'Offboarded' && !(vendor as any).offboardingStatus && (
                                 <>
-                                    <Button variant="outline" size="sm" className="h-8" onClick={handleOpenEditDialog}>
-                                        <Edit className="h-3.5 w-3.5 mr-1" /> Edit
+                                    <Button variant="outline" size="sm" className="h-8 bg-white hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors" onClick={handleOpenEditDialog}>
+                                        <Edit className="h-3.5 w-3.5 mr-1.5" /> Edit
                                     </Button>
                                     <Button
                                         variant="outline"
@@ -435,7 +445,7 @@ const VendorDetail: React.FC = () => {
                                         className="h-8 text-red-600 border-red-200 hover:bg-red-50"
                                         onClick={() => setOffboardDialogOpen(true)}
                                     >
-                                        <Archive className="h-3.5 w-3.5 mr-1" /> Offboard
+                                        <Archive className="h-3.5 w-3.5 mr-1.5" /> Offboard
                                     </Button>
                                 </>
                             )}
@@ -509,31 +519,31 @@ const VendorDetail: React.FC = () => {
                             <TabsList className="w-full justify-start rounded-none border-b bg-transparent p-0 h-auto shrink-0">
                                 <TabsTrigger
                                     value="overview"
-                                    className="relative h-12 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-none data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-600 data-[state=active]:shadow-none"
+                                    className="relative h-11 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
                                 >
                                     <LayoutDashboard className="mr-2 h-4 w-4" />
                                     Overview
                                 </TabsTrigger>
                                 <TabsTrigger
                                     value="assessments"
-                                    className="relative h-12 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-none data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-600 data-[state=active]:shadow-none"
+                                    className="relative h-11 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
                                 >
                                     <ClipboardList className="mr-2 h-4 w-4" />
                                     Assessments
                                     {assessments.length > 0 && (
-                                        <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                                        <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">
                                             {assessments.length}
                                         </span>
                                     )}
                                 </TabsTrigger>
                                 <TabsTrigger
                                     value="risks"
-                                    className="relative h-12 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-none data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-600 data-[state=active]:shadow-none"
+                                    className="relative h-11 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
                                 >
                                     <ShieldAlert className="mr-2 h-4 w-4" />
                                     Risks
                                     {((vendor as any).openRisksCount || 0) > 0 && (
-                                        <span className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700">
+                                        <span className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
                                             {(vendor as any).openRisksCount}
                                         </span>
                                     )}
@@ -542,122 +552,111 @@ const VendorDetail: React.FC = () => {
 
                             {/* Overview Tab */}
                             <TabsContent value="overview" className="flex-1 min-h-0 mt-4">
-                                <div className="flex gap-6 h-full">
-                                    {/* LEFT PANEL - 70% - Main Attributes (scrollable) */}
+                                <div className="flex gap-5 h-full">
+                                    {/* LEFT PANEL - Main Attributes (scrollable) */}
                                     <div className="flex-1 min-w-0 space-y-4 h-full overflow-y-auto pr-2 pb-10">
-                                        {/* 2-Column Grid for Overview Sections */}
-                                        <div className="grid grid-cols-2 gap-4">
-                                            {/* General Information */}
-                                            <VendorAttributeGroup title="General Information" icon={<Building2 className="h-4 w-4" />}>
-                                                <AttributeGrid>
-                                                    <AttributeRow label="Industry" value={vendor.industry} />
-                                                    <AttributeRow label="Department" value={vendor.department} />
+
+                                        {/* General Information */}
+                                        <VendorAttributeGroup title="General Information" icon={<Building2 className="h-4 w-4" />} accentColor="blue">
+                                            <AttributeGrid>
+                                                <AttributeRow label="Industry" value={vendor.industry} />
+                                                <AttributeRow label="Department" value={vendor.department} />
+                                                {vendor.website && (
                                                     <AttributeRow label="Website" value={
-                                                        vendor.website ? (
-                                                            <a href={vendor.website} target="_blank" rel="noreferrer" className="text-primary hover:underline text-sm">
-                                                                {vendor.website.replace(/^https?:\/\//, '')}
-                                                            </a>
-                                                        ) : null
+                                                        <a href={vendor.website} target="_blank" rel="noreferrer" className="text-blue-600 hover:text-blue-800 hover:underline text-sm transition-colors">
+                                                            {vendor.website.replace(/^https?:\/\//, '')}
+                                                        </a>
                                                     } />
-                                                    {(() => {
-                                                        const inherentAssessments = assessments.filter(a => a.assessmentType === 'Inherent');
-                                                        const latestInherent = inherentAssessments.sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime())[0];
-                                                        const isComplete = latestInherent && ['Completed', 'Approved', 'Closed'].includes(latestInherent.status);
-
-                                                        return (
-                                                            <AttributeRow
-                                                                label="Inherent Risk Score"
-                                                                value={
-                                                                    isComplete && latestInherent.riskScore != null ? (
-                                                                        <div className="flex items-center gap-2">
-                                                                            <span className="font-semibold text-slate-800">{latestInherent.riskScore}</span>
-                                                                            <RiskBadge tier={latestInherent.riskLevel || 'Unknown'} />
-                                                                        </div>
-                                                                    ) : (
-                                                                        <Badge variant="outline" className="bg-slate-100 text-slate-500 border-slate-200">
-                                                                            Unassigned
-                                                                        </Badge>
-                                                                    )
-                                                                }
-                                                            />
-                                                        );
-                                                    })()}
-                                                </AttributeGrid>
-                                                {vendor.description && (
-                                                    <p className="text-sm text-muted-foreground mt-2 pt-2 border-t">{vendor.description}</p>
                                                 )}
-                                                {vendor.tags && vendor.tags.length > 0 && (
-                                                    <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t">
-                                                        {vendor.tags.map(tag => (
-                                                            <Badge key={tag} variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                                                                {tag}
-                                                            </Badge>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </VendorAttributeGroup>
+                                            </AttributeGrid>
+                                            {vendor.description && (
+                                                <p className="text-sm text-muted-foreground mt-3 pt-3 border-t border-slate-100 leading-relaxed">{vendor.description}</p>
+                                            )}
+                                            {vendor.tags && vendor.tags.length > 0 && (
+                                                <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-slate-100">
+                                                    {vendor.tags.map(tag => (
+                                                        <Badge key={tag} variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                                                            {tag}
+                                                        </Badge>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </VendorAttributeGroup>
 
-                                            {/* Contact Details */}
-                                            <VendorAttributeGroup title="Contact Details" icon={<User className="h-4 w-4" />}>
-                                                <div className="space-y-2">
+                                        {/* Contact & Assignments - Merged into single card */}
+                                        <VendorAttributeGroup title="People & Contact" icon={<Users className="h-4 w-4" />} accentColor="green">
+                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                {/* Vendor Contact */}
+                                                <div className="space-y-2 p-3 rounded-lg bg-slate-50/50 border border-slate-100">
+                                                    <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Vendor Contact</div>
                                                     <div className="flex items-center gap-2 text-sm">
-                                                        <User className="h-3.5 w-3.5 text-muted-foreground" />
-                                                        <span className="font-medium">{vendor.contactName}</span>
+                                                        <User className="h-3.5 w-3.5 text-emerald-500" />
+                                                        <span className="font-medium text-slate-700">{vendor.contactName}</span>
                                                     </div>
                                                     <div className="flex items-center gap-2 text-sm">
-                                                        <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-                                                        <a href={`mailto:${vendor.contactEmail}`} className="text-primary hover:underline">{vendor.contactEmail}</a>
+                                                        <Mail className="h-3.5 w-3.5 text-emerald-500" />
+                                                        <a href={`mailto:${vendor.contactEmail}`} className="text-blue-600 hover:underline text-xs">{vendor.contactEmail}</a>
                                                     </div>
                                                     {vendor.contactPhone && (
                                                         <div className="flex items-center gap-2 text-sm">
-                                                            <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                                                            <span>{vendor.contactPhone}</span>
+                                                            <Phone className="h-3.5 w-3.5 text-emerald-500" />
+                                                            <span className="text-slate-600 text-xs">{vendor.contactPhone}</span>
                                                         </div>
                                                     )}
                                                 </div>
-                                            </VendorAttributeGroup>
 
-                                            {/* Data Handling */}
-                                            {vendor.dataElements && vendor.dataElements.length > 0 && (
-                                                <VendorAttributeGroup title="Data Handling" icon={<Database className="h-4 w-4" />}>
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {vendor.dataElements.map(element => (
-                                                            <Badge key={element} variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">
-                                                                {element}
-                                                            </Badge>
-                                                        ))}
-                                                    </div>
-                                                </VendorAttributeGroup>
-                                            )}
+                                                {/* Internal Owner */}
+                                                <div className="space-y-2 p-3 rounded-lg bg-slate-50/50 border border-slate-100">
+                                                    <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Business Owner</div>
+                                                    {getUser(vendor.internalOwner) ? (
+                                                        <>
+                                                            <div className="flex items-center gap-2 text-sm">
+                                                                <User className="h-3.5 w-3.5 text-blue-500" />
+                                                                <span className="font-medium text-slate-700">{getUser(vendor.internalOwner).name}</span>
+                                                            </div>
+                                                            <div className="flex items-center gap-2 text-sm">
+                                                                <Mail className="h-3.5 w-3.5 text-blue-500" />
+                                                                <span className="text-xs text-slate-500">{getUser(vendor.internalOwner).email}</span>
+                                                            </div>
+                                                        </>
+                                                    ) : (
+                                                        <span className="text-sm text-slate-400 italic">Not assigned</span>
+                                                    )}
+                                                </div>
 
-                                            {/* Internal Assignments */}
-                                            <VendorAttributeGroup title="Internal Assignments" icon={<Users className="h-4 w-4" />}>
-                                                <AttributeGrid>
-                                                    <div className="space-y-0.5">
-                                                        <span className="text-xs text-muted-foreground">Internal Owner</span>
-                                                        {getUser(vendor.internalOwner) ? (
-                                                            <div className="text-sm">
-                                                                <div className="font-medium">{getUser(vendor.internalOwner).name}</div>
-                                                                <div className="text-xs text-muted-foreground">{getUser(vendor.internalOwner).email}</div>
+                                                {/* Assessor */}
+                                                <div className="space-y-2 p-3 rounded-lg bg-slate-50/50 border border-slate-100">
+                                                    <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Assessor</div>
+                                                    {getUser(vendor.assessorId) ? (
+                                                        <>
+                                                            <div className="flex items-center gap-2 text-sm">
+                                                                <User className="h-3.5 w-3.5 text-purple-500" />
+                                                                <span className="font-medium text-slate-700">{getUser(vendor.assessorId).name}</span>
                                                             </div>
-                                                        ) : (
-                                                            <span className="text-sm text-muted-foreground italic">Not assigned</span>
-                                                        )}
-                                                    </div>
-                                                    <div className="space-y-0.5">
-                                                        <span className="text-xs text-muted-foreground">Assessor</span>
-                                                        {getUser(vendor.assessorId) ? (
-                                                            <div className="text-sm">
-                                                                <div className="font-medium">{getUser(vendor.assessorId).name}</div>
-                                                                <div className="text-xs text-muted-foreground">{getUser(vendor.assessorId).email}</div>
+                                                            <div className="flex items-center gap-2 text-sm">
+                                                                <Mail className="h-3.5 w-3.5 text-purple-500" />
+                                                                <span className="text-xs text-slate-500">{getUser(vendor.assessorId).email}</span>
                                                             </div>
-                                                        ) : (
-                                                            <span className="text-sm text-muted-foreground italic">Not assigned</span>
-                                                        )}
-                                                    </div>
-                                                </AttributeGrid>
+                                                        </>
+                                                    ) : (
+                                                        <span className="text-sm text-slate-400 italic">Not assigned</span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </VendorAttributeGroup>
+
+                                        {/* Data Handling */}
+                                        {vendor.dataElements && vendor.dataElements.length > 0 && (
+                                            <VendorAttributeGroup title="Data Handling" icon={<Database className="h-4 w-4" />} accentColor="purple">
+                                                <div className="flex flex-wrap gap-2">
+                                                    {vendor.dataElements.map(element => (
+                                                        <Badge key={element} variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200 px-2.5 py-1">
+                                                            {element}
+                                                        </Badge>
+                                                    ))}
+                                                </div>
                                             </VendorAttributeGroup>
-                                        </div>
+                                        )}
 
                                         {/* Risk Scoring Formulas */}
                                         {tenantConfig?.riskFormulas && tenantConfig.riskFormulas.some(f => f.isActive !== false) && (
@@ -665,19 +664,19 @@ const VendorDetail: React.FC = () => {
                                                 title="Risk Scoring"
                                                 icon={<LayoutDashboard className="h-4 w-4" />}
                                                 defaultOpen={true}
+                                                accentColor="amber"
                                             >
-                                                <div className="space-y-4">
+                                                <div className="space-y-3">
                                                     {tenantConfig.riskFormulas
                                                         .filter(f => f.isActive !== false)
                                                         .map(formula => {
                                                             const formulaId = formula._id;
                                                             const results = (vendor as any).scoringResults || {};
                                                             const result = results[formulaId];
-
                                                             const hasResult = result && typeof result.score === 'number';
 
                                                             return (
-                                                                <div key={formula._id} className="border rounded-md p-3 bg-white shadow-sm">
+                                                                <div key={formula._id} className="border rounded-lg p-3 bg-white shadow-sm hover:shadow transition-shadow">
                                                                     <div className="flex items-center justify-between">
                                                                         <div>
                                                                             <div className="flex items-center gap-2">
@@ -736,6 +735,7 @@ const VendorDetail: React.FC = () => {
                                             title="Custom Attributes"
                                             icon={<Database className="h-4 w-4" />}
                                             defaultOpen={true}
+                                            accentColor="slate"
                                         >
                                             <CustomAttributeDisplay
                                                 values={(vendor as any).customAttributes || {}}
@@ -743,7 +743,7 @@ const VendorDetail: React.FC = () => {
                                         </VendorAttributeGroup>
                                     </div>
 
-                                    {/* RIGHT SIDEBAR - 30% - Summary Cards (scrollable) */}
+                                    {/* RIGHT SIDEBAR - Summary Cards (scrollable) */}
                                     <div className="w-[30%] min-w-[280px] max-w-[360px] space-y-4 h-full overflow-y-auto pl-2 pb-10">
 
                                         {/* Risk Score Card */}
@@ -753,17 +753,18 @@ const VendorDetail: React.FC = () => {
                                             initialTier={vendor.riskTier}
                                         />
 
-                                        {/* Contract Information */}
+                                        {/* Contract Information - auto-open when data exists */}
                                         <VendorAttributeGroup
                                             title="Contract Information"
                                             icon={<FileText className="h-4 w-4" />}
-                                            defaultOpen={false}
+                                            defaultOpen={!!((vendor as any).contract?.value || (vendor as any).contract?.startDate)}
+                                            accentColor="blue"
                                         >
                                             <div className="space-y-3">
                                                 {(vendor as any).contract?.value && (
                                                     <div className="flex items-center justify-between text-sm">
                                                         <span className="text-muted-foreground">Value</span>
-                                                        <span className="font-semibold text-green-700">{formatCurrency((vendor as any).contract.value)}</span>
+                                                        <span className="font-semibold text-emerald-700">{formatCurrency((vendor as any).contract.value)}</span>
                                                     </div>
                                                 )}
                                                 {(vendor as any).contract?.startDate && (
@@ -800,7 +801,7 @@ const VendorDetail: React.FC = () => {
                                                             href={`${API_BASE_URL}${(vendor as any).contract.documentUrl}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 hover:underline"
+                                                            className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 hover:underline transition-colors"
                                                         >
                                                             <FileText className="h-3.5 w-3.5" />
                                                             <span>View Contract Document</span>
@@ -845,11 +846,12 @@ const VendorDetail: React.FC = () => {
                                             </div>
                                         </VendorAttributeGroup>
 
-                                        {/* Certifications */}
+                                        {/* Certifications - auto-open when data exists */}
                                         <VendorAttributeGroup
                                             title="Certifications"
                                             icon={<Shield className="h-4 w-4" />}
-                                            defaultOpen={false}
+                                            defaultOpen={!!((vendor as any).certifications && (vendor as any).certifications.length > 0)}
+                                            accentColor="green"
                                         >
                                             <div className="space-y-3">
                                                 {(vendor as any).certifications && (vendor as any).certifications.length > 0 ? (
@@ -987,6 +989,107 @@ const VendorDetail: React.FC = () => {
                                             </div>
                                         </AlertDescription>
                                     </Alert>
+                                )}
+
+                                {/* Assessment Findings Section */}
+                                {findings.length > 0 && (
+                                    <Card className="mb-6">
+                                        <CardHeader className="pb-3">
+                                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                                <CardTitle className="text-base flex items-center gap-2">
+                                                    <AlertCircle className="h-5 w-5 text-amber-600" />
+                                                    Assessment Findings
+                                                    <Badge variant="secondary" className="bg-amber-100 text-amber-800 text-xs">{findings.length} identified</Badge>
+                                                </CardTitle>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                Flagged questions and concerns identified during assessment reviews.
+                                            </p>
+                                        </CardHeader>
+                                        <CardContent>
+                                            {/* Group findings by assessment */}
+                                            {Object.entries(
+                                                findings.reduce((groups: Record<string, any[]>, finding: any) => {
+                                                    const key = finding.assessmentName || 'Unknown Assessment';
+                                                    if (!groups[key]) groups[key] = [];
+                                                    groups[key].push(finding);
+                                                    return groups;
+                                                }, {} as Record<string, any[]>)
+                                            ).map(([assessmentName, assessmentFindings]: [string, any[]]) => (
+                                                <div key={assessmentName} className="border rounded-md overflow-hidden mb-4 last:mb-0">
+                                                    <div className="bg-amber-50 px-4 py-2 border-b font-medium text-sm flex justify-between items-center">
+                                                        <div className="flex items-center gap-2">
+                                                            <span>{assessmentName}</span>
+                                                            <Badge variant="outline" className="text-[10px] bg-white">
+                                                                {(assessmentFindings[0] as any)?.assessmentType}
+                                                            </Badge>
+                                                        </div>
+                                                        <div className="flex items-center gap-2">
+                                                            {assessmentFindings.some((f: any) => f.severity === 'Critical') && (
+                                                                <Badge variant="outline" className="bg-red-100 text-red-800 border-red-200 text-[10px]">
+                                                                    {assessmentFindings.filter((f: any) => f.severity === 'Critical').length} Critical
+                                                                </Badge>
+                                                            )}
+                                                            {assessmentFindings.some((f: any) => f.severity === 'High') && (
+                                                                <Badge variant="outline" className="bg-orange-100 text-orange-800 border-orange-200 text-[10px]">
+                                                                    {assessmentFindings.filter((f: any) => f.severity === 'High').length} High
+                                                                </Badge>
+                                                            )}
+                                                            <Badge variant="secondary" className="text-xs">{assessmentFindings.length} findings</Badge>
+                                                        </div>
+                                                    </div>
+                                                    <Table>
+                                                        <TableHeader>
+                                                            <TableRow>
+                                                                <TableHead className="w-[35%]">Question</TableHead>
+                                                                <TableHead className="w-[25%]">Response</TableHead>
+                                                                <TableHead>Severity</TableHead>
+                                                                <TableHead>Date Identified</TableHead>
+                                                                <TableHead className="text-right">Assessment</TableHead>
+                                                            </TableRow>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                            {assessmentFindings.map((finding: any) => (
+                                                                <TableRow key={finding._id}>
+                                                                    <TableCell className="font-medium">
+                                                                        <p className="text-sm truncate max-w-[300px]" title={finding.questionText}>
+                                                                            {finding.questionText}
+                                                                        </p>
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <p className="text-sm text-muted-foreground truncate max-w-[200px]" title={typeof finding.answer === 'string' ? finding.answer : JSON.stringify(finding.answer)}>
+                                                                            {typeof finding.answer === 'string' ? finding.answer : (finding.answer != null ? JSON.stringify(finding.answer) : '-')}
+                                                                        </p>
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <Badge variant="outline" className={cn(
+                                                                            "font-semibold text-[11px]",
+                                                                            finding.severity === 'Critical' ? "bg-red-50 text-red-700 border-red-200" :
+                                                                                finding.severity === 'High' ? "bg-orange-50 text-orange-700 border-orange-200" :
+                                                                                    finding.severity === 'Medium' ? "bg-amber-50 text-amber-700 border-amber-200" :
+                                                                                        "bg-green-50 text-green-700 border-green-200"
+                                                                        )}>
+                                                                            {finding.severity}
+                                                                        </Badge>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-xs text-muted-foreground">
+                                                                        {finding.identifiedDate ? new Date(finding.identifiedDate).toLocaleDateString() : '-'}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right">
+                                                                        <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
+                                                                            <Link to={`/assessments/${finding.assessmentId}`}>
+                                                                                View <ChevronRight className="ml-1 h-3 w-3" />
+                                                                            </Link>
+                                                                        </Button>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </div>
+                                            ))}
+                                        </CardContent>
+                                    </Card>
                                 )}
 
                                 <Card>

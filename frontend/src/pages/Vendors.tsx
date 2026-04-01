@@ -3,7 +3,7 @@ import PageHeader from '../components/PageHeader';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Edit2, Trash2, Search, Filter, Loader2, ArrowRight, ArrowDownAZ, ArrowUpZA, ArrowUpDown, FilterX, MoreVertical, RefreshCw, Download } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Filter, Loader2, ArrowRight, ArrowDownAZ, ArrowUpZA, ArrowUpDown, FilterX, MoreVertical, RefreshCw, Download, Building2, ShieldAlert, CheckCircle2, Clock } from 'lucide-react';
 import FilterBuilder, { FilterCondition } from '../components/FilterBuilder';
 import ConfirmationModal from '../components/ConfirmationModal';
 import { Vendor, User } from '../types';
@@ -54,6 +54,7 @@ import {
     TypographySmall
 } from '../components/ui/typography';
 import { Container, Grid, VStack, HStack } from "../components/ui/layout";
+import { cn } from '../lib/utils';
 import { Combobox, ComboboxOption } from '../components/ui/combobox';
 
 // Risk tier badge colors
@@ -609,7 +610,7 @@ const Vendors: React.FC = () => {
                 <Container className="pb-8 h-full flex flex-col">
                     <VStack gap={6} className="h-full">
                         {/* Filters */}
-                        <Card className="shrink-0">
+                        <Card className="shrink-0 shadow-sm">
                             <CardContent className="p-4">
                                 <div className="flex flex-col md:flex-row gap-4 relative">
                                     <div className="flex-1 relative flex items-center border border-input rounded-md bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 ring-offset-background h-10 overflow-hidden shadow-sm transition-shadow">
@@ -642,11 +643,15 @@ const Vendors: React.FC = () => {
                                             </SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="all">All Status</SelectItem>
+                                                <SelectItem value="Pending Onboarding">Pending Onboarding</SelectItem>
                                                 <SelectItem value="Onboarding">Onboarding</SelectItem>
-                                                <SelectItem value="Inherent Assessment">Inherent Assessment</SelectItem>
+                                                <SelectItem value="Inherent Assessment">In Assessment</SelectItem>
                                                 <SelectItem value="Vendor In-Progress">Vendor In-Progress</SelectItem>
                                                 <SelectItem value="Under Review">Under Review</SelectItem>
+                                                <SelectItem value="Pending Approval">Pending Approval</SelectItem>
+                                                <SelectItem value="Approved - Active">Approved - Active</SelectItem>
                                                 <SelectItem value="Completed">Completed</SelectItem>
+                                                <SelectItem value="Offboarded">Offboarded</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </div>
@@ -678,6 +683,50 @@ const Vendors: React.FC = () => {
                             </CardContent>
                         </Card>
 
+                        {/* Summary Stats */}
+                        {!loading && vendors.length > 0 && (
+                            <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
+                                {[
+                                    {
+                                        label: 'Total Vendors',
+                                        value: vendors.length,
+                                        icon: Building2,
+                                        color: 'text-slate-600',
+                                        bg: 'bg-slate-50 border-slate-200'
+                                    },
+                                    {
+                                        label: 'Active',
+                                        value: vendors.filter(v => (v as any).vendor_status === 'Approved - Active' || v.status === 'Active').length,
+                                        icon: CheckCircle2,
+                                        color: 'text-green-600',
+                                        bg: 'bg-green-50/50 border-green-200'
+                                    },
+                                    {
+                                        label: 'In Assessment',
+                                        value: vendors.filter(v => ['Inherent Assessment', 'Vendor In-Progress', 'Under Review', 'In Assessment'].includes((v as any).vendor_status || v.status)).length,
+                                        icon: Clock,
+                                        color: 'text-blue-600',
+                                        bg: 'bg-blue-50/50 border-blue-200'
+                                    },
+                                    {
+                                        label: 'High/Critical Risk',
+                                        value: vendors.filter(v => ['Critical', 'High'].includes((v as any).inherentRiskTier)).length,
+                                        icon: ShieldAlert,
+                                        color: 'text-red-600',
+                                        bg: 'bg-red-50/50 border-red-200'
+                                    }
+                                ].map(stat => (
+                                    <div key={stat.label} className={cn("flex items-center gap-3 px-4 py-3 rounded-lg border", stat.bg)}>
+                                        <stat.icon className={cn("h-5 w-5 shrink-0", stat.color)} />
+                                        <div>
+                                            <p className="text-xl font-bold text-slate-900 leading-none">{stat.value}</p>
+                                            <p className="text-[11px] text-muted-foreground mt-0.5">{stat.label}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
                         {error && (
                             <div className="shrink-0 bg-destructive/15 text-destructive p-3 rounded-md border border-destructive/20 text-sm font-medium">
                                 {error}
@@ -686,9 +735,26 @@ const Vendors: React.FC = () => {
 
                         {/* Vendors Table */}
                         <Card className="flex-1 overflow-hidden flex flex-col min-h-0 min-w-0">
+                            {/* Result count */}
+                            <div className="px-4 py-2 border-b bg-slate-50/50 flex items-center justify-between">
+                                <span className="text-xs text-muted-foreground">
+                                    {loading ? 'Loading...' : `Showing ${sortedVendors.length} of ${vendors.length} vendors`}
+                                </span>
+                                {advancedFilters.length > 0 && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 text-xs text-muted-foreground hover:text-foreground gap-1"
+                                        onClick={() => setAdvancedFilters([])}
+                                    >
+                                        <FilterX className="h-3 w-3" />
+                                        Clear filters
+                                    </Button>
+                                )}
+                            </div>
                             <CardContent className="p-0 flex-1 overflow-auto relative">
                                 <Table>
-                                    <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
+                                    <TableHeader className="sticky top-0 bg-slate-50 z-10 border-b">
                                         <TableRow>
                                             <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('name')}>
                                                 <div className="flex items-center gap-1">
@@ -754,12 +820,16 @@ const Vendors: React.FC = () => {
                                             </TableRow>
                                         ) : (
                                             sortedVendors.map(vendor => (
-                                                <TableRow key={vendor._id}>
+                                                <TableRow
+                                                    key={vendor._id}
+                                                    className="group cursor-pointer hover:bg-slate-50/80 transition-colors"
+                                                    onClick={() => navigate(`/vendors/${vendor._id}`)}
+                                                >
                                                     <TableCell className="p-4 max-w-[180px]">
                                                         <div className="flex flex-col gap-1">
-                                                            <Link to={`/vendors/${vendor._id}`} className="font-medium text-primary hover:underline truncate">
+                                                            <span className="font-medium text-primary group-hover:underline truncate">
                                                                 {vendor.name}
-                                                            </Link>
+                                                            </span>
                                                             {vendor.description && (
                                                                 <span className="text-xs text-muted-foreground truncate w-full">
                                                                     {vendor.description}
@@ -854,9 +924,17 @@ const Vendors: React.FC = () => {
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="p-4">
-                                                        <VendorStatusBadge status={(vendor as any).vendor_status || vendor.status} />
+                                                        <div className="flex flex-col gap-1">
+                                                            <VendorStatusBadge status={(vendor as any).vendor_status || vendor.status} />
+                                                            {((vendor as any).vendor_status === 'In Assessment' || (vendor as any).vendor_status === 'Inherent Assessment' || vendor.status === 'Inherent Assessment') && (vendor as any).last_reassessment_date && (
+                                                                <Badge variant="outline" className="w-fit text-[10px] bg-blue-50 text-blue-700 border-blue-200 px-1.5 py-0">
+                                                                    <RefreshCw className="h-2.5 w-2.5 mr-1" />
+                                                                    Reassessment
+                                                                </Badge>
+                                                            )}
+                                                        </div>
                                                     </TableCell>
-                                                    <TableCell className="p-4 text-right">
+                                                    <TableCell className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
                                                         <div className="flex justify-end gap-2">
                                                             {(vendor.status === 'Onboarding' || vendor.status === 'Pending Onboarding') && hasRole('Administrator', 'Risk Manager') && (
                                                                 <Button
