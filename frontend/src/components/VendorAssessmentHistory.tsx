@@ -77,15 +77,22 @@ export const VendorAssessmentHistory: React.FC<VendorAssessmentHistoryProps> = (
         }
     };
 
-    // Grouping Logic — each assessment is its own entry in the single-assessment model
-    const groupedAssessments = React.useMemo(() => {
-        // Sort by date desc
+    // Group assessments by year
+    const yearGroups = React.useMemo(() => {
         const sorted = [...assessments].sort((a, b) =>
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
-
-        return sorted;
+        const groups: Record<string, Assessment[]> = {};
+        for (const a of sorted) {
+            const year = a.createdAt ? new Date(a.createdAt).getFullYear().toString() : 'Unknown';
+            if (!groups[year]) groups[year] = [];
+            groups[year].push(a);
+        }
+        return groups;
     }, [assessments]);
+
+    // Flat list for empty check
+    const groupedAssessments = Object.values(yearGroups).flat();
 
     if (groupedAssessments.length === 0) {
         return (
@@ -99,7 +106,28 @@ export const VendorAssessmentHistory: React.FC<VendorAssessmentHistoryProps> = (
 
     return (
         <div className="space-y-6">
-            {groupedAssessments.map((assessment) => {
+            {Object.entries(yearGroups).map(([year, yearAssessments]) => {
+                const oldest = yearAssessments[yearAssessments.length - 1];
+                const newest = yearAssessments[0];
+                const startDate = oldest?.createdAt ? new Date(oldest.createdAt).toLocaleDateString() : '';
+                const endDate = newest?.completedDate
+                    ? new Date(newest.completedDate).toLocaleDateString()
+                    : newest?.createdAt ? new Date(newest.createdAt).toLocaleDateString() : '';
+                return (
+                    <div key={year}>
+                        <div className="flex items-center gap-2 mb-3 px-1">
+                            <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-200 text-xs font-semibold">
+                                {year}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                                {startDate} — {endDate}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                ({yearAssessments.length} assessment{yearAssessments.length !== 1 ? 's' : ''})
+                            </span>
+                        </div>
+                        <div className="space-y-4">
+            {yearAssessments.map((assessment) => {
                 const type = assessment.assessmentType || 'Inherent';
                 const isComplete = ['Completed', 'Approved', 'Rejected', 'Closed'].includes(assessment.status as string);
 
@@ -197,6 +225,10 @@ export const VendorAssessmentHistory: React.FC<VendorAssessmentHistoryProps> = (
                                     )}
                                 </div>
                             )}
+                        </div>
+                    </div>
+                );
+            })}
                         </div>
                     </div>
                 );
