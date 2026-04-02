@@ -6,25 +6,19 @@
  * Features:
  * - Visual indicators (green ✓, blue pulse, gray outline, red ✗)
  * - Date and user info below each stage
- * - Clickable stages to expand detail panels
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { cn } from '../lib/utils';
-import { Badge } from './ui/badge';
 import {
     CheckCircle2,
     XCircle,
-    Circle,
     Clock,
     ClipboardList,
     ShieldCheck,
     Activity,
     Lock,
     User,
-    ChevronDown,
-    AlertTriangle,
-    FileText
 } from 'lucide-react';
 import { Vendor, Assessment } from '../types';
 
@@ -94,16 +88,6 @@ function formatDate(dateString: string) {
     });
 }
 
-function formatDateTime(dateString: string) {
-    return new Date(dateString).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-    });
-}
-
 function getUserName(changedBy: StageHistoryEntry['changedBy']): string | null {
     if (!changedBy) return null;
     if (typeof changedBy === 'object' && changedBy.name) return changedBy.name;
@@ -113,7 +97,6 @@ function getUserName(changedBy: StageHistoryEntry['changedBy']): string | null {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 const VendorLifecycleTimeline: React.FC<VendorLifecycleTimelineProps> = ({ vendor, assessments = [] }) => {
-    const [expandedStage, setExpandedStage] = useState<string | null>(null);
 
     const vendorAny = vendor as any;
     const currentStatus = vendorAny.vendor_status || vendor.status;
@@ -135,17 +118,8 @@ const VendorLifecycleTimeline: React.FC<VendorLifecycleTimelineProps> = ({ vendo
             .sort((a, b) => new Date(a.changedAt).getTime() - new Date(b.changedAt).getTime());
     };
 
-    // Get the latest assessment for the Assessment stage detail
-    const latestAssessment = assessments.length > 0
-        ? [...assessments].sort((a, b) => new Date(b.createdAt || '').getTime() - new Date(a.createdAt || '').getTime())[0]
-        : null;
-
-    const toggleStage = (stageId: string) => {
-        setExpandedStage(prev => prev === stageId ? null : stageId);
-    };
-
     return (
-        <div className="w-full space-y-0">
+        <div className="w-full">
             {/* ── Horizontal Stepper ── */}
             <div className="flex items-start w-full">
                 {STAGES.map((stage, index) => {
@@ -153,7 +127,6 @@ const VendorLifecycleTimeline: React.FC<VendorLifecycleTimelineProps> = ({ vendo
                     const isCurrent = index === currentStageIndex;
                     const isFuture = index > currentStageIndex;
                     const isRejectedStage = isRejected && stage.id === 'approval';
-                    const isExpanded = expandedStage === stage.id;
                     const events = getStageEvents(stage);
                     const firstEvent = events[0];
 
@@ -173,7 +146,7 @@ const VendorLifecycleTimeline: React.FC<VendorLifecycleTimelineProps> = ({ vendo
                     }
 
                     return (
-                        <div key={stage.id} className="flex-1 flex flex-col items-center relative group">
+                        <div key={stage.id} className="flex-1 flex flex-col items-center relative">
                             {/* Connector line (before node, except first) */}
                             {index > 0 && (
                                 <div className={cn(
@@ -183,16 +156,11 @@ const VendorLifecycleTimeline: React.FC<VendorLifecycleTimelineProps> = ({ vendo
                             )}
 
                             {/* Node circle */}
-                            <button
-                                onClick={() => (isCompleted || isCurrent || isRejectedStage) && toggleStage(stage.id)}
+                            <div
                                 className={cn(
                                     "relative z-10 w-9 h-9 rounded-full flex items-center justify-center border-2 transition-all duration-300",
-                                    nodeClass,
-                                    (isCompleted || isCurrent || isRejectedStage)
-                                        ? 'cursor-pointer hover:scale-110 hover:ring-4 hover:ring-blue-100'
-                                        : 'cursor-default'
+                                    nodeClass
                                 )}
-                                title={isCompleted || isCurrent || isRejectedStage ? `Click to view ${stage.label} details` : ''}
                             >
                                 {isRejectedStage ? (
                                     <XCircle className="h-4 w-4" />
@@ -201,7 +169,7 @@ const VendorLifecycleTimeline: React.FC<VendorLifecycleTimelineProps> = ({ vendo
                                 ) : (
                                     stage.icon
                                 )}
-                            </button>
+                            </div>
 
                             {/* Label */}
                             <span className={cn(
@@ -230,185 +198,12 @@ const VendorLifecycleTimeline: React.FC<VendorLifecycleTimelineProps> = ({ vendo
                             ) : (
                                 <div className="mt-1 h-6" />
                             )}
-
-                            {/* Expand indicator */}
-                            {(isCompleted || isCurrent || isRejectedStage) && (
-                                <ChevronDown className={cn(
-                                    "h-3 w-3 mt-0.5 transition-transform duration-200 text-muted-foreground",
-                                    isExpanded && 'rotate-180'
-                                )} />
-                            )}
                         </div>
                     );
                 })}
             </div>
-
-            {/* ── Expanded Detail Panel ── */}
-            {expandedStage && (
-                <div className="mt-3 rounded-lg border bg-slate-50/80 p-4 animate-in slide-in-from-top-2 duration-200">
-                    {expandedStage === 'onboarding' && (
-                        <StageDetailPanel
-                            title="Onboarding"
-                            events={getStageEvents(STAGES[0])}
-                            extra={
-                                <p className="text-sm text-muted-foreground">
-                                    Vendor was registered and initial setup was completed.
-                                </p>
-                            }
-                        />
-                    )}
-
-                    {expandedStage === 'assessment' && (
-                        <StageDetailPanel
-                            title="Assessment"
-                            events={getStageEvents(STAGES[1])}
-                            extra={
-                                latestAssessment ? (
-                                    <div className="space-y-2">
-                                        <div className="flex items-center gap-2">
-                                            <FileText className="h-4 w-4 text-blue-600" />
-                                            <span className="text-sm font-medium">{(latestAssessment as any).name || 'Assessment'}</span>
-                                            <Badge variant="outline" className="text-[10px] h-5">{latestAssessment.status}</Badge>
-                                        </div>
-                                        {latestAssessment.dueDate && (
-                                            <p className="text-xs text-muted-foreground">
-                                                Due: {formatDate(latestAssessment.dueDate)}
-                                            </p>
-                                        )}
-                                        {assessments.length > 1 && (
-                                            <p className="text-xs text-muted-foreground">
-                                                + {assessments.length - 1} additional assessment{assessments.length > 2 ? 's' : ''} in history
-                                            </p>
-                                        )}
-                                    </div>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground italic">No assessment data available.</p>
-                                )
-                            }
-                        />
-                    )}
-
-                    {expandedStage === 'approval' && (
-                        <StageDetailPanel
-                            title={isRejected ? 'Rejected' : 'Approval'}
-                            events={getStageEvents(STAGES[2])}
-                            extra={
-                                <div className="space-y-2">
-                                    {vendorAny.approval_decision || isRejected ? (
-                                        <>
-                                            <div className="flex items-center gap-2">
-                                                {isRejected ? (
-                                                    <Badge className="bg-red-100 text-red-800 border-red-300 gap-1">
-                                                        <XCircle className="h-3 w-3" /> Rejected
-                                                    </Badge>
-                                                ) : vendorAny.approval_decision === 'Approved with Conditions' ? (
-                                                    <Badge className="bg-orange-100 text-orange-800 border-orange-300 gap-1">
-                                                        <AlertTriangle className="h-3 w-3" /> Approved with Conditions
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 gap-1">
-                                                        <CheckCircle2 className="h-3 w-3" /> Approved
-                                                    </Badge>
-                                                )}
-                                            </div>
-                                            {vendorAny.approval_notes && (
-                                                <div className="text-xs bg-white border rounded-md p-2 mt-1">
-                                                    <span className="font-medium text-slate-600">Notes: </span>
-                                                    {vendorAny.approval_notes}
-                                                </div>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <div className="flex items-center gap-2">
-                                            <Badge className="bg-amber-100 text-amber-800 border-amber-200">
-                                                Awaiting Decision
-                                            </Badge>
-                                        </div>
-                                    )}
-                                </div>
-                            }
-                        />
-                    )}
-
-                    {expandedStage === 'active' && (
-                        <StageDetailPanel
-                            title="Active"
-                            events={getStageEvents(STAGES[3])}
-                            extra={
-                                <p className="text-sm text-muted-foreground">
-                                    Vendor is approved and actively operating. Continuous monitoring is in effect.
-                                </p>
-                            }
-                        />
-                    )}
-
-                    {expandedStage === 'offboarded' && (
-                        <StageDetailPanel
-                            title="Offboarded"
-                            events={getStageEvents(STAGES[4])}
-                            extra={
-                                <div className="space-y-1">
-                                    {vendorAny.offboardingReason && (
-                                        <p className="text-xs"><span className="font-medium">Reason:</span> {vendorAny.offboardingReason}</p>
-                                    )}
-                                    {vendorAny.offboardingNotes && (
-                                        <p className="text-xs"><span className="font-medium">Notes:</span> {vendorAny.offboardingNotes}</p>
-                                    )}
-                                    {!vendorAny.offboardingReason && !vendorAny.offboardingNotes && (
-                                        <p className="text-sm text-muted-foreground">Vendor has been offboarded and is no longer active.</p>
-                                    )}
-                                </div>
-                            }
-                        />
-                    )}
-                </div>
-            )}
         </div>
     );
 };
-
-// ─── Detail Panel Sub-component ──────────────────────────────────────────────
-
-const StageDetailPanel: React.FC<{
-    title: string;
-    events: StageHistoryEntry[];
-    extra?: React.ReactNode;
-}> = ({ title, events, extra }) => (
-    <div className="space-y-3">
-        <h4 className="text-sm font-semibold text-slate-800">{title} Details</h4>
-        {extra}
-        {events.length > 0 && (
-            <div className="space-y-2 mt-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">History</p>
-                {events.map((event, i) => (
-                    <div key={i} className="flex items-start gap-2 text-xs bg-white border rounded-md px-3 py-2">
-                        <Circle className="h-2 w-2 mt-1 fill-slate-400 text-slate-400 shrink-0" />
-                        <div className="flex-1 min-w-0">
-                            <span className="font-medium text-slate-700">{event.status}</span>
-                            <div className="flex items-center gap-2 text-muted-foreground mt-0.5">
-                                <span>{formatDateTime(event.changedAt)}</span>
-                                {getUserName(event.changedBy) && (
-                                    <>
-                                        <span>•</span>
-                                        <span className="flex items-center gap-0.5">
-                                            <User className="h-2.5 w-2.5" />
-                                            {getUserName(event.changedBy)}
-                                        </span>
-                                    </>
-                                )}
-                            </div>
-                            {event.reason && (
-                                <p className="mt-1 text-muted-foreground italic">"{event.reason}"</p>
-                            )}
-                        </div>
-                    </div>
-                ))}
-            </div>
-        )}
-        {events.length === 0 && (
-            <p className="text-xs text-muted-foreground italic">No recorded history for this stage.</p>
-        )}
-    </div>
-);
 
 export default VendorLifecycleTimeline;

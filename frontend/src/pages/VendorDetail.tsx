@@ -375,32 +375,29 @@ const VendorDetail: React.FC = () => {
 
     return (
         <div className="h-full flex flex-col bg-slate-50/70 dark:bg-slate-900/50">
-            {/* Risk Tier Accent Bar */}
-            <div className={cn("h-1 w-full bg-gradient-to-r", riskTierAccent)} />
+            {/* Header Card */}
+            <div className={cn("bg-white border-b shadow-sm")}>
+                {/* Risk Tier Accent Bar */}
+                <div className={cn("h-1 w-full bg-gradient-to-r", riskTierAccent)} />
 
-            <Container className="py-5 flex-1 flex flex-col min-h-0">
-                <VStack gap={5} className="h-full">
-                    {/* Header */}
+                <Container className="py-4">
+                    {/* Breadcrumbs */}
+                    <div className="flex items-center gap-2 mb-3">
+                        <Button variant="ghost" size="sm" onClick={() => navigate('/vendors')} className="h-6 w-6 p-0 hover:bg-slate-100 rounded-full">
+                            <ArrowLeft className="h-4 w-4 text-slate-500" />
+                        </Button>
+                        <div className="flex items-center text-xs text-muted-foreground">
+                            <Link to="/vendors" className="hover:text-slate-900 transition-colors">Vendors</Link>
+                            <ChevronRight className="h-3 w-3 mx-1" />
+                            <span className="font-medium text-foreground">{vendor.name}</span>
+                        </div>
+                    </div>
+
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                        <div className="flex flex-col gap-1">
-                            {/* Breadcrumbs & Back Button Row */}
-                            <div className="flex items-center gap-2 mb-1">
-                                <Button variant="ghost" size="sm" onClick={() => navigate('/vendors')} className="h-6 w-6 p-0 hover:bg-slate-100 rounded-full">
-                                    <ArrowLeft className="h-4 w-4 text-slate-500" />
-                                </Button>
-                                <div className="flex items-center text-xs text-muted-foreground">
-                                    <Link to="/dashboard" className="hover:text-slate-900 transition-colors">Vendor Management</Link>
-                                    <ChevronRight className="h-3 w-3 mx-1" />
-                                    <Link to="/vendors" className="hover:text-slate-900 transition-colors">Vendors</Link>
-                                    <ChevronRight className="h-3 w-3 mx-1" />
-                                    <span className="font-medium text-foreground">{vendor.name}</span>
-                                </div>
-                            </div>
-
+                        <div className="flex flex-col gap-1.5">
                             <div className="flex items-center gap-2.5 flex-wrap">
                                 <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vendor.name}</h1>
                                 <VendorStatusBadge status={(vendor as any).vendor_status || vendor.status} />
-                                <RiskBadge tier={(vendor as any).inherentRiskTier && (vendor as any).inherentRiskTier !== 'Unassigned' ? (vendor as any).inherentRiskTier : 'Unassigned'} />
                                 {assessments.some(a => a.assessment_type === 'Periodic') && (
                                     <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs">
                                         <RefreshCw className="h-3 w-3 mr-1" />
@@ -408,14 +405,20 @@ const VendorDetail: React.FC = () => {
                                     </Badge>
                                 )}
                             </div>
-                            <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
-                                <div className="flex items-center gap-1">
-                                    <Shield className="h-3 w-3" />
+                            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                                <div className="flex items-center gap-1.5">
+                                    <Building2 className="h-3.5 w-3.5" />
                                     {vendor.industry}
                                 </div>
+                                {vendor.department && (
+                                    <div className="flex items-center gap-1.5">
+                                        <Users className="h-3.5 w-3.5" />
+                                        {vendor.department}
+                                    </div>
+                                )}
                                 {vendor.website && (
-                                    <a href={vendor.website} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-blue-600 transition-colors">
-                                        <Globe className="h-3 w-3" />
+                                    <a href={vendor.website} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
+                                        <Globe className="h-3.5 w-3.5" />
                                         {vendor.website.replace(/^https?:\/\//, '')}
                                     </a>
                                 )}
@@ -423,16 +426,32 @@ const VendorDetail: React.FC = () => {
                         </div>
 
                         <div className="flex items-center gap-2">
-                            {/* Last Activity Chip */}
-                            {vendor.lastActivityDate && (
-                                <button
-                                    onClick={() => setHistoryOpen(true)}
-                                    className="flex items-center gap-1.5 h-7 px-3 rounded-full bg-slate-100 border border-slate-200 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors text-xs"
-                                >
-                                    <Clock className="h-3 w-3" />
-                                    {new Date(vendor.lastActivityDate).toLocaleDateString()}
-                                </button>
-                            )}
+                            {/* Quick Stats */}
+                            <div className="flex items-center gap-3 mr-3">
+                                {(() => {
+                                    const tier = (vendor as any).inherentRiskTier;
+                                    const hasRisk = tier && tier !== 'Unassigned';
+                                    const riskColor = tier === 'Critical' ? 'text-red-600' : tier === 'High' ? 'text-orange-600' : tier === 'Medium' ? 'text-amber-600' : tier === 'Low' ? 'text-green-600' : 'text-slate-400';
+                                    return (
+                                        <div className="text-center px-3">
+                                            <p className={cn("text-lg font-bold leading-none", riskColor)}>
+                                                {hasRisk ? tier : '-'}
+                                            </p>
+                                            <p className="text-[10px] text-muted-foreground mt-0.5">Risk Tier</p>
+                                        </div>
+                                    );
+                                })()}
+                                <div className="w-px h-8 bg-slate-200" />
+                                <div className="text-center px-3">
+                                    <p className="text-lg font-bold leading-none text-slate-900">{assessments.length}</p>
+                                    <p className="text-[10px] text-muted-foreground mt-0.5">Assessments</p>
+                                </div>
+                                <div className="w-px h-8 bg-slate-200" />
+                                <div className="text-center px-3">
+                                    <p className="text-lg font-bold leading-none text-slate-900">{risks.length}</p>
+                                    <p className="text-[10px] text-muted-foreground mt-0.5">Open Issues</p>
+                                </div>
+                            </div>
 
                             {((vendor as any).vendor_status || vendor.status) !== 'Offboarded' && !(vendor as any).offboardingStatus && (
                                 <>
@@ -451,9 +470,14 @@ const VendorDetail: React.FC = () => {
                             )}
                         </div>
                     </div>
+                </Container>
+            </div>
+
+            <Container className="py-3 flex-1 flex flex-col min-h-0">
+                <VStack gap={3} className="h-full">
 
                     {/* Content Area */}
-                    <div className="flex-1 flex flex-col min-h-0 space-y-4 pt-1">
+                    <div className="flex-1 flex flex-col min-h-0 space-y-3">
                         {/* Offboarded Banner */}
                         {(((vendor as any).vendor_status || vendor.status) === 'Offboarded') && (
                             <Alert variant="destructive" className="bg-red-50 border-red-200">
@@ -515,18 +539,18 @@ const VendorDetail: React.FC = () => {
                         <VendorLifecycleTimeline vendor={vendor} assessments={assessments} />
 
                         {/* Main Tabs */}
-                        <Tabs defaultValue="overview" className="flex-1 flex flex-col min-h-0 space-y-4">
+                        <Tabs defaultValue="overview" className="flex-1 flex flex-col min-h-0 space-y-2">
                             <TabsList className="w-full justify-start rounded-none border-b bg-transparent p-0 h-auto shrink-0">
                                 <TabsTrigger
                                     value="overview"
-                                    className="relative h-11 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
+                                    className="relative h-9 rounded-none border-b-2 border-b-transparent bg-transparent px-3 pb-2 pt-2 text-sm font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
                                 >
                                     <LayoutDashboard className="mr-2 h-4 w-4" />
                                     Overview
                                 </TabsTrigger>
                                 <TabsTrigger
                                     value="assessments"
-                                    className="relative h-11 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
+                                    className="relative h-9 rounded-none border-b-2 border-b-transparent bg-transparent px-3 pb-2 pt-2 text-sm font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
                                 >
                                     <ClipboardList className="mr-2 h-4 w-4" />
                                     Assessments
@@ -538,7 +562,7 @@ const VendorDetail: React.FC = () => {
                                 </TabsTrigger>
                                 <TabsTrigger
                                     value="risks"
-                                    className="relative h-11 rounded-none border-b-2 border-b-transparent bg-transparent px-4 pb-3 pt-3 font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
+                                    className="relative h-9 rounded-none border-b-2 border-b-transparent bg-transparent px-3 pb-2 pt-2 text-sm font-medium text-muted-foreground shadow-none transition-all duration-150 data-[state=active]:border-b-blue-600 data-[state=active]:bg-blue-50/60 data-[state=active]:text-blue-700 data-[state=active]:shadow-none hover:text-slate-600 hover:bg-slate-50"
                                 >
                                     <ShieldAlert className="mr-2 h-4 w-4" />
                                     Risks
@@ -558,27 +582,29 @@ const VendorDetail: React.FC = () => {
 
                                         {/* General Information */}
                                         <VendorAttributeGroup title="General Information" icon={<Building2 className="h-4 w-4" />} accentColor="blue">
-                                            <AttributeGrid>
-                                                <AttributeRow label="Industry" value={vendor.industry} />
-                                                <AttributeRow label="Department" value={vendor.department} />
-                                                {vendor.website && (
-                                                    <AttributeRow label="Website" value={
-                                                        <a href={vendor.website} target="_blank" rel="noreferrer" className="text-blue-600 hover:text-blue-800 hover:underline text-sm transition-colors">
-                                                            {vendor.website.replace(/^https?:\/\//, '')}
-                                                        </a>
-                                                    } />
-                                                )}
-                                            </AttributeGrid>
                                             {vendor.description && (
-                                                <p className="text-sm text-muted-foreground mt-3 pt-3 border-t border-slate-100 leading-relaxed">{vendor.description}</p>
+                                                <p className="text-sm text-slate-600 leading-relaxed">{vendor.description}</p>
                                             )}
                                             {vendor.tags && vendor.tags.length > 0 && (
-                                                <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-slate-100">
+                                                <div className="flex flex-wrap gap-1.5 mt-3">
                                                     {vendor.tags.map(tag => (
                                                         <Badge key={tag} variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
                                                             {tag}
                                                         </Badge>
                                                     ))}
+                                                </div>
+                                            )}
+                                            {vendor.dataElements && vendor.dataElements.length > 0 && (
+                                                <div className="mt-3 pt-3 border-t border-slate-100">
+                                                    <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Data Elements Handled</div>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {vendor.dataElements.map(element => (
+                                                            <Badge key={element} variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200 px-2.5 py-1">
+                                                                <Database className="h-3 w-3 mr-1" />
+                                                                {element}
+                                                            </Badge>
+                                                        ))}
+                                                    </div>
                                                 </div>
                                             )}
                                         </VendorAttributeGroup>
@@ -645,18 +671,7 @@ const VendorDetail: React.FC = () => {
                                             </div>
                                         </VendorAttributeGroup>
 
-                                        {/* Data Handling */}
-                                        {vendor.dataElements && vendor.dataElements.length > 0 && (
-                                            <VendorAttributeGroup title="Data Handling" icon={<Database className="h-4 w-4" />} accentColor="purple">
-                                                <div className="flex flex-wrap gap-2">
-                                                    {vendor.dataElements.map(element => (
-                                                        <Badge key={element} variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200 px-2.5 py-1">
-                                                            {element}
-                                                        </Badge>
-                                                    ))}
-                                                </div>
-                                            </VendorAttributeGroup>
-                                        )}
+                                        {/* Data Handling - merged into General Information above */}
 
                                         {/* Risk Scoring Formulas */}
                                         {tenantConfig?.riskFormulas && tenantConfig.riskFormulas.some(f => f.isActive !== false) && (

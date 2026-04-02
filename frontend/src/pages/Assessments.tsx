@@ -1,13 +1,17 @@
 /**
  * =============================================================================
- * Assessments Page - Assessment list and management
+ * Assessments Page - Assessment list and management (Redesigned)
  * =============================================================================
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
 import PageHeader from '../components/PageHeader';
 import { Link } from 'react-router-dom';
-import { Plus, Send, AlertCircle, Search, ArrowDownAZ, ArrowUpZA, ArrowUpDown, Trash2, CheckCircle, Loader2 } from 'lucide-react';
+import {
+    Plus, Send, AlertCircle, ArrowDownAZ, ArrowUpZA, ArrowUpDown,
+    Trash2, CheckCircle, Loader2, ClipboardList, Clock, Filter,
+    BarChart3, Eye
+} from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Assessment, Vendor, Questionnaire } from '../types';
@@ -25,15 +29,10 @@ import { Progress } from '../components/ui/progress';
 import ConfirmationModal from '../components/ConfirmationModal';
 import { DueDateBadge } from '../components/DueDateBadge';
 import {
-    TypographyH2,
-    TypographyP,
     TypographyMuted,
-    TypographySmall
 } from '../components/ui/typography';
 import { Container, VStack, HStack } from '../components/ui/layout';
 import { AssessmentStatusBadge } from '../components/StatusBadges';
-
-// StatusBadge is now imported as AssessmentStatusBadge from ../components/StatusBadges
 
 interface AssessmentFormData {
     vendorId: string;
@@ -43,7 +42,6 @@ interface AssessmentFormData {
 }
 
 const calculateProgress = (status: string, assessmentType: string = 'Vendor', currentStage?: string): number => {
-    // Use current_stage for granular progress if available
     if (currentStage) {
         switch (currentStage) {
             case 'Inherent Risk': return 25;
@@ -57,7 +55,6 @@ const calculateProgress = (status: string, assessmentType: string = 'Vendor', cu
             default: break;
         }
     }
-    // Fallback to status-based for when current_stage is not set
     switch (status) {
         case 'Draft': return 5;
         case 'Not Started': return 10;
@@ -75,6 +72,13 @@ const calculateProgress = (status: string, assessmentType: string = 'Vendor', cu
     }
 };
 
+const getProgressColor = (progress: number): string => {
+    if (progress >= 100) return 'bg-emerald-500';
+    if (progress >= 75) return 'bg-blue-500';
+    if (progress >= 40) return 'bg-amber-500';
+    return 'bg-slate-400';
+};
+
 const Assessments: React.FC = () => {
     const { hasRole } = useAuth();
     const [assessments, setAssessments] = useState<Assessment[]>([]);
@@ -84,11 +88,11 @@ const Assessments: React.FC = () => {
     const [error, setError] = useState<string>('');
     const [showModal, setShowModal] = useState<boolean>(false);
     const [filterStatus, setFilterStatus] = useState<string>('all');
+    const [searchQuery, setSearchQuery] = useState<string>('');
     const [modalConfig, setModalConfig] = useState<any>({});
     const [cleanupLoading, setCleanupLoading] = useState<boolean>(false);
     const [successMessage, setSuccessMessage] = useState<string>('');
 
-    // Clear success message after 3 seconds
     useEffect(() => {
         if (successMessage) {
             const timer = setTimeout(() => setSuccessMessage(''), 3000);
@@ -98,18 +102,15 @@ const Assessments: React.FC = () => {
 
     const [sortConfig, setSortConfig] = useState<{ key: string | null, direction: 'asc' | 'desc' | 'none' }>({ key: null, direction: 'none' });
 
-    // Form state for new assessment
     const [formData, setFormData] = useState<AssessmentFormData>({
         vendorId: '', questionnaireId: '', name: '', dueDate: ''
     });
 
-    // Fetch data
     const fetchData = async () => {
         setLoading(true);
         const params = filterStatus && filterStatus !== 'all' ? `?status=${filterStatus}` : '';
 
         try {
-            // Fetch Assessments
             try {
                 const assessRes = await api.get(`/assessments${params}`);
                 setAssessments(assessRes.data.data.assessments);
@@ -117,7 +118,6 @@ const Assessments: React.FC = () => {
                 console.error('Failed to fetch assessments:', err);
             }
 
-            // Fetch Vendors (Only if needed or allow fail)
             try {
                 const vendorRes = await api.get('/vendors');
                 setVendors(vendorRes.data.data.vendors);
@@ -125,7 +125,6 @@ const Assessments: React.FC = () => {
                 console.error('Failed to fetch vendors:', err);
             }
 
-            // Fetch Questionnaires
             try {
                 const questRes = await api.get('/questionnaires');
                 setQuestionnaires(questRes.data.data.questionnaires);
@@ -145,10 +144,34 @@ const Assessments: React.FC = () => {
         fetchData();
     }, [filterStatus]);
 
-    const sortedAssessments = useMemo(() => {
-        if (sortConfig.direction === 'none' || !sortConfig.key) return assessments;
+    // Stats
+    const stats = useMemo(() => {
+        const total = assessments.length;
+        const inProgress = assessments.filter(a => ['In Progress', 'Sent', 'Submitted', 'Under Review'].includes(a.status)).length;
+        const completed = assessments.filter(a => ['Approved', 'Completed', 'Closed'].includes(a.status)).length;
+        const overdue = assessments.filter(a => {
+            if (!a.dueDate) return false;
+            return new Date(a.dueDate) < new Date() && !['Approved', 'Completed', 'Closed', 'Rejected'].includes(a.status);
+        }).length;
+        return { total, inProgress, completed, overdue };
+    }, [assessments]);
 
-        return [...assessments].sort((a, b) => {
+    const filteredAndSortedAssessments = useMemo(() => {
+        let filtered = assessments;
+
+        // Search filter
+        if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase();
+            filtered = filtered.filter(a =>
+                (a.name || '').toLowerCase().includes(q) ||
+                (typeof a.vendorId === 'object' ? a.vendorId?.name || '' : '').toLowerCase().includes(q) ||
+                (typeof a.questionnaireId === 'object' ? a.questionnaireId?.title || '' : '').toLowerCase().includes(q)
+            );
+        }
+
+        if (sortConfig.direction === 'none' || !sortConfig.key) return filtered;
+
+        return [...filtered].sort((a, b) => {
             let valA = '';
             let valB = '';
 
@@ -183,7 +206,7 @@ const Assessments: React.FC = () => {
                 return valB.localeCompare(valA);
             }
         });
-    }, [assessments, sortConfig]);
+    }, [assessments, sortConfig, searchQuery]);
 
     const handleSort = (key: string) => {
         setSortConfig(prev => {
@@ -196,12 +219,11 @@ const Assessments: React.FC = () => {
 
     const SortIcon = ({ columnKey }: { columnKey: string }) => {
         if (sortConfig.key !== columnKey || sortConfig.direction === 'none') {
-            return <ArrowUpDown className="h-4 w-4 opacity-30" />;
+            return <ArrowUpDown className="h-3.5 w-3.5 opacity-30" />;
         }
-        return sortConfig.direction === 'asc' ? <ArrowDownAZ className="h-4 w-4 text-primary" /> : <ArrowUpZA className="h-4 w-4 text-primary" />;
+        return sortConfig.direction === 'asc' ? <ArrowDownAZ className="h-3.5 w-3.5 text-blue-600" /> : <ArrowUpZA className="h-3.5 w-3.5 text-blue-600" />;
     };
 
-    // Handle form change
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
@@ -210,7 +232,6 @@ const Assessments: React.FC = () => {
         setFormData({ ...formData, [name]: value });
     };
 
-    // Create assessment
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
@@ -222,12 +243,9 @@ const Assessments: React.FC = () => {
         }
     };
 
-    // Send assessment to vendor
     const handleSend = async (id: string) => {
         try {
             const res = await api.post(`/assessments/${id}/send-vendor-questionnaire`);
-            
-            // Check if there are temporary credentials returned (for testing workaround)
             const assessmentData = res.data.data;
             if (assessmentData && assessmentData._tempCredentials) {
                 const { email, password } = assessmentData._tempCredentials;
@@ -235,14 +253,12 @@ const Assessments: React.FC = () => {
             } else {
                 setSuccessMessage('Assessment sent successfully to vendor.');
             }
-            
             fetchData();
         } catch (err: any) {
             setError(err.response?.data?.message || 'Failed to send assessment');
         }
     };
 
-    // Delete a single assessment
     const handleDelete = async (id: string) => {
         setModalConfig({
             show: true,
@@ -263,7 +279,12 @@ const Assessments: React.FC = () => {
         });
     };
 
-    // Cleanup all orphaned assessments
+    const handleClearFilters = () => {
+        setFilterStatus('all');
+        setSearchQuery('');
+    };
+
+    // Cleanup all orphaned assessments (where vendor was deleted)
     const handleCleanupOrphaned = async () => {
         setModalConfig({
             show: true,
@@ -272,7 +293,7 @@ const Assessments: React.FC = () => {
             variant: 'danger',
             confirmText: 'Cleanup',
             onConfirm: async () => {
-                handleModalClose(); // Close modal first
+                handleModalClose();
                 try {
                     setCleanupLoading(true);
                     setError('');
@@ -282,7 +303,7 @@ const Assessments: React.FC = () => {
                         setSuccessMessage('No orphaned assessments found.');
                     } else {
                         setSuccessMessage(`Successfully deleted ${res.data.data.deletedCount} orphaned assessments`);
-                        fetchData(); // Refresh list only if changes made
+                        fetchData();
                     }
                 } catch (err: any) {
                     setError(err.response?.data?.message || 'Failed to cleanup orphaned assessments');
@@ -293,29 +314,44 @@ const Assessments: React.FC = () => {
         });
     };
 
-    const handleClearFilters = () => {
-        setFilterStatus('all');
-    };
-
     const handleModalClose = () => {
         setModalConfig({ ...modalConfig, show: false });
     };
 
     return (
-        <div className="h-full overflow-hidden flex flex-col">
-            <Container className="py-6">
+        <div className="h-full overflow-hidden flex flex-col bg-slate-50/70">
+            <Container className="py-4">
                 <PageHeader
                     title="Assessments"
                     subtitle="Manage and track vendor risk assessments"
-                    breadcrumbs={[{ label: 'Home' }, { label: 'Assessments' }]}
+                    breadcrumbs={[{ label: 'Home', href: '/dashboard' }, { label: 'Assessments' }]}
                     actions={
                         hasRole('Administrator', 'Risk Manager') && (
                             <HStack gap={2}>
-                                <Button variant="outline" onClick={handleCleanupOrphaned} className="text-destructive hover:text-destructive hover:bg-destructive/10" size="sm">
-                                    <Trash2 className="mr-2 h-4 w-4" /> Cleanup Orphaned
-                                </Button>
-                                <Button onClick={() => setShowModal(true)} size="sm">
-                                    <Plus className="mr-2 h-4 w-4" /> New Assessment
+                                <div className="relative group">
+                                    <Button
+                                        variant="outline"
+                                        onClick={handleCleanupOrphaned}
+                                        className="text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors"
+                                        size="sm"
+                                        disabled={cleanupLoading}
+                                    >
+                                        {cleanupLoading ? (
+                                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                                        ) : (
+                                            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                                        )}
+                                        Cleanup Orphaned
+                                    </Button>
+                                    {/* Hover tooltip */}
+                                    <div className="absolute right-0 top-full mt-2 w-64 bg-slate-800 text-white text-xs rounded-lg p-3 shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 pointer-events-none">
+                                        <div className="font-semibold mb-1">What does this do?</div>
+                                        <p className="text-slate-300 leading-relaxed">Removes assessments that are linked to vendors which have been permanently deleted. These orphaned records are no longer useful and can be safely cleaned up.</p>
+                                        <div className="absolute -top-1 right-6 w-2 h-2 bg-slate-800 rotate-45" />
+                                    </div>
+                                </div>
+                                <Button onClick={() => setShowModal(true)} size="sm" className="bg-blue-600 hover:bg-blue-700 shadow-sm">
+                                    <Plus className="mr-1.5 h-4 w-4" /> New Assessment
                                 </Button>
                             </HStack>
                         )
@@ -325,143 +361,238 @@ const Assessments: React.FC = () => {
 
             <div className="flex-1 overflow-hidden flex flex-col min-h-0">
                 <Container className="pb-6 h-full flex flex-col">
-                    <VStack gap={6} className="h-full">
+                    <VStack gap={4} className="h-full">
                         {error && (
-                            <div className="shrink-0 bg-destructive/15 text-destructive p-3 rounded-md border border-destructive/20 text-sm font-medium flex items-center gap-2">
-                                <AlertCircle className="h-4 w-4" /> {error}
+                            <div className="shrink-0 bg-red-50 text-red-700 p-3 rounded-lg border border-red-200 text-sm font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+                                <AlertCircle className="h-4 w-4 shrink-0" /> {error}
+                                <button onClick={() => setError('')} className="ml-auto text-red-400 hover:text-red-600 text-xs">✕</button>
                             </div>
                         )}
 
                         {successMessage && (
-                            <div className="shrink-0 bg-green-50 text-green-700 p-3 rounded-md border border-green-200 text-sm font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-                                <CheckCircle className="h-4 w-4" /> {successMessage}
+                            <div className="shrink-0 bg-emerald-50 text-emerald-700 p-3 rounded-lg border border-emerald-200 text-sm font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+                                <CheckCircle className="h-4 w-4 shrink-0" /> {successMessage}
                             </div>
                         )}
 
-                        {/* Filter */}
-                        <Card className="shrink-0">
-                            <CardContent className="p-4 flex items-center gap-4">
-                                <div className="grid w-full max-w-sm items-center gap-1.5">
-                                    <Label htmlFor="status-filter">Filter by Status</Label>
-                                    <Select value={filterStatus} onValueChange={setFilterStatus}>
-                                        <SelectTrigger id="status-filter" className="w-[180px]">
-                                            <SelectValue placeholder="All Statuses" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">All Statuses</SelectItem>
-                                            <SelectItem value="Draft">Draft</SelectItem>
-                                            <SelectItem value="Sent">Sent</SelectItem>
-                                            <SelectItem value="In Progress">In Progress</SelectItem>
-                                            <SelectItem value="Submitted">Submitted</SelectItem>
-                                            <SelectItem value="Approved">Approved</SelectItem>
-                                            <SelectItem value="Rejected">Rejected</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                        {/* Stats Strip */}
+                        <div className="shrink-0 grid grid-cols-4 gap-3">
+                            <div className="bg-white rounded-lg border border-slate-200 px-4 py-3 flex items-center gap-3">
+                                <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-blue-50">
+                                    <ClipboardList className="h-4.5 w-4.5 text-blue-600" />
                                 </div>
+                                <div>
+                                    <div className="text-2xl font-bold text-slate-800 leading-none">{stats.total}</div>
+                                    <div className="text-[11px] text-slate-500 mt-0.5">Total</div>
+                                </div>
+                            </div>
+                            <div className="bg-white rounded-lg border border-slate-200 px-4 py-3 flex items-center gap-3">
+                                <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-amber-50">
+                                    <BarChart3 className="h-4.5 w-4.5 text-amber-600" />
+                                </div>
+                                <div>
+                                    <div className="text-2xl font-bold text-slate-800 leading-none">{stats.inProgress}</div>
+                                    <div className="text-[11px] text-slate-500 mt-0.5">In Progress</div>
+                                </div>
+                            </div>
+                            <div className="bg-white rounded-lg border border-slate-200 px-4 py-3 flex items-center gap-3">
+                                <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-emerald-50">
+                                    <CheckCircle className="h-4.5 w-4.5 text-emerald-600" />
+                                </div>
+                                <div>
+                                    <div className="text-2xl font-bold text-slate-800 leading-none">{stats.completed}</div>
+                                    <div className="text-[11px] text-slate-500 mt-0.5">Completed</div>
+                                </div>
+                            </div>
+                            <div className={cn(
+                                "rounded-lg border px-4 py-3 flex items-center gap-3",
+                                stats.overdue > 0 ? "bg-red-50 border-red-200" : "bg-white border-slate-200"
+                            )}>
+                                <div className={cn(
+                                    "flex items-center justify-center w-9 h-9 rounded-lg",
+                                    stats.overdue > 0 ? "bg-red-100" : "bg-slate-50"
+                                )}>
+                                    <Clock className={cn("h-4.5 w-4.5", stats.overdue > 0 ? "text-red-600" : "text-slate-400")} />
+                                </div>
+                                <div>
+                                    <div className={cn("text-2xl font-bold leading-none", stats.overdue > 0 ? "text-red-700" : "text-slate-800")}>{stats.overdue}</div>
+                                    <div className={cn("text-[11px] mt-0.5", stats.overdue > 0 ? "text-red-500" : "text-slate-500")}>Overdue</div>
+                                </div>
+                            </div>
+                        </div>
 
-                                {(filterStatus !== 'all') && (
+                        {/* Filter Bar - Inline */}
+                        <div className="shrink-0 flex items-center gap-3 bg-white rounded-lg border border-slate-200 px-4 py-2.5">
+                            <Filter className="h-4 w-4 text-slate-400 shrink-0" />
+                            <Input
+                                placeholder="Search assessments..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0 max-w-[250px] placeholder:text-slate-400"
+                            />
+                            <div className="h-5 w-px bg-slate-200 shrink-0" />
+                            <Select value={filterStatus} onValueChange={setFilterStatus}>
+                                <SelectTrigger className="w-[160px] h-8 border-0 shadow-none text-sm focus:ring-0">
+                                    <SelectValue placeholder="All Statuses" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Statuses</SelectItem>
+                                    <SelectItem value="Draft">Draft</SelectItem>
+                                    <SelectItem value="Sent">Sent</SelectItem>
+                                    <SelectItem value="In Progress">In Progress</SelectItem>
+                                    <SelectItem value="Submitted">Submitted</SelectItem>
+                                    <SelectItem value="Completed">Completed</SelectItem>
+                                    <SelectItem value="Approved">Approved</SelectItem>
+                                    <SelectItem value="Rejected">Rejected</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            {(filterStatus !== 'all' || searchQuery.trim()) && (
+                                <>
+                                    <div className="h-5 w-px bg-slate-200 shrink-0" />
                                     <Button
                                         variant="ghost"
                                         onClick={handleClearFilters}
-                                        className="h-10 px-3 text-muted-foreground hover:text-destructive transition-colors"
+                                        className="h-7 px-2 text-xs text-slate-500 hover:text-red-600"
                                     >
-                                        Clear Filters
+                                        Clear
                                     </Button>
-                                )}
-                            </CardContent>
-                        </Card>
+                                </>
+                            )}
+
+                            <div className="ml-auto text-xs text-slate-400">
+                                {filteredAndSortedAssessments.length} result{filteredAndSortedAssessments.length !== 1 ? 's' : ''}
+                            </div>
+                        </div>
 
                         {/* Assessments Table */}
-                        <Card className="flex-1 overflow-hidden flex flex-col min-h-0">
+                        <Card className="flex-1 overflow-hidden flex flex-col min-h-0 border-slate-200">
                             <CardContent className="p-0 flex-1 overflow-auto relative">
                                 <Table>
-                                    <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
-                                        <TableRow>
-                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('name')}>
+                                    <TableHeader className="sticky top-0 bg-slate-50 z-10 border-b">
+                                        <TableRow className="hover:bg-slate-50">
+                                            <TableHead className="cursor-pointer hover:text-blue-600 transition-colors select-none text-xs font-semibold text-slate-500 uppercase tracking-wider" onClick={() => handleSort('name')}>
                                                 <div className="flex items-center gap-1">
                                                     Assessment Name
                                                     <SortIcon columnKey="name" />
                                                 </div>
                                             </TableHead>
-                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('vendor')}>
+                                            <TableHead className="cursor-pointer hover:text-blue-600 transition-colors select-none text-xs font-semibold text-slate-500 uppercase tracking-wider" onClick={() => handleSort('vendor')}>
                                                 <div className="flex items-center gap-1">
                                                     Vendor
                                                     <SortIcon columnKey="vendor" />
                                                 </div>
                                             </TableHead>
-                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('questionnaire')}>
+                                            <TableHead className="cursor-pointer hover:text-blue-600 transition-colors select-none text-xs font-semibold text-slate-500 uppercase tracking-wider" onClick={() => handleSort('questionnaire')}>
                                                 <div className="flex items-center gap-1">
                                                     Questionnaire
                                                     <SortIcon columnKey="questionnaire" />
                                                 </div>
                                             </TableHead>
-                                            <TableHead className="w-[180px]">Progress</TableHead>
-                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('status')}>
+                                            <TableHead className="w-[160px] text-xs font-semibold text-slate-500 uppercase tracking-wider">Progress</TableHead>
+                                            <TableHead className="cursor-pointer hover:text-blue-600 transition-colors select-none text-xs font-semibold text-slate-500 uppercase tracking-wider" onClick={() => handleSort('status')}>
                                                 <div className="flex items-center gap-1">
                                                     Status
                                                     <SortIcon columnKey="status" />
                                                 </div>
                                             </TableHead>
-                                            <TableHead className="cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('dueDate')}>
+                                            <TableHead className="cursor-pointer hover:text-blue-600 transition-colors select-none text-xs font-semibold text-slate-500 uppercase tracking-wider" onClick={() => handleSort('dueDate')}>
                                                 <div className="flex items-center gap-1">
                                                     Due Date
                                                     <SortIcon columnKey="dueDate" />
                                                 </div>
                                             </TableHead>
-                                            <TableHead className="text-right">Actions</TableHead>
+                                            <TableHead className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider w-[100px]">Actions</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {loading ? (
                                             <TableRow>
-                                                <TableCell colSpan={6} className="text-center h-24">Loading...</TableCell>
+                                                <TableCell colSpan={7} className="text-center h-32">
+                                                    <div className="flex flex-col items-center gap-2 text-slate-400">
+                                                        <Loader2 className="h-6 w-6 animate-spin" />
+                                                        <span className="text-sm">Loading assessments...</span>
+                                                    </div>
+                                                </TableCell>
                                             </TableRow>
-                                        ) : assessments.length === 0 ? (
+                                        ) : filteredAndSortedAssessments.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={6} className="text-center h-24">
-                                                    <TypographyMuted>No assessments found.</TypographyMuted>
+                                                <TableCell colSpan={7} className="text-center h-32">
+                                                    <div className="flex flex-col items-center gap-2 text-slate-400">
+                                                        <ClipboardList className="h-8 w-8 text-slate-300" />
+                                                        <span className="text-sm font-medium">No assessments found</span>
+                                                        <span className="text-xs text-slate-400">
+                                                            {searchQuery || filterStatus !== 'all' ? 'Try adjusting your filters' : 'Create your first assessment to get started'}
+                                                        </span>
+                                                    </div>
                                                 </TableCell>
                                             </TableRow>
                                         ) : (
-                                            sortedAssessments.map(assessment => (
-                                                <TableRow key={assessment._id}>
-                                                    <TableCell>
-                                                        <div className="font-medium">
-                                                            <Link to={`/assessments/${assessment._id}`} className="hover:underline hover:text-primary">
+                                            filteredAndSortedAssessments.map(assessment => {
+                                                const progress = calculateProgress(assessment.status, assessment.assessmentType, assessment.current_stage);
+                                                const progressColor = getProgressColor(progress);
+                                                const vendorName = assessment.vendorId && typeof assessment.vendorId === 'object' ? assessment.vendorId.name : null;
+                                                const questionnaireName = assessment.questionnaireId && typeof assessment.questionnaireId === 'object' ? assessment.questionnaireId.title : null;
+
+                                                return (
+                                                    <TableRow key={assessment._id} className="hover:bg-blue-50/30 transition-colors">
+                                                        <TableCell>
+                                                            <Link to={`/assessments/${assessment._id}`} className="font-medium text-slate-800 hover:text-blue-600 transition-colors">
                                                                 {assessment.name}
                                                             </Link>
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell>{(assessment.vendorId && typeof assessment.vendorId === 'object' ? assessment.vendorId.name : 'Deleted Vendor')}</TableCell>
-                                                    <TableCell>{(assessment.questionnaireId && typeof assessment.questionnaireId === 'object' ? assessment.questionnaireId.title : 'N/A')}</TableCell>
-                                                    <TableCell>
-                                                        <div className="space-y-1">
-                                                            <div className="flex justify-between text-xs text-muted-foreground">
-                                                                <span>{calculateProgress(assessment.status, assessment.assessmentType, assessment.current_stage)}%</span>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {vendorName ? (
+                                                                <span className="text-slate-600">{vendorName}</span>
+                                                            ) : (
+                                                                <span className="text-slate-400 italic text-xs">Deleted Vendor</span>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <span className="text-slate-600 text-sm">{questionnaireName || 'N/A'}</span>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <div className="space-y-1">
+                                                                <div className="flex items-center justify-between">
+                                                                    <span className={cn(
+                                                                        "text-xs font-semibold",
+                                                                        progress >= 100 ? "text-emerald-600" : progress >= 75 ? "text-blue-600" : "text-slate-500"
+                                                                    )}>{progress}%</span>
+                                                                </div>
+                                                                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                                                    <div
+                                                                        className={cn("h-full rounded-full transition-all duration-500", progressColor)}
+                                                                        style={{ width: `${progress}%` }}
+                                                                    />
+                                                                </div>
                                                             </div>
-                                                            <Progress value={calculateProgress(assessment.status, assessment.assessmentType, assessment.current_stage)} className="h-2" />
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell><AssessmentStatusBadge status={assessment.status} /></TableCell>
-                                                    <TableCell>
-                                                        <DueDateBadge dueDate={assessment.dueDate} />
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        <div className="flex justify-end gap-1">
-                                                            {assessment.status === 'Draft' && hasRole('Administrator', 'Risk Manager') && (
-                                                                <Button size="sm" variant="outline" onClick={() => handleSend(assessment._id)} title="Send to Vendor">
-                                                                    <Send className="h-4 w-4 mr-1" /> Send
-                                                                </Button>
-                                                            )}
-                                                            {hasRole('Administrator', 'Risk Manager') && (
-                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(assessment._id)} title="Delete Assessment">
-                                                                    <Trash2 className="h-4 w-4" />
-                                                                </Button>
-                                                            )}
-                                                        </div>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))
+                                                        </TableCell>
+                                                        <TableCell><AssessmentStatusBadge status={assessment.status} /></TableCell>
+                                                        <TableCell>
+                                                            <DueDateBadge dueDate={assessment.dueDate} />
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            <div className="flex justify-end gap-1">
+                                                                <Link to={`/assessments/${assessment._id}`}>
+                                                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="View Assessment">
+                                                                        <Eye className="h-3.5 w-3.5" />
+                                                                    </Button>
+                                                                </Link>
+                                                                {assessment.status === 'Draft' && hasRole('Administrator', 'Risk Manager') && (
+                                                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50" onClick={() => handleSend(assessment._id)} title="Send to Vendor">
+                                                                        <Send className="h-3.5 w-3.5" />
+                                                                    </Button>
+                                                                )}
+                                                                {hasRole('Administrator', 'Risk Manager') && (
+                                                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 hover:text-red-600 hover:bg-red-50" onClick={() => handleDelete(assessment._id)} title="Delete Assessment">
+                                                                        <Trash2 className="h-3.5 w-3.5" />
+                                                                    </Button>
+                                                                )}
+                                                            </div>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })
                                         )}
                                     </TableBody>
                                 </Table>
@@ -509,7 +640,7 @@ const Assessments: React.FC = () => {
                                     </div>
                                     <DialogFooter>
                                         <Button type="button" variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
-                                        <Button type="submit">Create Assessment</Button>
+                                        <Button type="submit" className="bg-blue-600 hover:bg-blue-700">Create Assessment</Button>
                                     </DialogFooter>
                                 </form>
                             </DialogContent>

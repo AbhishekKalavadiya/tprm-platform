@@ -59,6 +59,11 @@ interface OffboardedVendor {
         name: string;
         email: string;
     };
+    internalOwner?: {
+        _id: string;
+        name: string;
+        email: string;
+    };
     category?: string;
     riskTier?: string;
     contactName?: string;
@@ -234,7 +239,7 @@ export const OffboardedVendorsDialog: React.FC<OffboardedVendorsDialogProps> = (
                                     <div>
                                         <span className="text-muted-foreground">Business Owner:</span>
                                         <p className="font-medium">
-                                            {selectedVendor.businessOwnerId?.name || 'N/A'}
+                                            {selectedVendor.internalOwner?.name || selectedVendor.businessOwnerId?.name || 'N/A'}
                                         </p>
                                     </div>
                                     <div>

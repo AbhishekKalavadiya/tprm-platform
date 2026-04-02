@@ -73,7 +73,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                 </div>
 
                 {/* Title and Badges */}
-                <div className="flex items-center gap-100 scale-90 origin-left">
+                <div className="flex items-center gap-2">
                     <h1 className="text-xl font-bold text-slate-900 tracking-tight">{title}</h1>
                     {children}
                 </div>
