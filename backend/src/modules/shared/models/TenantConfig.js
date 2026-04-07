@@ -183,6 +183,57 @@ const TenantConfigSchema = new mongoose.Schema({
         compliance: { type: Number, default: 10 }
     },
 
+    // Configurable score mappings for each risk factor
+    riskScoreMappings: {
+        // Industry → score mapping (e.g., { "Financial Services": 80, "Healthcare": 75 })
+        industry: {
+            type: Map,
+            of: Number,
+            default: new Map([
+                ['IT Services', 60], ['Cloud Provider', 65], ['SaaS', 60],
+                ['Consulting', 45], ['Financial Services', 80], ['Healthcare', 75],
+                ['Manufacturing', 55], ['Marketing', 40], ['Legal', 50],
+                ['HR Services', 40], ['Retail', 50], ['Other', 50]
+            ])
+        },
+        // Data element type → score mapping (e.g., { "PII": 30, "Financial Data": 25 })
+        dataElements: {
+            type: Map,
+            of: Number,
+            default: new Map([
+                ['PII', 30], ['PHI', 35], ['Financial Data', 25],
+                ['Credentials', 30], ['Intellectual Property', 20],
+                ['Public Data', 5], ['Internal Data', 10], ['Other', 10]
+            ])
+        },
+        // Contract value thresholds → score (array of { min, max, score })
+        contractValue: {
+            type: [{
+                min: { type: Number, required: true },
+                max: { type: Number, default: null }, // null = no upper limit
+                score: { type: Number, required: true }
+            }],
+            default: [
+                { min: 0, max: 49999, score: 30 },
+                { min: 50000, max: 99999, score: 45 },
+                { min: 100000, max: 499999, score: 60 },
+                { min: 500000, max: 999999, score: 75 },
+                { min: 1000000, max: null, score: 90 }
+            ]
+        },
+        // Certification name → reduction points (e.g., { "SOC 2": 25, "ISO 27001": 20 })
+        compliance: {
+            type: Map,
+            of: Number,
+            default: new Map([
+                ['SOC 2', 25], ['ISO 27001', 20], ['GDPR Compliant', 15],
+                ['HIPAA', 20], ['PCI DSS', 15], ['Other', 10]
+            ])
+        },
+        // Base compliance score when no certifications exist
+        complianceBaseScore: { type: Number, default: 70 }
+    },
+
     // Last updated info
     updatedBy: {
         type: mongoose.Schema.Types.ObjectId,

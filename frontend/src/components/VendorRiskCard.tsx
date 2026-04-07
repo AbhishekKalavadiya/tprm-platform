@@ -15,6 +15,13 @@ interface RiskBreakdown {
         contractValue: number;
         compliance: number;
     };
+    breakdownDetail?: {
+        industry?: string;
+        dataElements?: string;
+        assessmentScore?: string;
+        contractValue?: string;
+        compliance?: string;
+    };
     weights: {
         industry: number;
         dataElements: number;
@@ -139,9 +146,10 @@ export const VendorRiskCard: React.FC<VendorRiskCardProps> = ({
                             const weight = breakdown.weights[factor as keyof typeof breakdown.weights];
                             const factorColors = getRiskColor(factorScore);
                             const label = factorLabels[factor] || factor;
+                            const detail = breakdown.breakdownDetail?.[factor as keyof typeof breakdown.breakdownDetail];
 
                             return (
-                                <div key={factor} className="flex flex-col gap-0.5">
+                                <div key={factor} className="flex flex-col gap-0.5 group">
                                     <div className="flex items-center justify-between">
                                         <span className="text-xs font-medium text-slate-600">{label}</span>
                                         <div className="flex items-center gap-1.5">
@@ -155,6 +163,9 @@ export const VendorRiskCard: React.FC<VendorRiskCardProps> = ({
                                             style={{ width: `${factorScore}%` }}
                                         />
                                     </div>
+                                    {detail && (
+                                        <p className="text-[10px] text-slate-400 italic hidden group-hover:block transition-all">{detail}</p>
+                                    )}
                                 </div>
                             );
                         })}

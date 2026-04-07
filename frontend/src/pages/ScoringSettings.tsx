@@ -9,7 +9,7 @@
 
 import React, { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
 import api from '../services/api';
-import { TenantConfig, RiskFormula, FormulaToken } from '../types';
+import { TenantConfig, RiskFormula, FormulaToken, RiskScoreMappings, ContractValueThreshold } from '../types';
 import { useToast } from '../context/ToastContext';
 import { cn } from '../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
@@ -17,7 +17,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { Plus, Trash2, Save, Edit2, ChevronRight, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Save, Edit2, ChevronRight, Loader2, Info, ChevronDown } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Link } from 'react-router-dom';
 import { TypographyH1, TypographyH2, TypographyMuted } from '../components/ui/typography';
@@ -130,6 +130,91 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
             console.error('Save weights error:', err);
             showToast('Failed to save weights', 'error');
         }
+    };
+
+    const handleSaveScoreMappings = async () => {
+        if (!config) return;
+        try {
+            await api.put('/tenant-config/score-mappings', { riskScoreMappings: config.riskScoreMappings || {} });
+            showToast('Score mappings saved successfully', 'success');
+        } catch (err) {
+            console.error('Save score mappings error:', err);
+            showToast('Failed to save score mappings', 'error');
+        }
+    };
+
+    const updateScoreMapping = (factor: string, key: string, value: number) => {
+        setConfig(prev => {
+            if (!prev) return null;
+            const mappings = { ...(prev.riskScoreMappings || {}) };
+            const factorMap = { ...(mappings[factor as keyof typeof mappings] as Record<string, number> || {}) };
+            factorMap[key] = value;
+            (mappings as any)[factor] = factorMap;
+            return { ...prev, riskScoreMappings: mappings };
+        });
+    };
+
+    const addScoreMappingEntry = (factor: string, key: string, value: number) => {
+        updateScoreMapping(factor, key, value);
+    };
+
+    const removeScoreMappingEntry = (factor: string, key: string) => {
+        setConfig(prev => {
+            if (!prev) return null;
+            const mappings = { ...(prev.riskScoreMappings || {}) };
+            const factorMap = { ...(mappings[factor as keyof typeof mappings] as Record<string, number> || {}) };
+            delete factorMap[key];
+            (mappings as any)[factor] = factorMap;
+            return { ...prev, riskScoreMappings: mappings };
+        });
+    };
+
+    const updateContractThreshold = (index: number, field: string, value: number | null) => {
+        setConfig(prev => {
+            if (!prev) return null;
+            const mappings = { ...(prev.riskScoreMappings || {}) };
+            const thresholds = [...(mappings.contractValue || [
+                { min: 0, max: 49999, score: 30 },
+                { min: 50000, max: 99999, score: 45 },
+                { min: 100000, max: 499999, score: 60 },
+                { min: 500000, max: 999999, score: 75 },
+                { min: 1000000, max: null, score: 90 }
+            ])];
+            (thresholds[index] as any)[field] = value;
+            mappings.contractValue = thresholds;
+            return { ...prev, riskScoreMappings: mappings };
+        });
+    };
+
+    const addContractThreshold = () => {
+        setConfig(prev => {
+            if (!prev) return null;
+            const mappings = { ...(prev.riskScoreMappings || {}) };
+            const thresholds = [...(mappings.contractValue || [])];
+            thresholds.push({ min: 0, max: null, score: 50 });
+            mappings.contractValue = thresholds;
+            return { ...prev, riskScoreMappings: mappings };
+        });
+    };
+
+    const removeContractThreshold = (index: number) => {
+        setConfig(prev => {
+            if (!prev) return null;
+            const mappings = { ...(prev.riskScoreMappings || {}) };
+            const thresholds = [...(mappings.contractValue || [])];
+            thresholds.splice(index, 1);
+            mappings.contractValue = thresholds;
+            return { ...prev, riskScoreMappings: mappings };
+        });
+    };
+
+    const updateComplianceBaseScore = (value: number) => {
+        setConfig(prev => {
+            if (!prev) return null;
+            const mappings = { ...(prev.riskScoreMappings || {}) };
+            mappings.complianceBaseScore = value;
+            return { ...prev, riskScoreMappings: mappings };
+        });
     };
 
     const updateWeight = (factor: string, value: number) => {
@@ -620,44 +705,268 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
 
                         {!embedded && (
                             <TabsContent value="weights" className="mt-6 space-y-6">
+                                {/* Weights Summary Card */}
                                 <Card>
                                     <CardHeader>
-                                        <CardTitle>Standard Risk Factor Weights</CardTitle>
+                                        <CardTitle>Risk Factor Weights</CardTitle>
                                         <CardDescription>
-                                            Define how much each core factor contributes to the "Legacy" Master Risk Score.
-                                            The total weight does not need to equal 100, as it calculates a weighted average.
+                                            How much each factor contributes to the Master Risk Score. Calculates a weighted average.
+                                        </CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="grid grid-cols-5 gap-3 mb-4">
+                                            {[
+                                                { id: 'industry', label: 'Industry', color: 'bg-blue-500' },
+                                                { id: 'dataElements', label: 'Data Sensitivity', color: 'bg-purple-500' },
+                                                { id: 'assessmentScore', label: 'Assessment', color: 'bg-amber-500' },
+                                                { id: 'contractValue', label: 'Contract Value', color: 'bg-emerald-500' },
+                                                { id: 'compliance', label: 'Compliance', color: 'bg-rose-500' }
+                                            ].map(factor => (
+                                                <div key={factor.id} className="relative border rounded-lg p-3 bg-white">
+                                                    <div className={cn("absolute top-0 left-0 right-0 h-1 rounded-t-lg", factor.color)} />
+                                                    <p className="text-[11px] font-medium text-slate-500 mt-1">{factor.label}</p>
+                                                    <div className="flex items-baseline gap-1 mt-1">
+                                                        <Input
+                                                            type="number"
+                                                            className="w-14 h-7 text-center text-sm font-bold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                            value={config?.riskFactorWeights?.[factor.id as keyof typeof config.riskFactorWeights] ?? 0}
+                                                            onChange={(e) => updateWeight(factor.id, parseInt(e.target.value) || 0)}
+                                                        />
+                                                        <span className="text-[10px] text-slate-400">weight</span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="flex justify-end">
+                                            <Button size="sm" onClick={handleSaveWeights}>
+                                                <Save className="mr-1.5 h-3.5 w-3.5" /> Save Weights
+                                            </Button>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                {/* Score Mappings Card */}
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Score Mappings</CardTitle>
+                                        <CardDescription>
+                                            Configure how each factor's raw data is converted into a risk score (0-100).
+                                            These tables define the scoring logic behind each risk factor.
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-6">
-                                        <Grid cols={2} gap={6}>
-                                            {[
-                                                { id: 'industry', label: 'Industry Risk', desc: 'Risk based on vendor industry category' },
-                                                { id: 'dataElements', label: 'Data Sensitivity', desc: 'Risk based on types of data handled (PII, etc.)' },
-                                                { id: 'assessmentScore', label: 'Assessment Performance', desc: 'Risk based on the latest completed assessment score' },
-                                                { id: 'contractValue', label: 'Contract Value', desc: 'Risk based on the total dollar value of the contract' },
-                                                { id: 'compliance', label: 'Compliance Status', desc: 'Risk reduction based on certifications (SOC2, ISO, etc.)' }
-                                            ].map(factor => (
-                                                <div key={factor.id} className="space-y-2 p-3 border rounded-md bg-slate-50">
-                                                    <div className="flex justify-between items-center">
-                                                        <Label className="font-semibold text-sm">{factor.label}</Label>
-                                                        <div className="flex items-center gap-2">
+
+                                        {/* ── Industry Risk Mapping ── */}
+                                        <div className="border rounded-lg overflow-hidden">
+                                            <div className="bg-blue-50 border-b border-blue-100 px-4 py-3 flex items-center justify-between">
+                                                <div>
+                                                    <h4 className="text-sm font-semibold text-blue-900">Industry Risk Scores</h4>
+                                                    <p className="text-[11px] text-blue-600 mt-0.5">Score assigned based on vendor's industry. Higher = more risk.</p>
+                                                </div>
+                                            </div>
+                                            <div className="p-4">
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    {Object.entries(
+                                                        (config?.riskScoreMappings?.industry as Record<string, number>) || {
+                                                            'IT Services': 60, 'Cloud Provider': 65, 'SaaS': 60, 'Consulting': 45,
+                                                            'Financial Services': 80, 'Healthcare': 75, 'Manufacturing': 55,
+                                                            'Marketing': 40, 'Legal': 50, 'HR Services': 40, 'Retail': 50, 'Other': 50
+                                                        }
+                                                    ).map(([industry, score]) => (
+                                                        <div key={industry} className="flex items-center justify-between px-3 py-1.5 rounded bg-slate-50 border">
+                                                            <span className="text-xs font-medium text-slate-700">{industry}</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <Input
+                                                                    type="number"
+                                                                    min={0} max={100}
+                                                                    className="w-14 h-6 text-center text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                    value={score}
+                                                                    onChange={(e) => updateScoreMapping('industry', industry, parseInt(e.target.value) || 0)}
+                                                                />
+                                                                <span className="text-[10px] text-slate-400">/100</span>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* ── Data Sensitivity Mapping ── */}
+                                        <div className="border rounded-lg overflow-hidden">
+                                            <div className="bg-purple-50 border-b border-purple-100 px-4 py-3">
+                                                <h4 className="text-sm font-semibold text-purple-900">Data Sensitivity Scores</h4>
+                                                <p className="text-[11px] text-purple-600 mt-0.5">Score per data element type. Scores are summed (capped at 100). e.g., PII + Financial = 30 + 25 = 55.</p>
+                                            </div>
+                                            <div className="p-4">
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    {Object.entries(
+                                                        (config?.riskScoreMappings?.dataElements as Record<string, number>) || {
+                                                            'PII': 30, 'PHI': 35, 'Financial Data': 25, 'Credentials': 30,
+                                                            'Intellectual Property': 20, 'Public Data': 5, 'Internal Data': 10, 'Other': 10
+                                                        }
+                                                    ).map(([element, score]) => (
+                                                        <div key={element} className="flex items-center justify-between px-3 py-1.5 rounded bg-slate-50 border">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-xs font-medium text-slate-700">{element}</span>
+                                                                {element !== 'Other' && (
+                                                                    <button
+                                                                        onClick={() => removeScoreMappingEntry('dataElements', element)}
+                                                                        className="text-slate-300 hover:text-red-500 transition-colors"
+                                                                    >
+                                                                        <Trash2 className="h-3 w-3" />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <Input
+                                                                    type="number"
+                                                                    min={0} max={100}
+                                                                    className="w-14 h-6 text-center text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                    value={score}
+                                                                    onChange={(e) => updateScoreMapping('dataElements', element, parseInt(e.target.value) || 0)}
+                                                                />
+                                                                <span className="text-[10px] text-slate-400">pts</span>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* ── Assessment Performance ── */}
+                                        <div className="border rounded-lg overflow-hidden">
+                                            <div className="bg-amber-50 border-b border-amber-100 px-4 py-3">
+                                                <h4 className="text-sm font-semibold text-amber-900">Assessment Performance</h4>
+                                                <p className="text-[11px] text-amber-600 mt-0.5">Uses the latest completed assessment's risk score directly. No configuration needed.</p>
+                                            </div>
+                                            <div className="px-4 py-3">
+                                                <div className="flex items-center gap-2 text-xs text-slate-500 bg-amber-50/50 rounded-md px-3 py-2">
+                                                    <Info className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                                                    <span>This factor automatically pulls the risk score from the most recent completed assessment. It reflects how the vendor performed on their questionnaire responses.</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* ── Contract Value Thresholds ── */}
+                                        <div className="border rounded-lg overflow-hidden">
+                                            <div className="bg-emerald-50 border-b border-emerald-100 px-4 py-3 flex items-center justify-between">
+                                                <div>
+                                                    <h4 className="text-sm font-semibold text-emerald-900">Contract Value Thresholds</h4>
+                                                    <p className="text-[11px] text-emerald-600 mt-0.5">Risk score based on dollar value ranges. Higher contract = higher risk.</p>
+                                                </div>
+                                                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={addContractThreshold}>
+                                                    <Plus className="h-3 w-3 mr-1" /> Add Range
+                                                </Button>
+                                            </div>
+                                            <div className="p-4">
+                                                <div className="space-y-2">
+                                                    <div className="grid grid-cols-[1fr_auto_1fr_1fr_auto] gap-2 items-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-1">
+                                                        <span>Min ($)</span>
+                                                        <span></span>
+                                                        <span>Max ($)</span>
+                                                        <span>Score</span>
+                                                        <span></span>
+                                                    </div>
+                                                    {(config?.riskScoreMappings?.contractValue || [
+                                                        { min: 0, max: 49999, score: 30 },
+                                                        { min: 50000, max: 99999, score: 45 },
+                                                        { min: 100000, max: 499999, score: 60 },
+                                                        { min: 500000, max: 999999, score: 75 },
+                                                        { min: 1000000, max: null, score: 90 }
+                                                    ]).map((threshold: ContractValueThreshold, i: number) => (
+                                                        <div key={i} className="grid grid-cols-[1fr_auto_1fr_1fr_auto] gap-2 items-center">
+                                                            <Input
+                                                                type="number" min={0}
+                                                                className="h-7 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                value={threshold.min}
+                                                                onChange={(e) => updateContractThreshold(i, 'min', parseInt(e.target.value) || 0)}
+                                                            />
+                                                            <span className="text-xs text-slate-400">to</span>
                                                             <Input
                                                                 type="number"
-                                                                className="w-16 h-8 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                                                value={config?.riskFactorWeights?.[factor.id as keyof typeof config.riskFactorWeights] ?? 0}
-                                                                onChange={(e) => updateWeight(factor.id, parseInt(e.target.value) || 0)}
+                                                                className="h-7 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                placeholder="No limit"
+                                                                value={threshold.max ?? ''}
+                                                                onChange={(e) => updateContractThreshold(i, 'max', e.target.value ? parseInt(e.target.value) : null)}
                                                             />
-                                                            <span className="text-xs text-muted-foreground">weight</span>
+                                                            <Input
+                                                                type="number" min={0} max={100}
+                                                                className="h-7 text-xs text-center font-semibold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                value={threshold.score}
+                                                                onChange={(e) => updateContractThreshold(i, 'score', parseInt(e.target.value) || 0)}
+                                                            />
+                                                            <button
+                                                                onClick={() => removeContractThreshold(i)}
+                                                                className="text-slate-300 hover:text-red-500 transition-colors p-1"
+                                                            >
+                                                                <Trash2 className="h-3.5 w-3.5" />
+                                                            </button>
                                                         </div>
-                                                    </div>
-                                                    <p className="text-xs text-muted-foreground">{factor.desc}</p>
+                                                    ))}
                                                 </div>
-                                            ))}
-                                        </Grid>
+                                            </div>
+                                        </div>
 
+                                        {/* ── Compliance Status Mapping ── */}
+                                        <div className="border rounded-lg overflow-hidden">
+                                            <div className="bg-rose-50 border-b border-rose-100 px-4 py-3">
+                                                <h4 className="text-sm font-semibold text-rose-900">Compliance Certifications</h4>
+                                                <p className="text-[11px] text-rose-600 mt-0.5">
+                                                    Base score starts at <strong>{config?.riskScoreMappings?.complianceBaseScore ?? 70}</strong> (no certs = high risk).
+                                                    Each certification reduces the score. More certs = lower risk.
+                                                </p>
+                                            </div>
+                                            <div className="p-4 space-y-3">
+                                                <div className="flex items-center gap-3 px-3 py-2 rounded bg-rose-50/50 border border-rose-100">
+                                                    <Label className="text-xs font-medium text-slate-700 whitespace-nowrap">Base Score (no certs)</Label>
+                                                    <Input
+                                                        type="number" min={0} max={100}
+                                                        className="w-16 h-7 text-center text-xs font-bold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                        value={config?.riskScoreMappings?.complianceBaseScore ?? 70}
+                                                        onChange={(e) => updateComplianceBaseScore(parseInt(e.target.value) || 0)}
+                                                    />
+                                                    <span className="text-[10px] text-slate-400">Then subtract points per certification below</span>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    {Object.entries(
+                                                        (config?.riskScoreMappings?.compliance as Record<string, number>) || {
+                                                            'SOC 2': 25, 'ISO 27001': 20, 'GDPR Compliant': 15,
+                                                            'HIPAA': 20, 'PCI DSS': 15, 'Other': 10
+                                                        }
+                                                    ).map(([cert, reduction]) => (
+                                                        <div key={cert} className="flex items-center justify-between px-3 py-1.5 rounded bg-slate-50 border">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-xs font-medium text-slate-700">{cert}</span>
+                                                                {cert !== 'Other' && (
+                                                                    <button
+                                                                        onClick={() => removeScoreMappingEntry('compliance', cert)}
+                                                                        className="text-slate-300 hover:text-red-500 transition-colors"
+                                                                    >
+                                                                        <Trash2 className="h-3 w-3" />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="text-[10px] text-slate-400">-</span>
+                                                                <Input
+                                                                    type="number"
+                                                                    min={0} max={100}
+                                                                    className="w-14 h-6 text-center text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                    value={reduction}
+                                                                    onChange={(e) => updateScoreMapping('compliance', cert, parseInt(e.target.value) || 0)}
+                                                                />
+                                                                <span className="text-[10px] text-slate-400">pts</span>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Save Score Mappings */}
                                         <div className="flex justify-end pt-4 border-t">
-                                            <Button onClick={handleSaveWeights}>
-                                                <Save className="mr-2 h-4 w-4" /> Save Standard Weights
+                                            <Button onClick={handleSaveScoreMappings}>
+                                                <Save className="mr-2 h-4 w-4" /> Save Score Mappings
                                             </Button>
                                         </div>
                                     </CardContent>

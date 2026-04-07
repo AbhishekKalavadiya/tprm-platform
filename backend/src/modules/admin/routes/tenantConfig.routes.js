@@ -95,6 +95,29 @@ router.put('/weights', RequirePermission('settings_manage'), async (req, res) =>
 });
 
 // =============================================================================
+// PUT /api/tenant-config/score-mappings - Update Risk Score Mappings
+// =============================================================================
+router.put('/score-mappings', RequirePermission('settings_manage'), async (req, res) => {
+    try {
+        const TenantConfigSchema = require('../../shared/models/TenantConfig').schema;
+        const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig', TenantConfigSchema);
+
+        let config = await TenantConfig.findOne().sort({ updatedAt: -1 });
+        if (!config) {
+            config = new TenantConfig({});
+        }
+
+        config.riskScoreMappings = req.body.riskScoreMappings;
+        config.updatedAt = new Date();
+        await config.save();
+
+        res.json({ success: true, data: { riskScoreMappings: config.riskScoreMappings } });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// =============================================================================
 // PUT /api/tenant-config/scoring - Update Scoring Models
 // =============================================================================
 router.put('/scoring', RequirePermission('settings_manage'), async (req, res) => {

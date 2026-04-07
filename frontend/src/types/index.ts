@@ -287,6 +287,20 @@ export interface RiskFormula { // Formula config
     }[];
 }
 
+export interface ContractValueThreshold {
+    min: number;
+    max: number | null;
+    score: number;
+}
+
+export interface RiskScoreMappings {
+    industry?: Record<string, number>;
+    dataElements?: Record<string, number>;
+    contractValue?: ContractValueThreshold[];
+    compliance?: Record<string, number>;
+    complianceBaseScore?: number;
+}
+
 export interface TenantConfig {
     _id: string;
     tenantId: string;
@@ -299,6 +313,7 @@ export interface TenantConfig {
         contractValue: number;
         compliance: number;
     };
+    riskScoreMappings?: RiskScoreMappings;
     updatedAt: string;
 }
 

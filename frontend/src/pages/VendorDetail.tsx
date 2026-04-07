@@ -453,6 +453,15 @@ const VendorDetail: React.FC = () => {
                                 </div>
                             </div>
 
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 bg-white hover:bg-slate-100 transition-colors"
+                                onClick={() => setHistoryOpen(true)}
+                            >
+                                <Clock className="h-3.5 w-3.5 mr-1.5" /> History
+                            </Button>
+
                             {((vendor as any).vendor_status || vendor.status) !== 'Offboarded' && !(vendor as any).offboardingStatus && (
                                 <>
                                     <Button variant="outline" size="sm" className="h-8 bg-white hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors" onClick={handleOpenEditDialog}>

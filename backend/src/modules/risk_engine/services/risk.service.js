@@ -168,52 +168,119 @@ class RiskService {
 
     calculateLegacyScore(vendor, assessments, config) {
         const weights = (config && config.riskFactorWeights) ? config.riskFactorWeights : this.defaultWeights;
+        const mappings = (config && config.riskScoreMappings) ? config.riskScoreMappings : null;
         let totalScore = 0;
         let totalWeight = 0;
         const breakdown = {};
+        const breakdownDetail = {}; // Stores human-readable explanation for each factor
 
-        // 1. Industry
-        const industryScores = { 'it services': 60, 'financial services': 80, 'healthcare': 75, 'manufacturing': 55, 'retail': 50, 'other': 50 };
-        const ind = (vendor.industry || 'other').toLowerCase();
-        const indScore = industryScores[ind] || 50;
+        // Helper to read Map or plain object from Mongoose
+        const getMapValue = (mapOrObj, key) => {
+            if (!mapOrObj) return undefined;
+            if (typeof mapOrObj.get === 'function') return mapOrObj.get(key);
+            return mapOrObj[key];
+        };
 
+        // 1. Industry — use configurable mapping or defaults
+        const defaultIndustryScores = { 'IT Services': 60, 'Cloud Provider': 65, 'SaaS': 60, 'Consulting': 45, 'Financial Services': 80, 'Healthcare': 75, 'Manufacturing': 55, 'Marketing': 40, 'Legal': 50, 'HR Services': 40, 'Retail': 50, 'Other': 50 };
+        const industryMap = mappings?.industry || null;
+        const vendorIndustry = vendor.industry || 'Other';
+        let indScore;
+        if (industryMap) {
+            indScore = getMapValue(industryMap, vendorIndustry);
+            if (indScore === undefined) indScore = getMapValue(industryMap, 'Other') || 50;
+        } else {
+            indScore = defaultIndustryScores[vendorIndustry] || 50;
+        }
         breakdown.industry = indScore;
+        breakdownDetail.industry = `${vendorIndustry} → ${indScore}`;
         totalScore += indScore * (weights.industry || 0);
         totalWeight += (weights.industry || 0);
 
-        // 2. Data Elements
-        const dataScore = Math.min((vendor.dataElements || []).length * 20, 100);
+        // 2. Data Elements — sum individual element scores (configurable) capped at 100
+        const defaultDataScores = { 'PII': 30, 'PHI': 35, 'Financial Data': 25, 'Credentials': 30, 'Intellectual Property': 20, 'Public Data': 5, 'Internal Data': 10, 'Other': 10 };
+        const dataMap = mappings?.dataElements || null;
+        const vendorElements = vendor.dataElements || [];
+        let dataScore = 0;
+        const dataDetails = [];
+        if (vendorElements.length === 0) {
+            dataScore = 0;
+            dataDetails.push('No data elements');
+        } else {
+            for (const el of vendorElements) {
+                let elScore;
+                if (dataMap) {
+                    elScore = getMapValue(dataMap, el);
+                    if (elScore === undefined) elScore = getMapValue(dataMap, 'Other') || 10;
+                } else {
+                    elScore = defaultDataScores[el] || 10;
+                }
+                dataScore += elScore;
+                dataDetails.push(`${el}: ${elScore}`);
+            }
+            dataScore = Math.min(dataScore, 100);
+        }
         breakdown.dataElements = dataScore;
+        breakdownDetail.dataElements = dataDetails.join(', ') + ` (total: ${dataScore}, capped at 100)`;
         totalScore += dataScore * (weights.dataElements || 0);
         totalWeight += (weights.dataElements || 0);
 
-        // 3. Assessment
+        // 3. Assessment — latest completed assessment score (no config needed)
         const completed = assessments.filter(a => a.status === 'Completed').sort((a, b) => new Date(b.completedDate) - new Date(a.completedDate));
         const assmtScore = completed.length > 0 ? (completed[0].riskScore || 0) : 50;
         breakdown.assessmentScore = assmtScore;
+        breakdownDetail.assessmentScore = completed.length > 0 ? `Latest assessment score: ${assmtScore}` : 'No completed assessments (default: 50)';
         totalScore += assmtScore * (weights.assessmentScore || 0);
         totalWeight += (weights.assessmentScore || 0);
 
-        // 4. Contract Value
-        // Higher contract values = higher risk exposure
+        // 4. Contract Value — use configurable thresholds or defaults
         const contractValue = vendor.contract?.value || 0;
-        let contractScore = 30; // Default low risk
-        if (contractValue >= 1000000) contractScore = 90;
-        else if (contractValue >= 500000) contractScore = 75;
-        else if (contractValue >= 100000) contractScore = 60;
-        else if (contractValue >= 50000) contractScore = 45;
+        const defaultThresholds = [
+            { min: 1000000, max: null, score: 90 },
+            { min: 500000, max: 999999, score: 75 },
+            { min: 100000, max: 499999, score: 60 },
+            { min: 50000, max: 99999, score: 45 },
+            { min: 0, max: 49999, score: 30 }
+        ];
+        const thresholds = mappings?.contractValue?.length > 0
+            ? [...mappings.contractValue].sort((a, b) => b.min - a.min)
+            : defaultThresholds;
+        let contractScore = 30;
+        for (const t of thresholds) {
+            if (contractValue >= t.min && (t.max === null || contractValue <= t.max)) {
+                contractScore = t.score;
+                break;
+            }
+        }
         breakdown.contractValue = contractScore;
+        breakdownDetail.contractValue = `$${contractValue.toLocaleString()} → ${contractScore}`;
         totalScore += contractScore * (weights.contractValue || 0);
         totalWeight += (weights.contractValue || 0);
 
-        // 5. Compliance
-        // Based on certifications - more certs = lower risk
+        // 5. Compliance — sum cert reduction points from base score (configurable)
+        const defaultCertScores = { 'SOC 2': 25, 'ISO 27001': 20, 'GDPR Compliant': 15, 'HIPAA': 20, 'PCI DSS': 15, 'Other': 10 };
+        const certMap = mappings?.compliance || null;
+        const baseComplianceScore = mappings?.complianceBaseScore ?? 70;
         const certifications = vendor.certifications || [];
-        let complianceScore = 70; // Default medium risk (no certs)
-        if (certifications.length >= 3) complianceScore = 20;
-        else if (certifications.length >= 2) complianceScore = 35;
-        else if (certifications.length >= 1) complianceScore = 50;
+        let totalReduction = 0;
+        const compDetails = [];
+        for (const cert of certifications) {
+            const certName = cert.name || 'Other';
+            let reduction;
+            if (certMap) {
+                reduction = getMapValue(certMap, certName);
+                if (reduction === undefined) reduction = getMapValue(certMap, 'Other') || 10;
+            } else {
+                reduction = defaultCertScores[certName] || 10;
+            }
+            totalReduction += reduction;
+            compDetails.push(`${certName}: -${reduction}`);
+        }
+        const complianceScore = Math.max(baseComplianceScore - totalReduction, 0);
         breakdown.compliance = complianceScore;
+        breakdownDetail.compliance = certifications.length > 0
+            ? `Base: ${baseComplianceScore}, ${compDetails.join(', ')} = ${complianceScore}`
+            : `No certifications (base: ${baseComplianceScore})`;
         totalScore += complianceScore * (weights.compliance || 0);
         totalWeight += (weights.compliance || 0);
 
@@ -223,7 +290,8 @@ class RiskService {
         return {
             totalScore: finalScore,
             tier: this.mapScoreToTier(finalScore, config),
-            breakdown
+            breakdown,
+            breakdownDetail
         };
     }
 

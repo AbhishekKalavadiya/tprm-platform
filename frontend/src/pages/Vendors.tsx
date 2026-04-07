@@ -982,203 +982,206 @@ const Vendors: React.FC = () => {
 
                         {/* Add/Edit Dialog */}
                         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                            <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
-                                <DialogHeader>
-                                    <DialogTitle>{editingVendor ? 'Edit Vendor' : 'Add New Vendor'}</DialogTitle>
-                                    <DialogDescription>
-                                        Enter the details for the vendor entity.
-                                    </DialogDescription>
-                                </DialogHeader>
+                            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0">
+                                {/* Header */}
+                                <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5 text-white rounded-t-lg">
+                                    <DialogHeader className="space-y-1">
+                                        <DialogTitle className="text-lg font-semibold text-white">
+                                            {editingVendor ? 'Edit Vendor' : 'Add New Vendor'}
+                                        </DialogTitle>
+                                        <DialogDescription className="text-blue-100 text-sm">
+                                            {editingVendor ? 'Update vendor information below.' : 'Fill in the details to onboard a new vendor.'}
+                                        </DialogDescription>
+                                    </DialogHeader>
+                                </div>
 
-                                <form onSubmit={handleSave} className="py-2">
-                                    <Grid cols={3} gap={4}>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="name">Vendor Name *</Label>
-                                            <Input id="name" name="name" value={formData.name} onChange={handleChange} required />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="department">Department</Label>
-                                            <Input id="department" name="department" value={formData.department} onChange={handleChange} placeholder="e.g. IT, Legal, HR" />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="industry">Industry</Label>
-                                            <Select value={formData.industry} onValueChange={(val: string) => handleSelectChange('industry', val)}>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select Industry" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="IT Services">IT Services</SelectItem>
-                                                    <SelectItem value="Cloud Provider">Cloud Provider</SelectItem>
-                                                    <SelectItem value="SaaS">SaaS</SelectItem>
-                                                    <SelectItem value="Financial Services">Financial Services</SelectItem>
-                                                    <SelectItem value="Healthcare">Healthcare</SelectItem>
-                                                    <SelectItem value="Other">Other</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
+                                <form onSubmit={handleSave} className="px-6 py-5 space-y-6">
 
-                                        <div className="space-y-2">
-                                            <Label>Internal Business Owner</Label>
-                                            <Combobox
-                                                options={internalOwners.map(u => ({ value: u._id, label: u.name, email: u.email }))}
-                                                value={formData.internalOwner}
-                                                onChange={(val) => handleSelectChange('internalOwner', val)}
-                                                placeholder="Search Internal Owner"
-                                            />
+                                    {/* ── Section: Vendor Details ── */}
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <div className="h-5 w-1 rounded-full bg-blue-500" />
+                                            <h3 className="text-sm font-semibold text-slate-800">Vendor Details</h3>
                                         </div>
-                                        <div className="space-y-2">
-                                            <Label>Assessor (Optional)</Label>
-                                            <Combobox
-                                                options={assessors.map(u => ({ value: u._id, label: u.name, email: u.email }))}
-                                                value={formData.assessorId}
-                                                onChange={(val) => handleSelectChange('assessorId', val)}
-                                                placeholder="Search Assessor"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>Data Elements</Label>
-                                            <MultiSelect
-                                                options={dataElementOptions}
-                                                selected={formData.dataElements}
-                                                onChange={(selected) => setFormData({ ...formData, dataElements: selected })}
-                                                placeholder="Select Data Elements"
-                                            />
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label>Risk Tier</Label>
-                                            <Select value={formData.riskTier} onValueChange={(val: string) => handleSelectChange('riskTier', val)}>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select Risk Tier" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="Critical">Critical</SelectItem>
-                                                    <SelectItem value="High">High</SelectItem>
-                                                    <SelectItem value="Medium">Medium</SelectItem>
-                                                    <SelectItem value="Low">Low</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label htmlFor="contactName">Vendor PoC Name *</Label>
-                                            <Combobox
-                                                options={contactSuggestions}
-                                                value={formData.contactName}
-                                                onChange={(val) => handleSelectChange('contactName', val)}
-                                                onSelect={(opt) => {
-                                                    if (opt.email) {
-                                                        setFormData(prev => ({ ...prev, contactEmail: opt.email || prev.contactEmail }));
-                                                    }
-                                                }}
-                                                onPreview={(opt) => {
-                                                    setFormData(prev => ({ ...prev, contactEmail: opt.email || "" }));
-                                                }}
-                                                placeholder="Search or enter name"
-                                                allowCustom={true}
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="contactEmail">Vendor PoC Email *</Label>
-                                            <Combobox
-                                                options={contactSuggestions.map(c => ({ value: c.email || '', label: c.email || '', name: c.label }))}
-                                                value={formData.contactEmail}
-                                                onChange={(val) => handleSelectChange('contactEmail', val)}
-                                                onSelect={(opt) => {
-                                                    if (opt.name) {
-                                                        setFormData(prev => ({ ...prev, contactName: opt.name || prev.contactName }));
-                                                    }
-                                                }}
-                                                onPreview={(opt) => {
-                                                    setFormData(prev => ({ ...prev, contactName: opt.name || "" }));
-                                                }}
-                                                placeholder="Search or enter email"
-                                                allowCustom={true}
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="description">Description</Label>
-                                            <textarea
-                                                className="flex min-h-[40px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                                name="description"
-                                                value={formData.description}
-                                                onChange={handleChange}
-                                                rows={1}
-                                                style={{ height: '40px', resize: 'none' }}
-                                            />
-                                        </div>
-
-                                        <div className="space-y-2 md:col-span-2">
-                                            <Label>Tags/Labels</Label>
-                                            <TagsInput
-                                                tags={formData.tags}
-                                                onChange={(tags) => setFormData({ ...formData, tags })}
-                                                placeholder="Add tag (e.g., Critical, Cloud Provider, GDPR)"
-                                            />
-                                        </div>
-                                    </Grid>
-
-                                    {/* Contract Information Section */}
-                                    <div className="mt-4 pt-4 border-t">
-                                        <h3 className="text-sm font-semibold text-slate-700 mb-3">Contract Information</h3>
-                                        <Grid cols={2} gap={4}>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="contractValue">Contract Value ($)</Label>
-                                                <Input
-                                                    id="contractValue"
-                                                    name="contractValue"
-                                                    type="number"
-                                                    placeholder="e.g. 50000"
-                                                    value={formData.contractValue}
-                                                    onChange={handleChange}
+                                        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="name" className="text-xs font-medium text-slate-600">Vendor Name <span className="text-red-500">*</span></Label>
+                                                <Input id="name" name="name" value={formData.name} onChange={handleChange} required placeholder="Enter vendor name" />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="industry" className="text-xs font-medium text-slate-600">Industry</Label>
+                                                <Select value={formData.industry} onValueChange={(val: string) => handleSelectChange('industry', val)}>
+                                                    <SelectTrigger><SelectValue placeholder="Select Industry" /></SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="IT Services">IT Services</SelectItem>
+                                                        <SelectItem value="Cloud Provider">Cloud Provider</SelectItem>
+                                                        <SelectItem value="SaaS">SaaS</SelectItem>
+                                                        <SelectItem value="Financial Services">Financial Services</SelectItem>
+                                                        <SelectItem value="Healthcare">Healthcare</SelectItem>
+                                                        <SelectItem value="Other">Other</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="department" className="text-xs font-medium text-slate-600">Department</Label>
+                                                <Input id="department" name="department" value={formData.department} onChange={handleChange} placeholder="e.g. IT, Legal, HR" />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-medium text-slate-600">Data Elements</Label>
+                                                <MultiSelect
+                                                    options={dataElementOptions}
+                                                    selected={formData.dataElements}
+                                                    onChange={(selected) => setFormData({ ...formData, dataElements: selected })}
+                                                    placeholder="Select Data Elements"
                                                 />
                                             </div>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="paymentTerms">Payment Terms</Label>
-                                                <Input
-                                                    id="paymentTerms"
-                                                    name="paymentTerms"
-                                                    placeholder="e.g. Net 30, Monthly"
-                                                    value={formData.paymentTerms}
+                                            <div className="space-y-1.5 col-span-2">
+                                                <Label htmlFor="description" className="text-xs font-medium text-slate-600">Description</Label>
+                                                <textarea
+                                                    className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                                    name="description"
+                                                    value={formData.description}
                                                     onChange={handleChange}
+                                                    rows={2}
+                                                    placeholder="Brief description of the vendor and services provided"
                                                 />
                                             </div>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="contractStartDate">Start Date</Label>
-                                                <Input
-                                                    id="contractStartDate"
-                                                    name="contractStartDate"
-                                                    type="date"
-                                                    value={formData.contractStartDate}
-                                                    onChange={handleChange}
+                                            <div className="space-y-1.5 col-span-2">
+                                                <Label className="text-xs font-medium text-slate-600">Tags</Label>
+                                                <TagsInput
+                                                    tags={formData.tags}
+                                                    onChange={(tags) => setFormData({ ...formData, tags })}
+                                                    placeholder="Add tag (e.g., Critical, Cloud Provider, GDPR)"
                                                 />
                                             </div>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="contractEndDate">End Date</Label>
-                                                <Input
-                                                    id="contractEndDate"
-                                                    name="contractEndDate"
-                                                    type="date"
-                                                    value={formData.contractEndDate}
-                                                    onChange={handleChange}
-                                                />
-                                            </div>
-                                            <div className="space-y-2 md:col-span-2">
-                                                <Label htmlFor="contractRenewalDate">Renewal Date</Label>
-                                                <Input
-                                                    id="contractRenewalDate"
-                                                    name="contractRenewalDate"
-                                                    type="date"
-                                                    value={formData.contractRenewalDate}
-                                                    onChange={handleChange}
-                                                />
-                                            </div>
-                                        </Grid>
+                                        </div>
                                     </div>
 
-                                    {/* Custom Attributes Section */}
-                                    <div className="mt-4 pt-4 border-t">
-                                        <h3 className="text-sm font-semibold text-slate-700 mb-3">Custom Attributes</h3>
+                                    {/* ── Section: People ── */}
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <div className="h-5 w-1 rounded-full bg-emerald-500" />
+                                            <h3 className="text-sm font-semibold text-slate-800">People</h3>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-medium text-slate-600">Internal Business Owner</Label>
+                                                <Combobox
+                                                    options={internalOwners.map(u => ({ value: u._id, label: u.name, email: u.email }))}
+                                                    value={formData.internalOwner}
+                                                    onChange={(val) => handleSelectChange('internalOwner', val)}
+                                                    placeholder="Search Internal Owner"
+                                                />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-medium text-slate-600">Assessor (Optional)</Label>
+                                                <Combobox
+                                                    options={assessors.map(u => ({ value: u._id, label: u.name, email: u.email }))}
+                                                    value={formData.assessorId}
+                                                    onChange={(val) => handleSelectChange('assessorId', val)}
+                                                    placeholder="Search Assessor"
+                                                />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-medium text-slate-600">Vendor PoC Name <span className="text-red-500">*</span></Label>
+                                                <Combobox
+                                                    options={contactSuggestions}
+                                                    value={formData.contactName}
+                                                    onChange={(val) => handleSelectChange('contactName', val)}
+                                                    onSelect={(opt) => {
+                                                        if (opt.email) {
+                                                            setFormData(prev => ({ ...prev, contactEmail: opt.email || prev.contactEmail }));
+                                                        }
+                                                    }}
+                                                    onPreview={(opt) => {
+                                                        setFormData(prev => ({ ...prev, contactEmail: opt.email || "" }));
+                                                    }}
+                                                    placeholder="Search or enter name"
+                                                    allowCustom={true}
+                                                />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-medium text-slate-600">Vendor PoC Email <span className="text-red-500">*</span></Label>
+                                                <Combobox
+                                                    options={contactSuggestions.map(c => ({ value: c.email || '', label: c.email || '', name: c.label }))}
+                                                    value={formData.contactEmail}
+                                                    onChange={(val) => handleSelectChange('contactEmail', val)}
+                                                    onSelect={(opt) => {
+                                                        if (opt.name) {
+                                                            setFormData(prev => ({ ...prev, contactName: opt.name || prev.contactName }));
+                                                        }
+                                                    }}
+                                                    onPreview={(opt) => {
+                                                        setFormData(prev => ({ ...prev, contactName: opt.name || "" }));
+                                                    }}
+                                                    placeholder="Search or enter email"
+                                                    allowCustom={true}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section: Risk & Compliance ── */}
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <div className="h-5 w-1 rounded-full bg-amber-500" />
+                                            <h3 className="text-sm font-semibold text-slate-800">Risk & Compliance</h3>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs font-medium text-slate-600">Initial Risk Tier</Label>
+                                                <Select value={formData.riskTier} onValueChange={(val: string) => handleSelectChange('riskTier', val)}>
+                                                    <SelectTrigger><SelectValue placeholder="Select Risk Tier" /></SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="Critical">Critical</SelectItem>
+                                                        <SelectItem value="High">High</SelectItem>
+                                                        <SelectItem value="Medium">Medium</SelectItem>
+                                                        <SelectItem value="Low">Low</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="flex items-end pb-0.5">
+                                                <p className="text-[11px] text-slate-400 italic">Auto-updated after inherent risk assessment</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section: Contract Information ── */}
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <div className="h-5 w-1 rounded-full bg-violet-500" />
+                                            <h3 className="text-sm font-semibold text-slate-800">Contract Information</h3>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="contractValue" className="text-xs font-medium text-slate-600">Contract Value ($)</Label>
+                                                <Input id="contractValue" name="contractValue" type="number" placeholder="e.g. 50000" value={formData.contractValue} onChange={handleChange} />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="paymentTerms" className="text-xs font-medium text-slate-600">Payment Terms</Label>
+                                                <Input id="paymentTerms" name="paymentTerms" placeholder="e.g. Net 30, Monthly" value={formData.paymentTerms} onChange={handleChange} />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="contractStartDate" className="text-xs font-medium text-slate-600">Start Date</Label>
+                                                <Input id="contractStartDate" name="contractStartDate" type="date" value={formData.contractStartDate} onChange={handleChange} />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="contractEndDate" className="text-xs font-medium text-slate-600">End Date</Label>
+                                                <Input id="contractEndDate" name="contractEndDate" type="date" value={formData.contractEndDate} onChange={handleChange} />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="contractRenewalDate" className="text-xs font-medium text-slate-600">Renewal Date</Label>
+                                                <Input id="contractRenewalDate" name="contractRenewalDate" type="date" value={formData.contractRenewalDate} onChange={handleChange} />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section: Custom Attributes ── */}
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <div className="h-5 w-1 rounded-full bg-slate-400" />
+                                            <h3 className="text-sm font-semibold text-slate-800">Custom Attributes</h3>
+                                        </div>
                                         <CustomAttributeFields
                                             entityType="Vendor"
                                             values={formData.customAttributes}
@@ -1186,10 +1189,11 @@ const Vendors: React.FC = () => {
                                         />
                                     </div>
 
-                                    <DialogFooter className="mt-6">
-                                        <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-                                        <Button type="submit">{editingVendor ? 'Update' : 'Create'} Vendor</Button>
-                                    </DialogFooter>
+                                    {/* Footer */}
+                                    <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+                                        <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)} className="px-5">Cancel</Button>
+                                        <Button type="submit" className="px-5 bg-blue-600 hover:bg-blue-700">{editingVendor ? 'Update Vendor' : 'Create Vendor'}</Button>
+                                    </div>
                                 </form>
                             </DialogContent>
                         </Dialog>
