@@ -187,6 +187,7 @@ app.use(auditLogger);
 // Mount route handlers (Vertical Slices)
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/profile', require('./src/modules/access_control/routes/profile.routes'));
 app.use('/api/vendors', vendorRoutes);
 app.use('/api/assessments', assessmentRoutes);
 app.use('/api/questionnaires', questionnaireRoutes);

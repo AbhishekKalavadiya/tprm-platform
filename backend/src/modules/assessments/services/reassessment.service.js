@@ -90,17 +90,26 @@ class ReassessmentService {
         vendor.lastActivityDate = new Date();
         await vendor.save();
 
-        // 6. Notify Business Owner
+        // 6. Notify Business Owner + all Admins
         const NotificationFactory = require('../../shared/models/Notification');
         const Notification = NotificationFactory(this.db);
-        await Notification.create({
-            recipient: assignedToId,
-            title: 'Reassessment: Inherent Risk Assessment Assigned',
-            message: `A periodic reassessment has been initiated for ${vendor.name}. Please complete the Inherent Risk Assessment.`,
-            type: 'SYSTEM',
-            resourceType: 'Assessment',
-            resourceId: assessment._id
-        });
+
+        const recipientIds = new Set();
+        if (assignedToId) recipientIds.add(assignedToId.toString());
+        const adminIds = await NotificationFactory.getAdminRecipientIds(this.db);
+        adminIds.forEach(id => recipientIds.add(id));
+        if (userId) recipientIds.delete(userId.toString()); // actor exclusion
+
+        if (recipientIds.size > 0) {
+            await Notification.insertMany(Array.from(recipientIds).map(rid => ({
+                recipient: rid,
+                title: 'Reassessment: Inherent Risk Assessment Assigned',
+                message: `A periodic reassessment has been initiated for ${vendor.name}. Please complete the Inherent Risk Assessment.`,
+                type: 'SYSTEM',
+                resourceType: 'Assessment',
+                resourceId: assessment._id
+            })));
+        }
 
         return { vendor, assessment };
     }

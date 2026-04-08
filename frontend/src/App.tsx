@@ -39,6 +39,7 @@ import RiskRegister from './pages/RiskRegister';
 import RiskDetail from './pages/RiskDetail';
 import RiskForm from './pages/RiskForm';
 import NotFound from './pages/NotFound';
+import Profile from './pages/Profile';
 
 const App: React.FC = () => {
     return (
@@ -67,6 +68,7 @@ const App: React.FC = () => {
                         <Route path="/questionnaires/new" element={<QuestionnaireDetail />} />
                         <Route path="/questionnaires/:id" element={<QuestionnaireDetail />} />
 
+                        <Route path="/profile" element={<Profile />} />
                         <Route path="/users" element={<Users />} />
                         <Route path="/settings" element={<Settings />} />
                         <Route path="/settings/email" element={<EmailSettings />} />

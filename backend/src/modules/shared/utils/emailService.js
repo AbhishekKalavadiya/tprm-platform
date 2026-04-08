@@ -34,19 +34,25 @@ const getTransporter = async (tenantId = null) => {
 
     let config = null;
 
-    // 1. Try to fetch Tenant Configuration if tenantId is provided
+    // 1. Try to fetch Tenant Configuration if tenantId is provided.
+    // IMPORTANT: TenantConfig is a per-tenant singleton stored inside each
+    // tenant DB — not the master. The previous implementation looked it up on
+    // `mongoose.connection` (master), which always returned null, so user
+    // email settings saved in Workflow Settings were silently ignored.
+    // Here we resolve the correct tenant DB from the passed-in db name
+    // (automation + assessment services both pass `this.db.name`, which is
+    // the full DB name like `tenant_abc`).
     if (tenantId) {
         try {
-            // Lazy load model to avoid circular dependencies or initialization issues
-            // Use factory pattern or direct model access if available
-            let TenantConfig = mongoose.models.TenantConfig;
-            if (!TenantConfig) {
-                // Try to load via factory if not registered (though it should be by app init)
-                const TenantConfigFactory = require('../models/TenantConfig');
-                TenantConfig = TenantConfigFactory(mongoose.connection);
-            }
+            const tenantDb = mongoose.connection.useDb(tenantId, { useCache: true });
+            const TenantConfigSchema = require('../models/TenantConfig').schema;
+            const TenantConfig = tenantDb.models.TenantConfig
+                || tenantDb.model('TenantConfig', TenantConfigSchema);
 
-            const tenantConfig = await TenantConfig.findOne({ tenantId });
+            // Singleton — always pick the most recently updated config doc
+            // regardless of its stored `tenantId` value (legacy docs may be
+            // missing it or hold the short id instead of the db name).
+            const tenantConfig = await TenantConfig.findOne().sort({ updatedAt: -1 });
 
             if (tenantConfig && tenantConfig.emailSettings && tenantConfig.emailSettings.enabled) {
                 config = {

@@ -84,8 +84,13 @@ class VendorService {
 
         // Convert Mongoose doc → plain object so we can freely assign fields the
         // (possibly cached) schema may not yet know about.
+        // `flattenMaps: true` is REQUIRED — without it, Map fields like
+        // `customAttributes` and `scoringResults` remain as Map instances on the
+        // POJO, and Express's JSON.stringify serializes Maps as `{}` (Maps have
+        // no own enumerable properties), making custom attribute values invisible
+        // on the Vendor Detail page.
         const v = typeof vendorDocOrPojo.toObject === 'function'
-            ? vendorDocOrPojo.toObject({ virtuals: true })
+            ? vendorDocOrPojo.toObject({ virtuals: true, flattenMaps: true })
             : vendorDocOrPojo;
 
         const hasTier = v.inherentRiskTier && v.inherentRiskTier !== 'Unassigned';

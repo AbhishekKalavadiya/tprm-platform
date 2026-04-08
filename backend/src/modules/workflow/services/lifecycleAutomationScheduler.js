@@ -11,6 +11,7 @@ const mongoose = require('mongoose');
 const VendorFactory = require('../../vendors/models/Vendor');
 const AssessmentFactory = require('../../assessments/models/Assessment');
 const AuditLogFactory = require('../../shared/models/AuditLog');
+const automationService = require('./automationService');
 
 class LifecycleAutomationScheduler {
     constructor() {
@@ -29,7 +30,128 @@ class LifecycleAutomationScheduler {
         // Daily job at 4:00 AM - Check for inactive vendors to archive
         this.scheduleAutoArchive();
 
+        // Daily job at 5:00 AM - Fire user-defined scheduled automation triggers
+        // (assessment_overdue, vendor_inactive, contract_expiring)
+        this.scheduleUserDefinedTriggers();
+
         console.log('[Lifecycle Automation] ✅ Scheduler initialized');
+    }
+
+    /**
+     * Schedule daily evaluation of user-defined time-based automation triggers.
+     * Fires via automationService.triggerRules so any rules configured in the
+     * Workflow Automation UI with triggers 'assessment_overdue',
+     * 'vendor_inactive', or 'contract_expiring' run their actions (send_email,
+     * create_assessment, send_notification, etc.).
+     */
+    scheduleUserDefinedTriggers() {
+        const job = cron.schedule('0 5 * * *', async () => {
+            console.log('[Lifecycle Automation] Running user-defined trigger evaluation...');
+            await this.runUserDefinedTriggers();
+        });
+        this.jobs.set('user-defined-triggers', job);
+        console.log('[Lifecycle Automation] User-defined trigger job scheduled: Daily at 5:00 AM');
+    }
+
+    /**
+     * Iterate tenants and fire scheduled triggers for matching entities.
+     */
+    async runUserDefinedTriggers() {
+        try {
+            const Tenant = mongoose.connection.useDb('masterdb').model('Tenant');
+            const tenants = await Tenant.find({ isActive: true });
+
+            for (const tenant of tenants) {
+                try {
+                    await this.evaluateTriggersForTenant(tenant.dbName);
+                } catch (error) {
+                    console.error(`[UserTriggers] Error for tenant ${tenant.name}:`, error.message);
+                }
+            }
+        } catch (error) {
+            console.error('[UserTriggers] Job failed:', error);
+        }
+    }
+
+    /**
+     * Evaluate time-based triggers for a single tenant DB.
+     */
+    async evaluateTriggersForTenant(tenantDbName) {
+        const tenantDb = mongoose.connection.useDb(`tenant_${tenantDbName}`);
+        const Vendor = VendorFactory(tenantDb);
+        const Assessment = AssessmentFactory(tenantDb);
+        const dbName = tenantDb.name;
+
+        const now = new Date();
+
+        // ---- assessment_overdue ----
+        // Assessments with a dueDate in the past that are not yet finished.
+        try {
+            const overdueAssessments = await Assessment.find({
+                dueDate: { $lt: now },
+                status: { $nin: ['Completed', 'Approved', 'Rejected', 'Closed', 'Cancelled'] }
+            }).populate('vendorId').lean();
+
+            for (const a of overdueAssessments) {
+                const payload = { ...a };
+                if (a.vendorId && typeof a.vendorId === 'object') payload.vendor = a.vendorId;
+                try {
+                    await automationService.triggerRules('assessment_overdue', payload, dbName);
+                } catch (e) {
+                    console.warn(`[UserTriggers] assessment_overdue failed for ${a._id}:`, e.message);
+                }
+            }
+        } catch (e) {
+            console.warn(`[UserTriggers] assessment_overdue query failed for ${tenantDbName}:`, e.message);
+        }
+
+        // ---- vendor_inactive ----
+        // Active vendors with no activity in 90+ days (the rule's cooldown +
+        // condition filters can narrow this further).
+        try {
+            const inactiveCutoff = new Date();
+            inactiveCutoff.setDate(inactiveCutoff.getDate() - 90);
+            const inactiveVendors = await Vendor.find({
+                isActive: true,
+                $or: [
+                    { lastActivityDate: { $lt: inactiveCutoff } },
+                    { lastActivityDate: { $exists: false }, createdAt: { $lt: inactiveCutoff } }
+                ]
+            }).lean();
+
+            for (const v of inactiveVendors) {
+                const payload = { ...v, vendor: v };
+                try {
+                    await automationService.triggerRules('vendor_inactive', payload, dbName);
+                } catch (e) {
+                    console.warn(`[UserTriggers] vendor_inactive failed for ${v._id}:`, e.message);
+                }
+            }
+        } catch (e) {
+            console.warn(`[UserTriggers] vendor_inactive query failed for ${tenantDbName}:`, e.message);
+        }
+
+        // ---- contract_expiring ----
+        // Vendors whose contract.endDate falls within the next 30 days.
+        try {
+            const soon = new Date();
+            soon.setDate(soon.getDate() + 30);
+            const expiringVendors = await Vendor.find({
+                isActive: true,
+                'contract.endDate': { $gte: now, $lte: soon }
+            }).lean();
+
+            for (const v of expiringVendors) {
+                const payload = { ...v, vendor: v };
+                try {
+                    await automationService.triggerRules('contract_expiring', payload, dbName);
+                } catch (e) {
+                    console.warn(`[UserTriggers] contract_expiring failed for ${v._id}:`, e.message);
+                }
+            }
+        } catch (e) {
+            console.warn(`[UserTriggers] contract_expiring query failed for ${tenantDbName}:`, e.message);
+        }
     }
 
     /**

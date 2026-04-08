@@ -311,8 +311,35 @@ class AssessmentService {
             }
         }
 
-        // Notifications (Admins/Risk Managers)
-        // ... (Existing notification logic)
+        // Notify Admins + createdBy/assignedTo that the questionnaire is in.
+        try {
+            const NotificationFactory = require('../../shared/models/Notification');
+            const Notification = NotificationFactory(this.db);
+
+            const recipientIds = new Set();
+            if (assessment.createdBy) recipientIds.add(assessment.createdBy.toString());
+            const adminIds = await NotificationFactory.getAdminRecipientIds(this.db);
+            adminIds.forEach(id => recipientIds.add(id));
+            recipientIds.delete(userId.toString()); // actor exclusion
+
+            if (recipientIds.size > 0) {
+                const Vendor = this.db.model('Vendor');
+                const vendorDoc = await Vendor.findById(assessment.vendorId).select('name').lean();
+                const vendorName = vendorDoc?.name || 'Unknown Vendor';
+
+                await Notification.insertMany(Array.from(recipientIds).map(rid => ({
+                    recipient: rid,
+                    type: 'ASSESSMENT_SUBMITTED',
+                    title: 'Assessment Submitted for Review',
+                    message: `${vendorName} has submitted "${assessment.name}" and it is ready for review.`,
+                    link: `/assessments/${assessment._id}`,
+                    resourceId: assessment._id,
+                    resourceType: 'Assessment'
+                })));
+            }
+        } catch (err) {
+            console.error('[AssessmentService] Failed to send submit notification:', err.message);
+        }
 
         return assessment;
     }
@@ -593,6 +620,29 @@ class AssessmentService {
             console.error('[AssessmentService] Failed to trigger Risk Engine:', err.message);
         }
 
+        // Fire user-defined automation rules for 'assessment_completed'.
+        // Only fires on final approval outcomes (not rejections) so rules like
+        // "send email when assessment is completed" behave as users expect.
+        if (['Approved', 'Approved with Conditions'].includes(decision)) {
+            try {
+                // Reload with vendor populated so template vars like
+                // {{vendor.name}} resolve correctly inside action handlers.
+                const populated = await this.Assessment.findById(assessment._id)
+                    .populate('vendorId')
+                    .lean();
+                const payload = populated || assessment.toObject();
+                // Expose a top-level `vendor` key so automation conditions and
+                // template vars can reference `vendor.*` regardless of whether
+                // the trigger entity is a vendor or an assessment.
+                if (payload && payload.vendorId && typeof payload.vendorId === 'object') {
+                    payload.vendor = payload.vendorId;
+                }
+                await automationService.triggerRules('assessment_completed', payload, this.db.name);
+            } catch (err) {
+                console.error('[AssessmentService] Automation trigger error (assessment_completed):', err.message);
+            }
+        }
+
         // =====================================================================
         // NOTIFICATION TRIGGERS — Approval Decision Outcomes
         // =====================================================================
@@ -620,6 +670,12 @@ class AssessmentService {
                 if (vendorDoc.businessOwnerId) recipientIds.add(vendorDoc.businessOwnerId.toString());
                 if (vendorDoc.internalOwner) recipientIds.add(vendorDoc.internalOwner.toString());
             }
+
+            // Fan out to all Admins so the Admin tenant account gets a feed
+            // of approval activity even when they didn't create or own the
+            // assessment themselves.
+            const adminIds = await NotificationFactory.getAdminRecipientIds(this.db);
+            adminIds.forEach(id => recipientIds.add(id));
 
             // Don't notify the person who made the decision
             recipientIds.delete(userId.toString());
@@ -725,20 +781,32 @@ class AssessmentService {
 
         await assessment.save();
 
-        // Send in-app notification to the assigned vendor
+        // Send in-app notification to the assigned vendor + all Admins
         try {
             const NotificationFactory = require('../../shared/models/Notification');
             const Notification = NotificationFactory(this.db);
 
+            const recipientIds = new Set();
             if (assessment.assignedTo) {
-                await Notification.create({
-                    recipient: assessment.assignedTo,
+                const assignedId = typeof assessment.assignedTo === 'object'
+                    ? assessment.assignedTo._id
+                    : assessment.assignedTo;
+                if (assignedId) recipientIds.add(assignedId.toString());
+            }
+
+            const adminIds = await NotificationFactory.getAdminRecipientIds(this.db);
+            adminIds.forEach(id => recipientIds.add(id));
+            recipientIds.delete(userId.toString()); // actor exclusion
+
+            if (recipientIds.size > 0) {
+                await Notification.insertMany(Array.from(recipientIds).map(rid => ({
+                    recipient: rid,
                     type: 'ASSESSMENT_RETURNED',
                     title: 'Assessment Returned',
                     message: `${assessment.name} has been returned for clarification: ${notes || 'Please review and resubmit.'}`,
                     resourceId: assessment._id,
                     resourceType: 'Assessment'
-                });
+                })));
             }
         } catch (err) {
             console.error('[AssessmentService] Failed to send return notification:', err);

@@ -17,7 +17,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { Plus, Trash2, Save, Edit2, ChevronRight, Loader2, Info, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, Save, Edit2, ChevronRight, Loader2, Info, ChevronDown, Lock } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Link } from 'react-router-dom';
 import { TypographyH1, TypographyH2, TypographyMuted } from '../components/ui/typography';
@@ -50,6 +50,15 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
         formulaId: string | null;
         name: string;
     }>({ show: false, formulaId: null, name: '' });
+
+    // Inline "Add new entry" state for the score-mapping grids (Industry, Data
+    // Sensitivity, Compliance). Each factor tracks the in-progress key/score
+    // before the user clicks Add.
+    const [newMappingEntry, setNewMappingEntry] = useState<Record<string, { key: string; score: string }>>({
+        industry: { key: '', score: '' },
+        dataElements: { key: '', score: '' },
+        compliance: { key: '', score: '' },
+    });
 
     useEffect(() => {
         fetchConfig();
@@ -156,6 +165,28 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
 
     const addScoreMappingEntry = (factor: string, key: string, value: number) => {
         updateScoreMapping(factor, key, value);
+    };
+
+    const commitNewMappingEntry = (factor: 'industry' | 'dataElements' | 'compliance') => {
+        const entry = newMappingEntry[factor];
+        const key = (entry?.key || '').trim();
+        const score = parseInt(entry?.score || '', 10);
+        if (!key) {
+            showToast('Name is required', 'error');
+            return;
+        }
+        if (Number.isNaN(score)) {
+            showToast('Score must be a number', 'error');
+            return;
+        }
+        // Reject duplicates against current mapping
+        const currentMap = (config?.riskScoreMappings as any)?.[factor] as Record<string, number> | undefined;
+        if (currentMap && Object.prototype.hasOwnProperty.call(currentMap, key)) {
+            showToast(`"${key}" already exists`, 'error');
+            return;
+        }
+        updateScoreMapping(factor, key, score);
+        setNewMappingEntry(prev => ({ ...prev, [factor]: { key: '', score: '' } }));
     };
 
     const removeScoreMappingEntry = (factor: string, key: string) => {
@@ -763,18 +794,33 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                                     <h4 className="text-sm font-semibold text-blue-900">Industry Risk Scores</h4>
                                                     <p className="text-[11px] text-blue-600 mt-0.5">Score assigned based on vendor's industry. Higher = more risk.</p>
                                                 </div>
+                                                <Button
+                                                    size="sm" variant="outline" className="h-7 text-xs"
+                                                    onClick={() => commitNewMappingEntry('industry')}
+                                                >
+                                                    <Plus className="h-3 w-3 mr-1" /> Add Industry
+                                                </Button>
                                             </div>
-                                            <div className="p-4">
+                                            <div className="p-4 space-y-3">
                                                 <div className="grid grid-cols-2 gap-2">
                                                     {Object.entries(
                                                         (config?.riskScoreMappings?.industry as Record<string, number>) || {
                                                             'IT Services': 60, 'Cloud Provider': 65, 'SaaS': 60, 'Consulting': 45,
                                                             'Financial Services': 80, 'Healthcare': 75, 'Manufacturing': 55,
-                                                            'Marketing': 40, 'Legal': 50, 'HR Services': 40, 'Retail': 50, 'Other': 50
+                                                            'Marketing': 40, 'Legal': 50, 'HR Services': 40, 'Retail': 50
                                                         }
                                                     ).map(([industry, score]) => (
                                                         <div key={industry} className="flex items-center justify-between px-3 py-1.5 rounded bg-slate-50 border">
-                                                            <span className="text-xs font-medium text-slate-700">{industry}</span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-xs font-medium text-slate-700">{industry}</span>
+                                                                <button
+                                                                    onClick={() => removeScoreMappingEntry('industry', industry)}
+                                                                    className="text-slate-300 hover:text-red-500 transition-colors"
+                                                                    title="Remove industry"
+                                                                >
+                                                                    <Trash2 className="h-3 w-3" />
+                                                                </button>
+                                                            </div>
                                                             <div className="flex items-center gap-1.5">
                                                                 <Input
                                                                     type="number"
@@ -788,34 +834,62 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                                         </div>
                                                     ))}
                                                 </div>
+
+                                                {/* Inline add-entry row */}
+                                                <div className="flex items-center gap-2 pt-2 border-t border-blue-100">
+                                                    <Input
+                                                        type="text"
+                                                        placeholder="New industry name"
+                                                        className="h-7 text-xs flex-1"
+                                                        value={newMappingEntry.industry.key}
+                                                        onChange={(e) => setNewMappingEntry(prev => ({ ...prev, industry: { ...prev.industry, key: e.target.value } }))}
+                                                    />
+                                                    <Input
+                                                        type="number" min={0} max={100}
+                                                        placeholder="Score"
+                                                        className="h-7 w-20 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                        value={newMappingEntry.industry.score}
+                                                        onChange={(e) => setNewMappingEntry(prev => ({ ...prev, industry: { ...prev.industry, score: e.target.value } }))}
+                                                    />
+                                                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => commitNewMappingEntry('industry')}>
+                                                        Add
+                                                    </Button>
+                                                </div>
                                             </div>
                                         </div>
 
                                         {/* ── Data Sensitivity Mapping ── */}
                                         <div className="border rounded-lg overflow-hidden">
-                                            <div className="bg-purple-50 border-b border-purple-100 px-4 py-3">
-                                                <h4 className="text-sm font-semibold text-purple-900">Data Sensitivity Scores</h4>
-                                                <p className="text-[11px] text-purple-600 mt-0.5">Score per data element type. Scores are summed (capped at 100). e.g., PII + Financial = 30 + 25 = 55.</p>
+                                            <div className="bg-purple-50 border-b border-purple-100 px-4 py-3 flex items-center justify-between">
+                                                <div>
+                                                    <h4 className="text-sm font-semibold text-purple-900">Data Sensitivity Scores</h4>
+                                                    <p className="text-[11px] text-purple-600 mt-0.5">Score per data element type. Scores are summed (capped at 100). e.g., PII + Financial = 30 + 25 = 55.</p>
+                                                </div>
+                                                <Button
+                                                    size="sm" variant="outline" className="h-7 text-xs"
+                                                    onClick={() => commitNewMappingEntry('dataElements')}
+                                                >
+                                                    <Plus className="h-3 w-3 mr-1" /> Add Element
+                                                </Button>
                                             </div>
-                                            <div className="p-4">
+                                            <div className="p-4 space-y-3">
                                                 <div className="grid grid-cols-2 gap-2">
                                                     {Object.entries(
                                                         (config?.riskScoreMappings?.dataElements as Record<string, number>) || {
                                                             'PII': 30, 'PHI': 35, 'Financial Data': 25, 'Credentials': 30,
-                                                            'Intellectual Property': 20, 'Public Data': 5, 'Internal Data': 10, 'Other': 10
+                                                            'Intellectual Property': 20, 'Public Data': 5, 'Internal Data': 10
                                                         }
                                                     ).map(([element, score]) => (
                                                         <div key={element} className="flex items-center justify-between px-3 py-1.5 rounded bg-slate-50 border">
                                                             <div className="flex items-center gap-2">
                                                                 <span className="text-xs font-medium text-slate-700">{element}</span>
-                                                                {element !== 'Other' && (
-                                                                    <button
-                                                                        onClick={() => removeScoreMappingEntry('dataElements', element)}
-                                                                        className="text-slate-300 hover:text-red-500 transition-colors"
-                                                                    >
-                                                                        <Trash2 className="h-3 w-3" />
-                                                                    </button>
-                                                                )}
+                                                                <button
+                                                                    onClick={() => removeScoreMappingEntry('dataElements', element)}
+                                                                    className="text-slate-300 hover:text-red-500 transition-colors"
+                                                                    title="Remove element"
+                                                                >
+                                                                    <Trash2 className="h-3 w-3" />
+                                                                </button>
                                                             </div>
                                                             <div className="flex items-center gap-1.5">
                                                                 <Input
@@ -829,6 +903,27 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                                             </div>
                                                         </div>
                                                     ))}
+                                                </div>
+
+                                                {/* Inline add-entry row */}
+                                                <div className="flex items-center gap-2 pt-2 border-t border-purple-100">
+                                                    <Input
+                                                        type="text"
+                                                        placeholder="New data element name"
+                                                        className="h-7 text-xs flex-1"
+                                                        value={newMappingEntry.dataElements.key}
+                                                        onChange={(e) => setNewMappingEntry(prev => ({ ...prev, dataElements: { ...prev.dataElements, key: e.target.value } }))}
+                                                    />
+                                                    <Input
+                                                        type="number" min={0} max={100}
+                                                        placeholder="Pts"
+                                                        className="h-7 w-20 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                        value={newMappingEntry.dataElements.score}
+                                                        onChange={(e) => setNewMappingEntry(prev => ({ ...prev, dataElements: { ...prev.dataElements, score: e.target.value } }))}
+                                                    />
+                                                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => commitNewMappingEntry('dataElements')}>
+                                                        Add
+                                                    </Button>
                                                 </div>
                                             </div>
                                         </div>
@@ -909,12 +1004,20 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
 
                                         {/* ── Compliance Status Mapping ── */}
                                         <div className="border rounded-lg overflow-hidden">
-                                            <div className="bg-rose-50 border-b border-rose-100 px-4 py-3">
-                                                <h4 className="text-sm font-semibold text-rose-900">Compliance Certifications</h4>
-                                                <p className="text-[11px] text-rose-600 mt-0.5">
-                                                    Base score starts at <strong>{config?.riskScoreMappings?.complianceBaseScore ?? 70}</strong> (no certs = high risk).
-                                                    Each certification reduces the score. More certs = lower risk.
-                                                </p>
+                                            <div className="bg-rose-50 border-b border-rose-100 px-4 py-3 flex items-center justify-between">
+                                                <div>
+                                                    <h4 className="text-sm font-semibold text-rose-900">Compliance Certifications</h4>
+                                                    <p className="text-[11px] text-rose-600 mt-0.5">
+                                                        Base score starts at <strong>{config?.riskScoreMappings?.complianceBaseScore ?? 70}</strong> (no certs = high risk).
+                                                        Each certification reduces the score. More certs = lower risk.
+                                                    </p>
+                                                </div>
+                                                <Button
+                                                    size="sm" variant="outline" className="h-7 text-xs"
+                                                    onClick={() => commitNewMappingEntry('compliance')}
+                                                >
+                                                    <Plus className="h-3 w-3 mr-1" /> Add Certification
+                                                </Button>
                                             </div>
                                             <div className="p-4 space-y-3">
                                                 <div className="flex items-center gap-3 px-3 py-2 rounded bg-rose-50/50 border border-rose-100">
@@ -931,20 +1034,19 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                                     {Object.entries(
                                                         (config?.riskScoreMappings?.compliance as Record<string, number>) || {
                                                             'SOC 2': 25, 'ISO 27001': 20, 'GDPR Compliant': 15,
-                                                            'HIPAA': 20, 'PCI DSS': 15, 'Other': 10
+                                                            'HIPAA': 20, 'PCI DSS': 15
                                                         }
                                                     ).map(([cert, reduction]) => (
                                                         <div key={cert} className="flex items-center justify-between px-3 py-1.5 rounded bg-slate-50 border">
                                                             <div className="flex items-center gap-2">
                                                                 <span className="text-xs font-medium text-slate-700">{cert}</span>
-                                                                {cert !== 'Other' && (
-                                                                    <button
-                                                                        onClick={() => removeScoreMappingEntry('compliance', cert)}
-                                                                        className="text-slate-300 hover:text-red-500 transition-colors"
-                                                                    >
-                                                                        <Trash2 className="h-3 w-3" />
-                                                                    </button>
-                                                                )}
+                                                                <button
+                                                                    onClick={() => removeScoreMappingEntry('compliance', cert)}
+                                                                    className="text-slate-300 hover:text-red-500 transition-colors"
+                                                                    title="Remove certification"
+                                                                >
+                                                                    <Trash2 className="h-3 w-3" />
+                                                                </button>
                                                             </div>
                                                             <div className="flex items-center gap-1.5">
                                                                 <span className="text-[10px] text-slate-400">-</span>
@@ -959,6 +1061,27 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                                             </div>
                                                         </div>
                                                     ))}
+                                                </div>
+
+                                                {/* Inline add-entry row */}
+                                                <div className="flex items-center gap-2 pt-2 border-t border-rose-100">
+                                                    <Input
+                                                        type="text"
+                                                        placeholder="New certification name"
+                                                        className="h-7 text-xs flex-1"
+                                                        value={newMappingEntry.compliance.key}
+                                                        onChange={(e) => setNewMappingEntry(prev => ({ ...prev, compliance: { ...prev.compliance, key: e.target.value } }))}
+                                                    />
+                                                    <Input
+                                                        type="number" min={0} max={100}
+                                                        placeholder="Pts"
+                                                        className="h-7 w-20 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                        value={newMappingEntry.compliance.score}
+                                                        onChange={(e) => setNewMappingEntry(prev => ({ ...prev, compliance: { ...prev.compliance, score: e.target.value } }))}
+                                                    />
+                                                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => commitNewMappingEntry('compliance')}>
+                                                        Add
+                                                    </Button>
                                                 </div>
                                             </div>
                                         </div>
@@ -980,6 +1103,7 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                     <Button onClick={createNewFormula} variant="outline" size="sm"><Plus className="mr-2 h-4 w-4" /> New Formula</Button>
                                 </div>
                             )}
+
                             {config?.riskFormulas?.map(formula => (
                                 <Card key={formula._id}>
                                     <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -1036,6 +1160,90 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                     </Button>
                                 </div>
                             )}
+
+                            {/* System (read-only) formula: documents how the platform calculates the
+                                Inherent Risk Score so tenants can see — but not edit — the logic. */}
+                            <Card className="border-blue-200 bg-blue-50/40">
+                                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-2">
+                                            <CardTitle className="text-base">Inherent Risk Score</CardTitle>
+                                            <div className="px-2 py-0.5 rounded text-[10px] font-bold uppercase border bg-blue-100 text-blue-700 border-blue-200 flex items-center gap-1">
+                                                <Lock className="h-3 w-3" /> System
+                                            </div>
+                                            <div className="px-2 py-0.5 rounded text-[10px] font-bold uppercase border bg-green-100 text-green-700 border-green-200">
+                                                Always Active
+                                            </div>
+                                        </div>
+                                        <CardDescription>
+                                            Built-in formula applied to every Inherent Risk questionnaire. Cannot be edited or disabled.
+                                        </CardDescription>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    {/* Formula */}
+                                    <div>
+                                        <span className="font-semibold block mb-2 text-sm">Formula</span>
+                                        <div className="bg-white border rounded p-3 font-mono text-sm text-slate-800 overflow-x-auto">
+                                            riskScore = ( Σ (answer_score × weight) / Σ (weight) ) × 10
+                                        </div>
+                                    </div>
+
+                                    {/* How the inputs work */}
+                                    <div>
+                                        <span className="font-semibold block mb-2 text-sm">How the inputs are derived</span>
+                                        <ul className="text-xs text-slate-700 space-y-1.5 list-disc pl-5">
+                                            <li>
+                                                <b>answer_score</b> — binary scoring per response:
+                                                <span className="ml-1 inline-block px-1.5 py-0.5 bg-white border rounded">Yes = 1</span>
+                                                <span className="ml-1 inline-block px-1.5 py-0.5 bg-white border rounded">No = 0</span>
+                                                <span className="ml-1 inline-block px-1.5 py-0.5 bg-white border rounded">N/A = 0</span>
+                                                <span className="ml-1 inline-block px-1.5 py-0.5 bg-white border rounded">Unanswered = 0</span>
+                                            </li>
+                                            <li>
+                                                <b>weight</b> — taken from the question definition in the Inherent questionnaire, clamped to the range <b>1 – 10</b>. Questions marked <i>not scored</i> are skipped entirely.
+                                            </li>
+                                            <li>
+                                                The weighted average is multiplied by <b>10</b> to produce a score on a <b>0 – 10</b> scale, then rounded to 2 decimal places.
+                                            </li>
+                                            <li>
+                                                The score is recalculated automatically whenever the questionnaire is saved or submitted, and propagated to the Vendor record.
+                                            </li>
+                                        </ul>
+                                    </div>
+
+                                    {/* Worked example */}
+                                    <div>
+                                        <span className="font-semibold block mb-2 text-sm">Worked example</span>
+                                        <div className="bg-white border rounded p-3 text-xs text-slate-700 space-y-1">
+                                            <div>3 scored questions with weights <b>5, 3, 2</b>. Vendor answers: <b>Yes, No, Yes</b>.</div>
+                                            <div className="font-mono pt-1">numerator   = (1×5) + (0×3) + (1×2) = 7</div>
+                                            <div className="font-mono">denominator = 5 + 3 + 2 = 10</div>
+                                            <div className="font-mono">riskScore   = (7 / 10) × 10 = <b>7.00</b></div>
+                                            <div className="pt-1">Tier → <b>Critical</b> (see ranges below)</div>
+                                        </div>
+                                    </div>
+
+                                    {/* Ranges */}
+                                    <div className="text-sm">
+                                        <span className="font-semibold block mb-2">Tier ranges (0 – 10 scale)</span>
+                                        {[
+                                            { min: 0,   max: 3,  label: 'Low',      color: '#22c55e' },
+                                            { min: 3.01, max: 5,  label: 'Medium',   color: '#f59e0b' },
+                                            { min: 5.01, max: 7,  label: 'High',     color: '#f97316' },
+                                            { min: 7.01, max: 10, label: 'Critical', color: '#ef4444' },
+                                        ].map((r, i) => (
+                                            <div key={i} className="inline-block mr-3 mb-2 px-2 py-1 bg-white rounded border text-xs" style={{ borderColor: r.color }}>
+                                                <span className="w-2 h-2 rounded-full inline-block mr-1" style={{ backgroundColor: r.color }}></span>
+                                                {r.min} - {r.max} = <b>{r.label}</b>
+                                            </div>
+                                        ))}
+                                        <p className="text-[11px] text-muted-foreground mt-1">
+                                            Mapping is applied by <code>Assessment.mapScoreToLevel()</code>: score &gt; 7 = Critical, &gt; 5 = High, &gt; 3 = Medium, otherwise Low.
+                                        </p>
+                                    </div>
+                                </CardContent>
+                            </Card>
                         </TabsContent>
                     </Tabs>
                 )}

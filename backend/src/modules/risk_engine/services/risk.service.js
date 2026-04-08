@@ -8,6 +8,7 @@
  */
 
 const { executeFormula } = require('../../shared/utils/formulaParser');
+const automationService = require('../../workflow/services/automationService');
 
 class RiskService {
     constructor() {
@@ -45,6 +46,11 @@ class RiskService {
 
         const vendor = await Vendor.findById(vendorId);
         if (!vendor) return null;
+
+        // Capture previous score/tier before mutations so we can detect an
+        // actual change and fire the 'risk_score_changed' automation trigger.
+        const previousRiskScore = typeof vendor.riskScore === 'number' ? vendor.riskScore : null;
+        const previousRiskTier = vendor.riskTier || 'Unassigned';
 
         // Fetch Data
         const assessments = await Assessment.find({ vendorId: vendor._id });
@@ -96,6 +102,25 @@ class RiskService {
         }
 
         await vendor.save();
+
+        // Fire 'risk_score_changed' automation trigger only when the score or
+        // tier actually changed, so user-defined rules like "notify on risk
+        // score change" do not spam on every recompute.
+        const scoreChanged = previousRiskScore !== vendor.riskScore;
+        const tierChanged = previousRiskTier !== vendor.riskTier;
+        if (scoreChanged || tierChanged) {
+            try {
+                const payload = vendor.toObject();
+                payload.previousRiskScore = previousRiskScore;
+                payload.previousRiskTier = previousRiskTier;
+                // Expose `vendor.*` so conditions/templates can use it.
+                payload.vendor = payload;
+                await automationService.triggerRules('risk_score_changed', payload, db.name);
+            } catch (err) {
+                console.error('[RiskService] Automation trigger error (risk_score_changed):', err.message);
+            }
+        }
+
         return {
             ...result,
             inherentRiskScore: vendor.inherentRiskScore,
@@ -208,24 +233,32 @@ class RiskService {
             return mapOrObj[key];
         };
 
-        // 1. Industry — use configurable mapping or defaults
-        const defaultIndustryScores = { 'IT Services': 60, 'Cloud Provider': 65, 'SaaS': 60, 'Consulting': 45, 'Financial Services': 80, 'Healthcare': 75, 'Manufacturing': 55, 'Marketing': 40, 'Legal': 50, 'HR Services': 40, 'Retail': 50, 'Other': 50 };
+        // 1. Industry — use configurable mapping or defaults.
+        // The "Other" key has been removed from the editable mapping; unknown
+        // industries fall back to a hardcoded neutral score (50).
+        const INDUSTRY_FALLBACK_SCORE = 50;
+        const defaultIndustryScores = { 'IT Services': 60, 'Cloud Provider': 65, 'SaaS': 60, 'Consulting': 45, 'Financial Services': 80, 'Healthcare': 75, 'Manufacturing': 55, 'Marketing': 40, 'Legal': 50, 'HR Services': 40, 'Retail': 50 };
         const industryMap = mappings?.industry || null;
-        const vendorIndustry = vendor.industry || 'Other';
+        const vendorIndustry = vendor.industry || '';
         let indScore;
         if (industryMap) {
             indScore = getMapValue(industryMap, vendorIndustry);
-            if (indScore === undefined) indScore = getMapValue(industryMap, 'Other') || 50;
+            if (indScore === undefined) indScore = INDUSTRY_FALLBACK_SCORE;
         } else {
-            indScore = defaultIndustryScores[vendorIndustry] || 50;
+            indScore = defaultIndustryScores[vendorIndustry] !== undefined
+                ? defaultIndustryScores[vendorIndustry]
+                : INDUSTRY_FALLBACK_SCORE;
         }
         breakdown.industry = indScore;
         breakdownDetail.industry = `${vendorIndustry} → ${indScore}`;
         totalScore += indScore * (weights.industry || 0);
         totalWeight += (weights.industry || 0);
 
-        // 2. Data Elements — sum individual element scores (configurable) capped at 100
-        const defaultDataScores = { 'PII': 30, 'PHI': 35, 'Financial Data': 25, 'Credentials': 30, 'Intellectual Property': 20, 'Public Data': 5, 'Internal Data': 10, 'Other': 10 };
+        // 2. Data Elements — sum individual element scores (configurable) capped at 100.
+        // "Other" has been removed from the editable mapping; unknown elements
+        // fall back to a hardcoded low score (10).
+        const DATA_ELEMENT_FALLBACK_SCORE = 10;
+        const defaultDataScores = { 'PII': 30, 'PHI': 35, 'Financial Data': 25, 'Credentials': 30, 'Intellectual Property': 20, 'Public Data': 5, 'Internal Data': 10 };
         const dataMap = mappings?.dataElements || null;
         const vendorElements = vendor.dataElements || [];
         let dataScore = 0;
@@ -238,9 +271,11 @@ class RiskService {
                 let elScore;
                 if (dataMap) {
                     elScore = getMapValue(dataMap, el);
-                    if (elScore === undefined) elScore = getMapValue(dataMap, 'Other') || 10;
+                    if (elScore === undefined) elScore = DATA_ELEMENT_FALLBACK_SCORE;
                 } else {
-                    elScore = defaultDataScores[el] || 10;
+                    elScore = defaultDataScores[el] !== undefined
+                        ? defaultDataScores[el]
+                        : DATA_ELEMENT_FALLBACK_SCORE;
                 }
                 dataScore += elScore;
                 dataDetails.push(`${el}: ${elScore}`);
@@ -284,21 +319,26 @@ class RiskService {
         totalScore += contractScore * (weights.contractValue || 0);
         totalWeight += (weights.contractValue || 0);
 
-        // 5. Compliance — sum cert reduction points from base score (configurable)
-        const defaultCertScores = { 'SOC 2': 25, 'ISO 27001': 20, 'GDPR Compliant': 15, 'HIPAA': 20, 'PCI DSS': 15, 'Other': 10 };
+        // 5. Compliance — sum cert reduction points from base score (configurable).
+        // "Other" has been removed from the editable mapping; unknown
+        // certifications fall back to a hardcoded small reduction (10).
+        const CERT_FALLBACK_REDUCTION = 10;
+        const defaultCertScores = { 'SOC 2': 25, 'ISO 27001': 20, 'GDPR Compliant': 15, 'HIPAA': 20, 'PCI DSS': 15 };
         const certMap = mappings?.compliance || null;
         const baseComplianceScore = mappings?.complianceBaseScore ?? 70;
         const certifications = vendor.certifications || [];
         let totalReduction = 0;
         const compDetails = [];
         for (const cert of certifications) {
-            const certName = cert.name || 'Other';
+            const certName = cert.name || '';
             let reduction;
             if (certMap) {
                 reduction = getMapValue(certMap, certName);
-                if (reduction === undefined) reduction = getMapValue(certMap, 'Other') || 10;
+                if (reduction === undefined) reduction = CERT_FALLBACK_REDUCTION;
             } else {
-                reduction = defaultCertScores[certName] || 10;
+                reduction = defaultCertScores[certName] !== undefined
+                    ? defaultCertScores[certName]
+                    : CERT_FALLBACK_REDUCTION;
             }
             totalReduction += reduction;
             compDetails.push(`${certName}: -${reduction}`);

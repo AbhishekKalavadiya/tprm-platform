@@ -269,17 +269,27 @@ router.post('/:id/onboarding', async (req, res) => {
             sentDate: new Date()
         }, req.user._id);
 
-        // 3. Create notification for owner
-        const NotificationSchema = require('../../shared/models/Notification').schema;
-        const Notification = req.db.models.Notification || req.db.model('Notification', NotificationSchema);
-        await Notification.create({
-            recipient: vendor.businessOwnerId || vendor.internalOwner || req.user._id,
-            title: 'Inherent Risk Assessment Assigned',
-            message: `Please complete the Inherent Risk Assessment for ${vendor.name} to proceed with onboarding.`,
-            type: 'SYSTEM',
-            resourceType: 'Assessment',
-            resourceId: assessment._id
-        });
+        // 3. Create notification for owner + all Admins
+        const NotificationFactory = require('../../shared/models/Notification');
+        const Notification = req.db.models.Notification
+            || req.db.model('Notification', NotificationFactory.schema);
+
+        const ownerId = vendor.businessOwnerId || vendor.internalOwner || req.user._id;
+        const recipientIds = new Set([ownerId.toString()]);
+        const adminIds = await NotificationFactory.getAdminRecipientIds(req.db);
+        adminIds.forEach(id => recipientIds.add(id));
+        recipientIds.delete(req.user._id.toString()); // actor exclusion
+
+        if (recipientIds.size > 0) {
+            await Notification.insertMany(Array.from(recipientIds).map(rid => ({
+                recipient: rid,
+                title: 'Inherent Risk Assessment Assigned',
+                message: `Please complete the Inherent Risk Assessment for ${vendor.name} to proceed with onboarding.`,
+                type: 'SYSTEM',
+                resourceType: 'Assessment',
+                resourceId: assessment._id
+            })));
+        }
 
         res.status(200).json({
             success: true,

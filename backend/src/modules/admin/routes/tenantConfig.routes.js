@@ -43,25 +43,64 @@ router.post('/', RequirePermission('settings_manage'), async (req, res) => {
 // `/:id` first would capture paths like `/weights` into `req.params.id = "weights"`
 // and cause downstream ObjectId cast failures (including in the audit logger).
 
+// Helper: load (or create) the singleton TenantConfig for the current tenant DB
+// and guarantee that the required `tenantId` field is populated. Without this,
+// `config.save()` throws ValidationError because `tenantId` is `required: true`
+// in the schema.
+const loadOrInitTenantConfig = (req) => {
+    const TenantConfigSchema = require('../../shared/models/TenantConfig').schema;
+    const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig', TenantConfigSchema);
+    return TenantConfig.findOne().sort({ updatedAt: -1 }).then(existing => {
+        const config = existing || new TenantConfig({});
+        // Backfill tenantId on legacy/empty docs so save() validation passes.
+        if (!config.tenantId) {
+            config.tenantId = req.tenantId || req.user?.tenantId || 'default';
+        }
+        return config;
+    });
+};
+
+// Helper: after a config change that affects vendor risk calculation
+// (weights, score mappings, formulas), recompute residual risk for every
+// vendor in the tenant DB so the Vendor Detail and Vendors list pages
+// reflect the new configuration immediately. Errors are swallowed so the
+// settings save still succeeds even if a single vendor fails to recompute.
+const recomputeAllVendorRisks = async (req) => {
+    try {
+        const RiskService = require('../../risk_engine/services/risk.service');
+        const Vendor = req.db.models.Vendor || require('../../vendors/models/Vendor')(req.db);
+        const vendors = await Vendor.find({}, { _id: 1 });
+        for (const v of vendors) {
+            try {
+                await RiskService.updateVendorRisk(v._id, req.db);
+            } catch (innerErr) {
+                console.warn(`[tenantConfig] Recompute failed for vendor ${v._id}:`, innerErr.message);
+            }
+        }
+        console.log(`[tenantConfig] Recomputed risk for ${vendors.length} vendor(s)`);
+    } catch (err) {
+        console.warn('[tenantConfig] Bulk vendor risk recompute failed:', err.message);
+    }
+};
+
 // =============================================================================
 // PUT /api/tenant-config/formulas - Update Risk Formulas
 // =============================================================================
 router.put('/formulas', RequirePermission('settings_manage'), async (req, res) => {
     try {
-        const TenantConfigSchema = require('../../shared/models/TenantConfig').schema;
-        const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig', TenantConfigSchema);
-
-        let config = await TenantConfig.findOne().sort({ updatedAt: -1 });
-        if (!config) {
-            config = new TenantConfig({});
-        }
+        const config = await loadOrInitTenantConfig(req);
 
         config.riskFormulas = req.body.riskFormulas;
         config.updatedAt = new Date();
         await config.save();
 
+        // Formulas drive scoringResults on the vendor — recompute so changes
+        // are visible without waiting for the next assessment submit.
+        recomputeAllVendorRisks(req);
+
         res.json({ success: true, data: { riskFormulas: config.riskFormulas } });
     } catch (error) {
+        console.error('[tenantConfig] Save formulas error:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 });
@@ -71,20 +110,19 @@ router.put('/formulas', RequirePermission('settings_manage'), async (req, res) =
 // =============================================================================
 router.put('/weights', RequirePermission('settings_manage'), async (req, res) => {
     try {
-        const TenantConfigSchema = require('../../shared/models/TenantConfig').schema;
-        const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig', TenantConfigSchema);
-
-        let config = await TenantConfig.findOne().sort({ updatedAt: -1 });
-        if (!config) {
-            config = new TenantConfig({});
-        }
+        const config = await loadOrInitTenantConfig(req);
 
         config.riskFactorWeights = req.body.riskFactorWeights;
         config.updatedAt = new Date();
         await config.save();
 
+        // Weights feed calculateLegacyScore — bulk recompute so VendorDetail
+        // and Vendors list reflect the new weights immediately.
+        recomputeAllVendorRisks(req);
+
         res.json({ success: true, data: { riskFactorWeights: config.riskFactorWeights } });
     } catch (error) {
+        console.error('[tenantConfig] Save weights error:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 });
@@ -94,20 +132,18 @@ router.put('/weights', RequirePermission('settings_manage'), async (req, res) =>
 // =============================================================================
 router.put('/score-mappings', RequirePermission('settings_manage'), async (req, res) => {
     try {
-        const TenantConfigSchema = require('../../shared/models/TenantConfig').schema;
-        const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig', TenantConfigSchema);
-
-        let config = await TenantConfig.findOne().sort({ updatedAt: -1 });
-        if (!config) {
-            config = new TenantConfig({});
-        }
+        const config = await loadOrInitTenantConfig(req);
 
         config.riskScoreMappings = req.body.riskScoreMappings;
         config.updatedAt = new Date();
         await config.save();
 
+        // Mappings (industry/data/contract/compliance) feed calculateLegacyScore.
+        recomputeAllVendorRisks(req);
+
         res.json({ success: true, data: { riskScoreMappings: config.riskScoreMappings } });
     } catch (error) {
+        console.error('[tenantConfig] Save score mappings error:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 });
@@ -117,13 +153,7 @@ router.put('/score-mappings', RequirePermission('settings_manage'), async (req, 
 // =============================================================================
 router.put('/scoring', RequirePermission('settings_manage'), async (req, res) => {
     try {
-        const TenantConfigSchema = require('../../shared/models/TenantConfig').schema;
-        const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig', TenantConfigSchema);
-
-        let config = await TenantConfig.findOne().sort({ updatedAt: -1 });
-        if (!config) {
-            config = new TenantConfig({});
-        }
+        const config = await loadOrInitTenantConfig(req);
 
         config.scoringModels = req.body.scoringModels;
         config.updatedAt = new Date();
@@ -131,6 +161,7 @@ router.put('/scoring', RequirePermission('settings_manage'), async (req, res) =>
 
         res.json({ success: true, data: { scoringModels: config.scoringModels } });
     } catch (error) {
+        console.error('[tenantConfig] Save scoring error:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 });
@@ -140,13 +171,7 @@ router.put('/scoring', RequirePermission('settings_manage'), async (req, res) =>
 // =============================================================================
 router.put('/email', RequirePermission('settings_manage'), async (req, res) => {
     try {
-        const TenantConfigSchema = require('../../shared/models/TenantConfig').schema;
-        const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig', TenantConfigSchema);
-
-        let config = await TenantConfig.findOne().sort({ updatedAt: -1 });
-        if (!config) {
-            config = new TenantConfig({});
-        }
+        const config = await loadOrInitTenantConfig(req);
 
         // Validate and update email settings
         const { host, port, user, pass, fromEmail, fromName, enabled, secure } = req.body;

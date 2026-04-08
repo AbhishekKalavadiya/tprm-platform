@@ -56,4 +56,25 @@ const NotificationFactory = (connection) => {
 
 NotificationFactory.schema = NotificationSchema;
 
+/**
+ * Return the _id strings of every active Admin user in the tenant DB so
+ * notification emitters can fan out to admins as silent supervisors.
+ * Callers use a Set to de-dupe against explicit recipients (BOs, assignees).
+ *
+ * Admins are still subject to the same self-exclusion rule as any other
+ * recipient: if an admin is also the actor performing the action, the caller
+ * should remove their id from the final set.
+ */
+NotificationFactory.getAdminRecipientIds = async (tenantDb) => {
+    try {
+        const User = tenantDb.models.User
+            || require('../../access_control/models/User')(tenantDb);
+        const admins = await User.find({ role: 'Admin', isActive: true }).select('_id').lean();
+        return admins.map(a => a._id.toString());
+    } catch (err) {
+        console.warn('[Notification] Failed to fetch admin recipients:', err.message);
+        return [];
+    }
+};
+
 module.exports = NotificationFactory;
