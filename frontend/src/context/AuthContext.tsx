@@ -118,14 +118,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 'questionnaires_view', 'questionnaires_manage',
                 'users_manage', 'attributes_manage',
                 'cm_view', 'cm_manage',
-                'risks_view', 'risks_manage', 'risks_approve',
+                'risks_view', 'risks_manage', 'risks_approve', 'risks_override_approve',
                 'approve_risks'  // Approval workflow permission
+            ],
+            'Business Manager': [
+                'dashboard_view', 'vendors_view',
+                'risks_view', 'risks_escalate_manage'
             ],
             'Reviewer': ['dashboard_view', 'assessments_view', 'vendors_view', 'questionnaires_view', 'risks_view'],
             'Collaborator': ['dashboard_view', 'assessments_view'],
             'Business Owner': [
                 'dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage',
-                'questionnaires_view', 'risks_view',
+                'questionnaires_view', 'risks_view', 'risks_approve',
                 'cm_view'  // Live Vendor Dashboard (read-only, filtered to their vendors)
             ],
             'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage', 'questionnaires_view', 'risks_view', 'risks_manage'],
