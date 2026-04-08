@@ -43,7 +43,7 @@ const UserSchema = new mongoose.Schema({
     role: {
         type: String,
         enum: {
-            values: ['Administrator', 'Collaborator', 'Reviewer', 'Assessor', 'Business Owner', 'Vendor', 'Risk Manager', 'Auditor'],
+            values: ['Administrator', 'Collaborator', 'Reviewer', 'Assessor', 'Business Owner', 'Vendor', 'Risk Manager', 'Auditor', 'Business Manager'],
             message: '{VALUE} is not a valid role'
         },
         default: 'Collaborator'
@@ -53,6 +53,24 @@ const UserSchema = new mongoose.Schema({
     features: {
         type: [String],
         default: []
+    },
+
+    // Notification Preferences (per-channel, per-category opt-in/out)
+    notificationPreferences: {
+        email: {
+            enabled: { type: Boolean, default: true },
+            riskRemediation: { type: Boolean, default: true },
+            slaReminders: { type: Boolean, default: true },
+            escalation: { type: Boolean, default: true },
+            evidence: { type: Boolean, default: true }
+        },
+        inApp: {
+            enabled: { type: Boolean, default: true },
+            riskRemediation: { type: Boolean, default: true },
+            slaReminders: { type: Boolean, default: true },
+            escalation: { type: Boolean, default: true },
+            evidence: { type: Boolean, default: true }
+        }
     },
 
     // Account status
