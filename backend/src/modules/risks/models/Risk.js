@@ -196,6 +196,7 @@ const RiskSchema = new mongoose.Schema({
     currentStatus: {
         type: String,
         enum: [
+            // Existing
             'Identified',           // Initial state
             'Under Assessment',     // Being evaluated
             'Awaiting Vendor Response', // Waiting for vendor to respond
@@ -204,7 +205,13 @@ const RiskSchema = new mongoose.Schema({
             'Resolved',             // Fix validated
             'Accepted',             // Risk formally accepted (not fixed)
             'Closed',               // Final state
-            'Reopened'              // Previously resolved but reopened
+            'Reopened',             // Previously resolved but reopened
+            // NEW — remediation workflow states
+            'Awaiting Remediation Plan',
+            'Remediation Plan Review',
+            'Remediation In Progress',
+            'Escalated',
+            'Awaiting Validation'
         ],
         default: 'Identified',
         index: true
@@ -262,6 +269,83 @@ const RiskSchema = new mongoose.Schema({
     isOverdue: { type: Boolean, default: false, index: true },
 
     // -------------------------------------------------------------------------
+    // Remediation Workflow (Phase 2 adds business logic)
+    // -------------------------------------------------------------------------
+    remediationStartDate: { type: Date, index: true },
+    remediationDeadline: { type: Date, index: true },
+    businessManagerId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
+    slaConfig: {
+        riskLevel: { type: String, enum: ['Critical', 'High', 'Medium', 'Low'] },
+        deadlineDays: { type: Number }
+    },
+    remediationPlanSteps: [{
+        stepNumber: { type: Number, required: true },
+        title: { type: String, required: true, maxlength: 200 },
+        description: { type: String, required: true, maxlength: 2000 },
+        estimatedEffort: { type: String, maxlength: 100 },
+        responsibilities: [{ type: String, trim: true }]
+    }],
+    remediationTemplateId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'RemediationTemplate',
+        default: null
+    },
+    approvalStages: {
+        remediationPlan: {
+            businessOwner: {
+                approved: { type: Boolean, default: false },
+                approvedAt: { type: Date },
+                approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+                comments: { type: String, maxlength: 2000 }
+            },
+            riskManager: {
+                approved: { type: Boolean, default: false },
+                approvedAt: { type: Date },
+                approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+                comments: { type: String, maxlength: 2000 }
+            },
+            overridden: {
+                overriddenBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+                overriddenAt: { type: Date },
+                reason: { type: String, maxlength: 2000 }
+            }
+        },
+        finalApproval: {
+            businessOwner: {
+                approved: { type: Boolean, default: false },
+                approvedAt: { type: Date },
+                approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+                comments: { type: String, maxlength: 2000 }
+            },
+            riskManager: {
+                approved: { type: Boolean, default: false },
+                approvedAt: { type: Date },
+                approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+                comments: { type: String, maxlength: 2000 }
+            },
+            overridden: {
+                overriddenBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+                overriddenAt: { type: Date },
+                reason: { type: String, maxlength: 2000 }
+            }
+        }
+    },
+    escalationHistory: [{
+        escalatedAt: { type: Date, default: Date.now },
+        reason: { type: String, maxlength: 500 },
+        resolvedAt: { type: Date },
+        resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+    }],
+    remindersSent: [{
+        daysBeforeDeadline: { type: Number },
+        sentAt: { type: Date, default: Date.now }
+    }],
+
+    // -------------------------------------------------------------------------
     // Soft Delete
     // -------------------------------------------------------------------------
     isDeleted: { type: Boolean, default: false, index: true },
@@ -278,6 +362,8 @@ RiskSchema.index({ vendorId: 1, adminApprovalStatus: 1 });
 RiskSchema.index({ riskLevel: 1, currentStatus: 1 });
 RiskSchema.index({ targetDate: 1, isOverdue: 1 });
 RiskSchema.index({ createdAt: -1 });
+RiskSchema.index({ remediationDeadline: 1, currentStatus: 1 });
+RiskSchema.index({ businessManagerId: 1, currentStatus: 1 });
 
 // =============================================================================
 // Pre-save Middleware
@@ -369,7 +455,14 @@ RiskSchema.statics.findByAssessment = function (assessmentId) {
 RiskSchema.statics.findOpenRisksByVendor = function (vendorId) {
     return this.find({
         vendorId: vendorId,
-        currentStatus: { $in: ['Identified', 'Under Assessment', 'Awaiting Vendor Response', 'In Remediation', 'Pending Validation', 'Reopened', 'Draft', 'Pending Admin Review'] },
+        currentStatus: {
+            $in: [
+                'Identified', 'Under Assessment', 'Awaiting Vendor Response',
+                'In Remediation', 'Pending Validation', 'Reopened',
+                'Awaiting Remediation Plan', 'Remediation Plan Review',
+                'Remediation In Progress', 'Escalated', 'Awaiting Validation'
+            ]
+        },
         isDeleted: false
     });
 };
