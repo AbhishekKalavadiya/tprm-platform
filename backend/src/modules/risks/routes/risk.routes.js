@@ -11,6 +11,7 @@ const router = express.Router();
 const RiskService = require('../services/risk.service');
 const TenantResolver = require('../../../security/middleware/TenantResolver');
 const { AuthGuard, RequirePermission } = require('../../../security/middleware/AuthGuard');
+const remediationRoutes = require('./remediation.routes');
 
 // Middleware
 router.use(TenantResolver);
@@ -444,5 +445,10 @@ router.get('/vendor/:vendorId/workflow-status', RequirePermission('vendors_view'
         res.status(500).json({ success: false, message: error.message });
     }
 });
+
+// =============================================================================
+// Mount Remediation Workflow Routes (nested under /:riskId)
+// =============================================================================
+router.use('/:riskId', remediationRoutes);
 
 module.exports = router;
