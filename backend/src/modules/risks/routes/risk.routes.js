@@ -450,5 +450,6 @@ router.get('/vendor/:vendorId/workflow-status', RequirePermission('vendors_view'
 // Mount Remediation Workflow Routes (nested under /:riskId)
 // =============================================================================
 router.use('/:riskId', remediationRoutes);
+router.use('/:riskId/evidence', require('./evidence.routes'));
 
 module.exports = router;
