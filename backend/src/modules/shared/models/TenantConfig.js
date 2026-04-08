@@ -250,6 +250,52 @@ const TenantConfigSchema = new mongoose.Schema({
         fromEmail: { type: String, trim: true },
         fromName: { type: String, trim: true },
         enabled: { type: Boolean, default: false }
+    },
+
+    // Remediation SLA configuration
+    remediationSLA: {
+        escalationEnabled: { type: Boolean, default: true },
+        critical: {
+            responseDeadlineDays: { type: Number, default: 3 },
+            reminderSchedule: [{
+                daysBeforeDeadline: { type: Number, required: true },
+                notificationType: { type: String, enum: ['email', 'in_app', 'both'], default: 'both' },
+                message: { type: String, maxlength: 500 }
+            }],
+            escalationEnabled: { type: Boolean, default: true }
+        },
+        high: {
+            responseDeadlineDays: { type: Number, default: 7 },
+            reminderSchedule: [{
+                daysBeforeDeadline: { type: Number, required: true },
+                notificationType: { type: String, enum: ['email', 'in_app', 'both'], default: 'both' },
+                message: { type: String, maxlength: 500 }
+            }],
+            escalationEnabled: { type: Boolean, default: true }
+        },
+        medium: {
+            responseDeadlineDays: { type: Number, default: 14 },
+            reminderSchedule: [{
+                daysBeforeDeadline: { type: Number, required: true },
+                notificationType: { type: String, enum: ['email', 'in_app', 'both'], default: 'both' },
+                message: { type: String, maxlength: 500 }
+            }],
+            escalationEnabled: { type: Boolean, default: true }
+        },
+        low: {
+            responseDeadlineDays: { type: Number, default: 30 },
+            reminderSchedule: [{
+                daysBeforeDeadline: { type: Number, required: true },
+                notificationType: { type: String, enum: ['email', 'in_app', 'both'], default: 'both' },
+                message: { type: String, maxlength: 500 }
+            }],
+            escalationEnabled: { type: Boolean, default: true }
+        },
+        escalationNotificationType: {
+            type: String,
+            enum: ['email', 'in_app', 'both'],
+            default: 'both'
+        }
     }
 }, {
     timestamps: true
