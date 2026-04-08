@@ -147,10 +147,12 @@ const RequirePermission = (requiredPermission) => {
             'cm_manage': ['Risk Manager'],                              // Full access to Live Vendor Dashboard
 
             // Risk Management
-            'risks_view': ['Risk Manager', 'Assessor', 'Business Owner', 'Auditor', 'Vendor', 'Reviewer'],
+            'risks_view': ['Risk Manager', 'Assessor', 'Business Owner', 'Auditor', 'Vendor', 'Reviewer', 'Business Manager'],
             'risks_manage': ['Risk Manager', 'Assessor'],
-            'risks_approve': ['Risk Manager'], // Admin handled via override
+            'risks_approve': ['Risk Manager', 'Business Owner'], // Admin handled via override; BO is second approver in remediation dual-approval
             'risks_respond': ['Vendor'], // Vendor response capability
+            'risks_override_approve': ['Risk Manager'], // bypass dual-approval with justification; Admin handled via override
+            'risks_escalate_manage': ['Business Manager'], // BM intervention on escalated risks; Admin handled via override
 
             // Approval Workflow (vendor approval via assessment)
             'approve_risks': ['Risk Manager']  // Admin handled via override; controls approve/reject buttons
