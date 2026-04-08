@@ -27,6 +27,7 @@ const VendorSchema = new mongoose.Schema({
     internalOwner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     assessorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     inherentRiskTier: { type: String, enum: ['Critical', 'High', 'Medium', 'Low', 'Unassigned'], default: 'Unassigned' },
+    inherentRiskScore: { type: Number, min: 0, default: null },
     businessOwnerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // Legacy compatibility
     contract: { startDate: Date, endDate: Date, value: Number, renewalDate: Date, paymentTerms: String, documentUrl: String },
     dataClassification: { handlesPersonalData: { type: Boolean, default: false }, handlesFinancialData: { type: Boolean, default: false }, handlesHealthData: { type: Boolean, default: false }, dataTypes: [String] },

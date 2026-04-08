@@ -156,18 +156,14 @@ const RequirePermission = (requiredPermission) => {
             'approve_risks': ['Risk Manager']  // Admin handled via override; controls approve/reject buttons
         };
 
-        // 2.1 Custom Permissions Override (Feature Flags)
-        // If user has explicit feature permissions, they override the role defaults.
+        // 2.1 Custom Permissions (Feature Flags) — Augment Role Permissions
+        // If user has explicit feature permissions, those EXTEND role defaults.
+        // A feature flag grants access immediately; if not present, fall through to role check.
         if (req.user.features && req.user.features.length > 0) {
             if (req.user.features.includes(requiredPermission)) {
                 return next();
-            } else {
-                console.warn(`[AuthGuard] Access Denied: User ${req.user._id} lacks modular permission '${requiredPermission}'`);
-                return res.status(403).json({
-                    success: false,
-                    message: `Access Denied: User lacks modular permission '${requiredPermission}'`
-                });
             }
+            // Fall through to role-based check below (features augment, not override)
         }
 
         const allowedRoles = permissions[requiredPermission];

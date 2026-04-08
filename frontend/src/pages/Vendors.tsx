@@ -909,13 +909,14 @@ const Vendors: React.FC = () => {
                                                         <div className="flex flex-col gap-1">
                                                             {(() => {
                                                                 const tier = (vendor as any).inherentRiskTier;
+                                                                const inherentScore = (vendor as any).inherentRiskScore;
                                                                 const hasCompletedInherent = tier && tier !== 'Unassigned';
                                                                 return (
                                                                     <>
                                                                         <RiskBadge tier={hasCompletedInherent ? tier : 'Unassigned'} />
-                                                                        {hasCompletedInherent && vendor.riskScore != null && (
+                                                                        {hasCompletedInherent && typeof inherentScore === 'number' && (
                                                                             <span className="text-xs text-muted-foreground">
-                                                                                Score: {vendor.riskScore}
+                                                                                Inherent: {inherentScore}
                                                                             </span>
                                                                         )}
                                                                     </>

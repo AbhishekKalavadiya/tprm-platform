@@ -53,13 +53,36 @@ class RiskService {
         // Force 'Pending Inherent' if Inherent is not completed
         const inherentAssessments = assessments.filter(a => a.assessmentType === 'Inherent');
         const latestInherent = inherentAssessments.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
-        
+
+        // Propagate Inherent Risk fields from the latest Inherent assessment to the vendor,
+        // regardless of the overall residual-scoring gate below. This lets the UI show the
+        // inherent tier and numeric score as soon as the BO submits the inherent assessment.
+        if (latestInherent) {
+            if (latestInherent.riskLevel && latestInherent.riskLevel !== 'Unassigned') {
+                vendor.inherentRiskTier = latestInherent.riskLevel;
+            }
+            if (typeof latestInherent.riskScore === 'number') {
+                vendor.inherentRiskScore = latestInherent.riskScore;
+            }
+        } else {
+            vendor.inherentRiskTier = 'Unassigned';
+            vendor.inherentRiskScore = null;
+        }
+
         if (!latestInherent || !['Completed', 'Approved', 'Closed'].includes(latestInherent.status)) {
             vendor.riskScore = null;
             vendor.riskTier = 'Unassigned';
             vendor.scoringResults = {};
             await vendor.save();
-            return { totalScore: null, tier: 'Unassigned', scoringResults: {}, breakdown: {}, recommendations: [] };
+            return {
+                totalScore: null,
+                tier: 'Unassigned',
+                scoringResults: {},
+                breakdown: {},
+                recommendations: [],
+                inherentRiskScore: vendor.inherentRiskScore,
+                inherentRiskTier: vendor.inherentRiskTier
+            };
         }
 
         // Calculate
@@ -73,7 +96,11 @@ class RiskService {
         }
 
         await vendor.save();
-        return result;
+        return {
+            ...result,
+            inherentRiskScore: vendor.inherentRiskScore,
+            inherentRiskTier: vendor.inherentRiskTier
+        };
     }
 
     /**

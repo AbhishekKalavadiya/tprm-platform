@@ -68,10 +68,98 @@ class VendorService {
         return vendor;
     }
 
+    /**
+     * Read-through fallback: if the persisted inherentRiskScore / inherentRiskTier
+     * on a vendor is missing (e.g. vendor was created/approved before those fields
+     * existed and was never refreshed via updateVendorRisk), look up the latest
+     * Inherent assessment for that vendor and populate the fields on the in-memory
+     * object so the UI shows the correct value without requiring a backfill job.
+     *
+     * This only affects the response shape — the DB document is NOT modified here.
+     * Persistent writes still happen through RiskService.updateVendorRisk on
+     * assessment submit/approve.
+     */
+    async _enrichWithInherentRisk(vendorDocOrPojo) {
+        if (!vendorDocOrPojo) return vendorDocOrPojo;
+
+        // Convert Mongoose doc → plain object so we can freely assign fields the
+        // (possibly cached) schema may not yet know about.
+        const v = typeof vendorDocOrPojo.toObject === 'function'
+            ? vendorDocOrPojo.toObject({ virtuals: true })
+            : vendorDocOrPojo;
+
+        const hasTier = v.inherentRiskTier && v.inherentRiskTier !== 'Unassigned';
+        const hasScore = typeof v.inherentRiskScore === 'number';
+        if (hasTier && hasScore) return v;
+
+        try {
+            const Assessment = this.db.models.Assessment
+                || require('../../assessments/models/Assessment')(this.db);
+
+            // Ensure Questionnaire is registered on this tenant connection —
+            // Assessment.calculateRiskScore() uses db.model('Questionnaire') which
+            // throws MissingSchemaError otherwise.
+            if (!this.db.models.Questionnaire) {
+                try {
+                    require('../../assessments/models/Questionnaire')(this.db);
+                } catch (e) { /* ignore — compute path will skip */ }
+            }
+
+            // Load the full doc (not a projection) so that calculateRiskScore() can
+            // run against `responses` + `questionnaireId` if we need to compute
+            // on-the-fly for an in-progress assessment.
+            const latestInherent = await Assessment.findOne({
+                vendorId: v._id,
+                assessmentType: 'Inherent'
+            }).sort({ createdAt: -1 });
+
+            if (latestInherent) {
+                let score = typeof latestInherent.riskScore === 'number' ? latestInherent.riskScore : null;
+                let level = latestInherent.riskLevel;
+
+                // If the inherent is in draft / in-progress and has not yet been
+                // submitted, the persisted riskScore is null. Compute it on the fly
+                // from the saved responses so the vendor pages match the live
+                // score the BO already sees inside the questionnaire UI.
+                const needsCompute = (score === null || score === undefined) &&
+                    Array.isArray(latestInherent.responses) &&
+                    latestInherent.responses.length > 0;
+
+                if (needsCompute && typeof latestInherent.calculateRiskScore === 'function') {
+                    try {
+                        await latestInherent.calculateRiskScore();
+                        // calculateRiskScore mutates the doc. Read values, but do NOT
+                        // save — we only want to enrich the response, not mutate state.
+                        if (typeof latestInherent.riskScore === 'number') {
+                            score = latestInherent.riskScore;
+                        }
+                        if (latestInherent.riskLevel) {
+                            level = latestInherent.riskLevel;
+                        }
+                    } catch (computeErr) {
+                        console.warn('[VendorService] On-the-fly inherent score computation failed:', computeErr.message);
+                    }
+                }
+
+                if (!hasTier && level && level !== 'Unassigned') {
+                    v.inherentRiskTier = level;
+                }
+                if (!hasScore && typeof score === 'number') {
+                    v.inherentRiskScore = score;
+                }
+            }
+        } catch (err) {
+            console.warn('[VendorService] Inherent risk enrichment failed:', err.message);
+        }
+
+        return v;
+    }
+
     async getById(id) {
-        return this.Vendor.findById(id)
+        const vendor = await this.Vendor.findById(id)
             .populate('internalOwner businessOwnerId assessorId', 'name email')
             .populate('statusHistory.changedBy', 'name');
+        return this._enrichWithInherentRisk(vendor);
     }
 
     async getAll(filters = {}, options = {}) {
@@ -130,10 +218,16 @@ class VendorService {
             .skip(skip)
             .limit(limit);
 
+        // Enrich each vendor with inherent risk fields if missing (read-through
+        // fallback from the latest Inherent assessment — see _enrichWithInherentRisk).
+        const enrichedVendors = await Promise.all(
+            vendors.map(v => this._enrichWithInherentRisk(v))
+        );
+
         const total = await this.Vendor.countDocuments(query);
 
         return {
-            vendors,
+            vendors: enrichedVendors,
             pagination: {
                 page,
                 limit,

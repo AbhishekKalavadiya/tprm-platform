@@ -37,16 +37,11 @@ router.post('/', RequirePermission('settings_manage'), async (req, res) => {
     }
 });
 
-// PUT /api/tenant-config/:id
-router.put('/:id', RequirePermission('settings_manage'), async (req, res) => {
-    try {
-        const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig');
-        const config = await TenantConfig.findByIdAndUpdate(req.params.id, req.body, { new: true });
-        res.json({ success: true, data: config });
-    } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
-    }
-});
+// NOTE: The generic `PUT /:id` handler is intentionally declared AFTER all the
+// specific `/formulas`, `/weights`, `/score-mappings`, `/scoring`, `/email`
+// sub-routes below. Express matches routes in registration order, so declaring
+// `/:id` first would capture paths like `/weights` into `req.params.id = "weights"`
+// and cause downstream ObjectId cast failures (including in the audit logger).
 
 // =============================================================================
 // PUT /api/tenant-config/formulas - Update Risk Formulas
@@ -175,6 +170,25 @@ router.put('/email', RequirePermission('settings_manage'), async (req, res) => {
         // if (responseData.emailSettings) responseData.emailSettings.pass = '********';
 
         res.json({ success: true, data: { emailSettings: responseData.emailSettings } });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// =============================================================================
+// PUT /api/tenant-config/:id - Generic update by id (MUST remain last)
+// =============================================================================
+// Declared after all specific sub-routes above so Express does not capture
+// paths like `/weights` or `/formulas` into req.params.id.
+router.put('/:id', RequirePermission('settings_manage'), async (req, res) => {
+    try {
+        const mongoose = require('mongoose');
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ success: false, message: 'Invalid config id' });
+        }
+        const TenantConfig = req.db.models.TenantConfig || req.db.model('TenantConfig');
+        const config = await TenantConfig.findByIdAndUpdate(req.params.id, req.body, { new: true });
+        res.json({ success: true, data: config });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

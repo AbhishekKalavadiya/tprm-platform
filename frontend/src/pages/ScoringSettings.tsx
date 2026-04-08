@@ -1044,7 +1044,7 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
     );
 
     return (
-        <div className={cn("flex flex-col", embedded ? "h-full min-h-[400px]" : "h-full overflow-hidden")}>
+        <div className={cn("flex flex-col", embedded ? "h-full min-h-[400px]" : "h-full overflow-y-auto")}>
             {MainContent}
             <ConfirmationModal
                 show={deleteConfirmation.show}

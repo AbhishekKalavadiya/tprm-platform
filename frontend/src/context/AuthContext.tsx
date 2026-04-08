@@ -102,9 +102,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         if (user.role === 'Administrator') return true;
 
-        // Feature-based check (if features are explicitly set)
-        if (user.features && user.features.length > 0) {
-            return user.features.includes(permission); // OVERRIDE Model
+        // Feature-based check (AUGMENT model — must match backend AuthGuard.js).
+        // Feature flags grant access immediately; if not present, fall through
+        // to role-based defaults below (features augment roles, they do not replace them).
+        if (user.features && user.features.length > 0 && user.features.includes(permission)) {
+            return true;
         }
 
         // Role permissions - MUST MATCH backend AuthGuard.js permissions

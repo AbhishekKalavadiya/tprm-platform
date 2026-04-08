@@ -8,6 +8,7 @@
  * =============================================================================
  */
 
+const mongoose = require('mongoose');
 const AuditLogFactory = require('../src/modules/shared/models/AuditLog');
 
 /**
@@ -164,7 +165,10 @@ const auditLogger = (req, res, next) => {
                 userRole,
                 action,
                 resourceType,
-                resourceId: req.params?.id || null,
+                // Only pass a valid ObjectId — some routes use string segments like
+                // "/weights" or "/formulas" as params.id, which would crash the
+                // ObjectId cast on AuditLog.resourceId.
+                resourceId: mongoose.Types.ObjectId.isValid(req.params?.id) ? req.params.id : null,
                 description,
                 ipAddress: req.ip || req.connection?.remoteAddress,
                 userAgent: req.headers['user-agent'],

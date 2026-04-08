@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep:*)",
+      "Bash(npm ls:*)",
+      "Bash(npx tsc:*)",
+      "Bash(node -e \"require\\(''./src/modules/risk_engine/services/risk.service.js''\\); require\\(''./src/modules/shared/models/TenantConfig.js''\\); console.log\\(''OK''\\)\")",
+      "Bash(node -c src/modules/risk_engine/services/risk.service.js)",
+      "Bash(node -c src/modules/assessments/services/assessment.service.js)",
+      "Bash(node -c \"backend/src/modules/assessments/services/assessment.service.js\")",
+      "Bash(node -c backend/src/modules/vendors/services/vendor.service.js)"
+    ]
+  }
+}

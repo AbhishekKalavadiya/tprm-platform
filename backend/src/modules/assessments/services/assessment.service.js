@@ -300,6 +300,17 @@ class AssessmentService {
 
         await assessment.save();
 
+        // Propagate Inherent Risk Score/Tier to the vendor as soon as the BO submits,
+        // so both values are visible on VendorDetail / Vendors pages before admin approval.
+        if (assessment.assessmentType === 'Inherent' && assessment.vendorId) {
+            try {
+                const RiskService = require('../../risk_engine/services/risk.service');
+                await RiskService.updateVendorRisk(assessment.vendorId, this.db);
+            } catch (err) {
+                console.error('[AssessmentService] Inherent score propagation failed:', err.message);
+            }
+        }
+
         // Notifications (Admins/Risk Managers)
         // ... (Existing notification logic)
 

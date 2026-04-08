@@ -430,6 +430,7 @@ const VendorDetail: React.FC = () => {
                             <div className="flex items-center gap-3 mr-3">
                                 {(() => {
                                     const tier = (vendor as any).inherentRiskTier;
+                                    const score = (vendor as any).inherentRiskScore;
                                     const hasRisk = tier && tier !== 'Unassigned';
                                     const riskColor = tier === 'Critical' ? 'text-red-600' : tier === 'High' ? 'text-orange-600' : tier === 'Medium' ? 'text-amber-600' : tier === 'Low' ? 'text-green-600' : 'text-slate-400';
                                     return (
@@ -437,7 +438,9 @@ const VendorDetail: React.FC = () => {
                                             <p className={cn("text-lg font-bold leading-none", riskColor)}>
                                                 {hasRisk ? tier : '-'}
                                             </p>
-                                            <p className="text-[10px] text-muted-foreground mt-0.5">Risk Tier</p>
+                                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                                                Inherent Risk{typeof score === 'number' ? ` · ${score}` : ''}
+                                            </p>
                                         </div>
                                     );
                                 })()}
