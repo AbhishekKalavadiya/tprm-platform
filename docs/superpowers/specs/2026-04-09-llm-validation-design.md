@@ -18,7 +18,7 @@ This design specifies a new feature that enables assessors to automatically vali
 - Manual trigger of validation (no automatic validation on upload)
 - Response-level findings with severity (Critical, High, Medium, Low)
 - Editable findings with audit trail
-- Retain sanitized documents indefinitely; expire validation findings after 30 days
+- Retain sanitized documents for 1 year (configurable); expire validation findings after 30 days
 
 ---
 
@@ -118,6 +118,19 @@ router.get('/:id/validation-findings', async (req, res) => { ... });
 
 **Location**: `llm-validation-service/`
 
+**API Versioning Strategy**:
+- All endpoints include `/api/v1/` prefix for versioning
+- Breaking changes require incrementing version (e.g., `/api/v2/`)
+- Non-breaking additions maintain current version
+- Deprecation notices sent 3 months before removing endpoints
+- Multiple versions may run in parallel during transition periods
+
+**Technology Stack Note**: 
+- The microservice is implemented in **Node.js** for consistency with the TPRM backend
+- Microsoft Presidio is primarily a Python library, so it is accessed via a **Python sub-service** (`presidio-subservice`) that provides a simple REST API for PII/PHI detection
+- This allows the main Node.js microservice to leverage Presidio's advanced NLP capabilities while maintaining a unified development language for the rest of the system
+- Alternative: If Presidio is not required initially, a JavaScript-based regex/spacy approach can be used (less accurate but simpler)
+
 #### 3.2.1 Internal API Endpoints
 
 ```javascript
@@ -154,6 +167,11 @@ router.get('/:id/validation-findings', async (req, res) => { ... });
 - Parse Excel files using `node-xlsx`
 - Extract text content and document structure
 - Handle encrypted/corrupted files gracefully
+- **OCR Strategy for Scanned Documents**:
+  - Phase 1 (MVP): Skip images/embedded content in PDFs, extract text only from machine-readable layers
+  - Phase 2: Integrate OCR (Tesseract.js or cloud OCR service) to extract text from scanned pages or screenshots
+  - User warning: Display message when OCR is needed vs. machine-readable text
+  - Fallback: Allow user to provide manual transcription if OCR fails
 
 **Methods**:
 ```javascript
@@ -227,13 +245,114 @@ async assignSeverity(findingType, confidence): Promise<'Critical'|'High'|'Medium
 async generateEvidenceReference(finding, document, context): Promise<string>
 ```
 
+**Prompt Examples**:
+
+*Contradiction Check Prompt*:
+```
+You are a compliance analyst reviewing a vendor's questionnaire response against their SOC 2 Type 2 audit report.
+
+Question: Does your organization encrypt data at rest?
+
+Vendor Response: "Yes, we encrypt all data at rest using AES-256 encryption."
+
+SOC 2 Report Excerpt (Sanitized):
+"[COMPANY_NAME] implements encryption for all sensitive data stored at rest. Encryption standards are applied to databases,
+file systems, and cloud storage. The encryption method used is AES-256 for sensitive data only."
+
+Task: Determine if the vendor's response contradicts the SOC 2 report.
+
+Instructions:
+1. Analyze the vendor response against the SOC 2 report excerpt
+2. Look for contradictions or overstatements
+3. If contradiction exists, identify the specific discrepancy
+4. Note that the vendor claims "all data" while the report states "sensitive data only"
+
+Output format (JSON):
+{
+  "contradiction_found": true,
+  "severity": "High",
+  "description": "Vendor states all data is encrypted, but SOC 2 report indicates encryption is only applied to sensitive data, not all data.",
+  "evidence_reference": "SOC 2 Report, unspecified section"
+}
+```
+
+*Evidence Sufficiency Assessment Prompt*:
+```
+You are a compliance analyst evaluating the sufficiency of evidence provided by a vendor.
+
+Question: Describe your incident response process.
+
+Vendor Response: "We have a documented incident response process."
+
+SOC 2 Report Excerpt (Sanitized):
+"Incident Response Procedure (IRP): [COMPANY_NAME] maintains a formal incident response process that includes:
+1. 24/7 incident response team
+2. Triage procedures within 1 hour of notification
+3. Root cause analysis within 48 hours
+4. Remediation timeline of 7 days for critical incidents
+5. Annual tabletop exercises and quarterly testing"
+
+Task: Evaluate if the vendor's response provides sufficient evidence.
+
+Instructions:
+1. Assess specificity of the vendor response
+2. Compare against SOC 2 report details
+3. Determine if response is vague, incomplete, or adequately detailed
+
+Output format (JSON):
+{
+  "sufficiency_rating": "insufficient",
+  "severity": "Medium",
+  "description": "Vendor response is vague and lacks specificity. SOC 2 report provides detailed incident response procedures including team availability, timelines, and testing protocols which the response does not reference.",
+  "evidence_reference": "SOC 2 Report, Incident Response Procedure section"
+}
+```
+
+*Control Mapping Prompt*:
+```
+You are a compliance analyst mapping questionnaire responses to SOC 2 Common Criteria.
+
+Question: Do you maintain an inventory of assets?
+
+Vendor Response: "Yes, we maintain an asset inventory."
+
+SOC 2 Report Excerpt (Sanitized):
+"CC6.1: [COMPANY_NAME] maintains an inventory of information assets. The inventory includes:
+- Hardware assets (servers, laptops, mobile devices)
+- Software assets (applications, databases, operating systems)
+- Asset classification (public, internal, confidential)
+- Owner assignment for each asset category
+- Quarterly review and updates"
+
+Task: Map the question to SOC 2 controls and verify coverage.
+
+Instructions:
+1. Identify the relevant SOC 2 control(s)
+2. Determine if the SOC 2 report demonstrates implementation
+3. Assess the depth of coverage
+
+Output format (JSON):
+{
+  "control_mapped": true,
+  "soc2_controls": ["CC6.1"],
+  "severity": "Low",
+  "description": "SOC 2 report demonstrates implementation of CC6.1 (Asset Inventory) with comprehensive asset classification and quarterly reviews. Vendor response confirms asset inventory exists.",
+  "evidence_reference": "SOC 2 Report, CC6.1 section"
+}
+```
+
 **DataStoreService**
 
 **Responsibilities**:
-- Internal database for microservice (SQLite or MongoDB)
+- Internal database for microservice
 - Store: jobs, sanitized documents, validation findings
 - Automatic cleanup of expired records (30 days for findings)
 - No persistence of original PII data
+
+**Database Recommendation**:
+- **Production**: MongoDB (recommended) - Scalable, matches existing TPRM stack, supports complex queries
+- **Development/Testing**: SQLite or in-memory - Simpler setup, no external dependency
+- **Rationale**: MongoDB chosen for production to align with TPRM platform infrastructure and handle expected data volume effectively
 - Job status tracking for polling
 
 **Data Models**:
@@ -465,8 +584,9 @@ interface Finding {
    - Store findings in internal DB with 30-day expiration
    - Return: { jobId, status: 'processing' }
    ↓
-20. Frontend polls TPRM Backend every 5 seconds:
-   GET /assessments/:id/validate-status
+ 20. Frontend polls TPRM Backend every 5 seconds:
+    GET /assessments/:id/validate-status
+    Note: Polling is used for MVP implementation due to simplicity. Future iterations should implement WebSockets or Server-Sent Events for real-time updates to reduce server load and improve UX.
    ↓
 21. TPRM Backend → LLM Microservice: GET /api/v1/findings/:jobId
    ↓
@@ -488,7 +608,7 @@ interface Finding {
    ↓
 28. After 30 days: ValidationRetentionPolicy automatically expires findings
    ↓
-29. Sanitized documents retained indefinitely unless manually deleted
+29. Sanitized documents retained for 1 year unless manually deleted
 ```
 
 ### 4.2 Key Data Transfers
@@ -808,7 +928,7 @@ describe('Integration: Full Validation Workflow', () => {
   it('should allow vendors to upload but not trigger validation');
   it('should allow assessor modification of findings');
   it('should expire findings after 30 days');
-  it('should retain sanitized documents indefinitely');
+  it('should retain sanitized documents for 1 year');
 });
 ```
 
@@ -1015,6 +1135,10 @@ ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001
 RATE_LIMIT_WINDOW_MS=900000  # 15 minutes
 RATE_LIMIT_MAX_REQUESTS=100
 
+# Per-tenant rate limiting (prevent resource monopolization)
+RATE_LIMIT_PER_TENANT=true
+RATE_LIMIT_PER_TENANT_MAX_REQUESTS=20  # Max 20 validations per tenant per 15 minutes
+
 # =============================================================================
 # Logging Configuration
 # =============================================================================
@@ -1126,18 +1250,40 @@ llm-validation-service/
 
 ### 8.2 Storage Strategy
 
-**Option 1: Shared Local Storage** (Simple, MVP)
-- Shared `/uploads` directory between TPRM backend and LLM microservice
-- Same server infrastructure
-- Pros: Simple, no additional costs
-- Cons: Not scalable, single point of failure
+**Production Storage: Cloud Storage (Required)**
 
-**Option 2: Cloud Storage** (Recommended for production)
-- **AWS S3**: Store documents in private bucket
-- **Azure Blob Storage**: Store documents in container
-- **Google Cloud Storage**: Store documents in bucket
-- Pros: Scalable, redundant, CDN support
-- Cons: Additional cost, latency for remote storage
+For production deployments, cloud storage is required due to:
+- Containerized environments (Docker, Kubernetes) where local storage is ephemeral
+- Horizontal scaling needs (multiple microservice instances)
+- Redundancy and backup requirements
+- CDN support for faster document access
+
+**Supported Cloud Storage Providers**:
+
+1. **AWS S3** (Recommended):
+   - Store documents in private S3 bucket
+   - Use presigned URLs for secure uploads/downloads
+   - S3 event notifications for processing triggers
+   - S3 server-side encryption (SSE-S3 or SSE-KMS)
+
+2. **Azure Blob Storage**:
+   - Store documents in private container
+   - Use Shared Access Signatures (SAS) for secure access
+   - Azure Blob events for processing triggers
+   - Azure encryption at rest (Microsoft-managed or customer-managed keys)
+
+3. **Google Cloud Storage**:
+   - Store documents in private bucket
+   - Use signed URLs for secure access
+   - Cloud Storage triggers for processing
+   - Google-managed encryption keys
+
+**Development Storage: Local Storage**
+
+For local development only:
+- Shared `/uploads` directory between TPRM backend and LLM microservice
+- Simple, no additional costs
+- Not suitable for production or containerized environments
 
 **Document Access Flow**:
 ```
@@ -1204,7 +1350,11 @@ Frontend → TPRM Backend → Generate presigned URL (S3) → Frontend uploads d
 - Original documents never stored in LLM microservice database
 - Only sanitized text sent to LLM providers
 - Masking metadata stored without original values (only positions and types)
-- Encryption at rest for microservice database
+- Encryption at rest for microservice database (AES-256)
+- Encryption at rest for stored sanitized documents:
+  - AWS S3: Use SSE-S3 (server-side) or SSE-KMS (KMS-managed keys)
+  - Azure Blob: Use Microsoft-managed keys or customer-managed keys
+  - Development local storage: Encrypt files using AES-256 before storing
 
 **Data Retention**:
 - Sanitized documents retained for 1 year (configurable)
@@ -1276,7 +1426,7 @@ Frontend → TPRM Backend → Generate presigned URL (S3) → Frontend uploads d
 - [ ] Assessors can modify severity or dismiss findings with justification
 - [ ] Validation results are tenant-isolated
 - [ ] Vendors can upload documents but cannot trigger validation
-- [ ] Sanitized documents retained indefinitely
+- [ ] Sanitized documents retained for 1 year (configurable)
 - [ ] Validation findings expire after 30 days
 
 ### 10.2 Non-Functional Requirements
@@ -1287,7 +1437,8 @@ Frontend → TPRM Backend → Generate presigned URL (S3) → Frontend uploads d
 - [ ] No PII/PHI is sent to LLM providers or stored in logs
 - [ ] 99.9% uptime for LLM validation service
 - [ ] Error rate <5% for validation requests
-- [ ] Support at least 10 concurrent validations
+- [ ] Support at least 10 concurrent validations (configurable via MAX_CONCURRENT_VALIDATIONS env var)
+- [ ] Maximum concurrent validations: 20 (to prevent resource exhaustion)
 - [ ] Provider-agnostic LLM integration (OpenAI, Azure, AWS, Anthropic)
 - [ ] All actions logged for audit compliance
 
@@ -1306,7 +1457,7 @@ Frontend → TPRM Backend → Generate presigned URL (S3) → Frontend uploads d
 - [ ] Improve consistency of assessor evaluations (measured via finding variance)
 - [ ] Detect 80%+ of actual contradictions between responses and evidence
 - [ ] Achieve 85%+ accuracy for PII/PHI detection
-- [ ] Maintain LLM costs under $0.50 per assessment
+- [ ] Maintain LLM costs under acceptable budget per assessment (to be defined after pilot testing with actual token usage)
 
 ---
 
@@ -1315,8 +1466,8 @@ Frontend → TPRM Backend → Generate presigned URL (S3) → Frontend uploads d
 ### 11.1 Open Questions
 
 1. **LLM Provider Selection**: Which provider should be used for initial implementation? (OpenAI GPT-4 is recommended for best performance)
-2. **Cost Budget**: What is the acceptable cost per assessment for LLM validation?
-3. **Storage Strategy**: Should we start with local storage or go directly to cloud storage (S3)?
+2. **Cost Budget**: What is the acceptable cost per assessment for LLM validation? (To be determined after pilot testing with actual token usage)
+3. **Presidio Deployment Strategy**: Should the Python Presidio service be deployed as a separate microservice or integrated into a hybrid Node.js + Python architecture?
 4. **Language Support**: Do we need to support non-English documents in the first release?
 5. **Fine-tuning**: Should we fine-tune the LLM on past assessment data for better accuracy?
 
@@ -1403,6 +1554,39 @@ Frontend → TPRM Backend → Generate presigned URL (S3) → Frontend uploads d
 - [ ] **M3: QA Complete** (Week 12) - All tests passing, bugs resolved
 - [ ] **M4: Production Launch** (Week 13) - Feature available to all users
 - [ ] **M5: Optimization** (Week 16) - Performance tuning based on production metrics
+
+### 12.3 Additional Considerations for Implementation
+
+**Internationalization Strategy** (Future Enhancement):
+- Initial release supports English documents only
+- Phase 2 (Future): Add support for multilingual documents
+- Approach:
+  - Use language detection (e.g., franc, langdetect) before sanitization
+  - Select appropriate Presidio model for the detected language
+  - Use multilingual LLM models (GPT-4 supports 26+ languages)
+  - Store language metadata with documents for analytics
+
+**API Versioning Implementation**:
+- Start with `/api/v1/` from day one
+- Document breaking changes and provide migration guides
+- Maintain backward compatibility for at least one version
+- Use semantic versioning (e.g., 1.0.0, 1.1.0, 2.0.0)
+
+**Monitoring for Cost Tracking**:
+- Track token usage per validation request
+- Calculate cost per assessment based on token consumption
+- Set up budget alerts when approaching cost thresholds
+- Dashboard view for administrators showing:
+  - Total LLM cost per month
+  - Cost per assessment (average, median, range)
+  - Token usage trends over time
+  - Cost by tenant (if multi-tenant licensing applies)
+
+**Caching Strategy** (Optimization Phase):
+- Cache common questionnaires to avoid repeated LLM calls
+- Cache validated findings for repeated assessments (with same documents)
+- Cache duration: 7 days for questionnaire text, 24 hours for findings
+- Invalidation: Automatic when documents or questionnaires change
 
 ---
 
