@@ -21,7 +21,7 @@ export default function EvidenceGallery({ riskId, canUpload, canValidate }: Prop
         } finally { setLoading(false); }
     };
 
-    useEffect(() => { load(); }, [riskId]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { load(); }, [riskId]);
 
     const onUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const f = e.target.files?.[0];
