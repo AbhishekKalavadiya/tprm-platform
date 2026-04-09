@@ -14,6 +14,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
+import RiskRemediationTab from '../components/RiskRemediationTab';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -536,6 +537,10 @@ const RiskDetail: React.FC = () => {
                         <MessageSquare className="w-4 h-4 mr-2" />
                         Comments ({comments.length})
                     </TabsTrigger>
+                    <TabsTrigger value="remediation">
+                        <AlertTriangle className="w-4 h-4 mr-2" />
+                        Remediation
+                    </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="details" className="space-y-4 mt-4">
@@ -845,6 +850,10 @@ const RiskDetail: React.FC = () => {
                             )}
                         </CardContent>
                     </Card>
+                </TabsContent>
+
+                <TabsContent value="remediation" className="mt-4">
+                    <RiskRemediationTab risk={risk} onRefresh={fetchRisk} />
                 </TabsContent>
             </Tabs>
 
