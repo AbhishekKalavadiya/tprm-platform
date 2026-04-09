@@ -38,6 +38,8 @@ import AttributeManager from './pages/AttributeManager';
 import RiskRegister from './pages/RiskRegister';
 import RiskDetail from './pages/RiskDetail';
 import RiskForm from './pages/RiskForm';
+import AdminSLAConfig from './pages/AdminSLAConfig';
+import RemediationTemplatesPage from './pages/RemediationTemplates';
 import NotFound from './pages/NotFound';
 import Profile from './pages/Profile';
 
@@ -82,6 +84,8 @@ const App: React.FC = () => {
                         <Route path="/risks/new" element={<RiskForm />} />
                         <Route path="/risks/:id" element={<RiskDetail />} />
                         <Route path="/risks/:id/edit" element={<RiskForm />} />
+                        <Route path="/admin/sla-config" element={<AdminSLAConfig />} />
+                        <Route path="/remediation-templates" element={<RemediationTemplatesPage />} />
 
                         {/* CM Routes */}
                         <Route path="/cm" element={<CMDashboard />} />
