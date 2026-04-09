@@ -42,6 +42,7 @@ interface AssessmentLifecycleStagesProps {
     messageSummaries: Record<string, { count: number }>;
     setActiveThread: (thread: { questionId: string; questionText: string } | null) => void;
     hasRole: (role: string) => boolean;
+    existingFindingRisks?: Record<string, any>;
 }
 
 export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps> = ({
@@ -67,7 +68,8 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
     isCompleted,
     messageSummaries,
     setActiveThread,
-    hasRole
+    hasRole,
+    existingFindingRisks = {}
 }) => {
     // Determine the "Current" stage to auto-expand
     const getInitialExpandedStage = () => {
@@ -230,6 +232,7 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                     messageSummaries={messageSummaries}
                                     setActiveThread={setActiveThread}
                                     hasRole={hasRole}
+                                    existingFindingRisks={existingFindingRisks}
                                 />
 
                                 {isEditable && assessment.status !== 'Completed' && (
@@ -283,6 +286,7 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                         messageSummaries={messageSummaries}
                                         setActiveThread={setActiveThread}
                                         hasRole={hasRole}
+                                        existingFindingRisks={existingFindingRisks}
                                     />
                                 ) : (
                                     <div>
@@ -323,6 +327,7 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                             messageSummaries={messageSummaries}
                                             setActiveThread={setActiveThread}
                                             hasRole={hasRole}
+                                            existingFindingRisks={existingFindingRisks}
                                         />
 
                                         {isAssessorReview && (
@@ -429,8 +434,12 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                 </div>
                                 {isAdminReview && (
                                     <div className="flex gap-2 justify-end">
-                                        <Button variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleApproval('Rejected')}>Reject</Button>
-                                        <Button className="bg-green-600 hover:bg-green-700" onClick={() => handleApproval('Approved')}>Approve</Button>
+                                        <Button 
+                                            onClick={() => onAction('open_approval_modal')} 
+                                            className="bg-primary hover:bg-primary/90"
+                                        >
+                                            <Shield className="mr-2 h-4 w-4" /> Review & Approve
+                                        </Button>
                                     </div>
                                 )}
                             </div>

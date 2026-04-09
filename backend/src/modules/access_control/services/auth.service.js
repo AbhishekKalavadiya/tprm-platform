@@ -101,6 +101,10 @@ class AuthService {
         
         if (!isMatch) return null;
 
+        // Update last login timestamp
+        user.lastLogin = new Date();
+        await user.save({ validateModifiedOnly: true });
+
         const token = this.generateToken(user, tenant);
         return { user, tenant, token };
     }

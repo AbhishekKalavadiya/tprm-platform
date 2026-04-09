@@ -155,6 +155,71 @@ router.get('/vendor/:vendorId/findings', RequirePermission('assessments_view'), 
 });
 
 /**
+ * POST /api/assessments/:id/promote-findings
+ * Manually re-run finding-to-risk promotion for an assessment. Useful for
+ * historical assessments that were approved before the auto-promotion
+ * feature shipped, or to reprocess after fixing data. Idempotent — the
+ * dedupe logic guarantees no duplicates against already-open risks.
+ */
+router.post('/:id/promote-findings', RequirePermission('approve_risks'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const assessment = await service.Assessment.findById(req.params.id).populate('vendorId');
+        if (!assessment) return res.status(404).json({ success: false, message: 'Assessment not found' });
+
+        // Diagnostic summary before promotion so the caller can see exactly what the service saw
+        const flagged = (assessment.responses || []).filter(r => r.status === 'Flagged' && r.severity);
+        const flaggedWithoutSeverity = (assessment.responses || []).filter(r => r.status === 'Flagged' && !r.severity);
+        const withSeverityNotFlagged = (assessment.responses || []).filter(r => r.severity && r.status !== 'Flagged');
+
+        const FindingPromotionService = require('../../risks/services/findingPromotion.service');
+        const promoter = new FindingPromotionService(req.db);
+        const result = await promoter.promoteAssessmentFindings(assessment, req.user._id);
+
+        res.status(200).json({
+            success: true,
+            message: `Promotion complete: ${result.created.length} created, ${result.skipped.length} skipped`,
+            data: {
+                ...result,
+                diagnostics: {
+                    assessmentStatus: assessment.status,
+                    totalResponses: (assessment.responses || []).length,
+                    flaggedWithSeverity: flagged.length,
+                    flaggedButNoSeverity: flaggedWithoutSeverity.length,
+                    severityButNotFlagged: withSeverityNotFlagged.length
+                }
+            }
+        });
+    } catch (error) {
+        console.error('[Assessment Routes] POST promote-findings error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * GET /api/assessments/:id/existing-finding-risks
+ * Returns a map of { questionId: {riskId, _id, title, riskLevel, currentStatus} }
+ * for every question on this assessment's vendor that already has an OPEN risk.
+ * Used by the assessor review UI to block re-flagging the same finding.
+ */
+router.get('/:id/existing-finding-risks', RequirePermission('assessments_view'), async (req, res) => {
+    try {
+        const service = new AssessmentService(req.db);
+        const assessment = await service.Assessment.findById(req.params.id).select('vendorId responses questionnaireId');
+        if (!assessment) return res.status(404).json({ success: false, message: 'Assessment not found' });
+
+        const FindingPromotionService = require('../../risks/services/findingPromotion.service');
+        const promoter = new FindingPromotionService(req.db);
+        const map = await promoter.getOpenRisksByQuestion(assessment.vendorId);
+
+        res.status(200).json({ success: true, data: { existingRisks: map } });
+    } catch (error) {
+        console.error('[Assessment Routes] GET existing-finding-risks error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
  * GET /api/assessments/:id
  */
 router.get('/:id', RequirePermission('assessments_view'), async (req, res) => {

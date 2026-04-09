@@ -393,13 +393,24 @@ class AssessmentService {
             for (const questionId of allQuestionIds) {
                 const respIndex = assessment.responses.findIndex(r => r.questionId === questionId);
                 if (respIndex > -1) {
-                    if (flags[questionId]) assessment.responses[respIndex].status = 'Flagged';
+                    // Persist severity + status. Without writing severity here the final
+                    // submit would wipe the assessor's Critical/High/Low classification
+                    // and the findings API would default every finding to "Medium".
+                    const severity = flags[questionId] || null;
+                    assessment.responses[respIndex].severity = severity;
+                    assessment.responses[respIndex].status = severity ? 'Flagged' : assessment.responses[respIndex].status;
                     if (comments[questionId]) {
                         if (!assessment.responses[respIndex].internalComments) assessment.responses[respIndex].internalComments = [];
-                        assessment.responses[respIndex].internalComments.push({ userId, comment: comments[questionId], createdAt: new Date() });
+                        const lastComment = assessment.responses[respIndex].internalComments.length > 0
+                            ? assessment.responses[respIndex].internalComments[assessment.responses[respIndex].internalComments.length - 1].comment
+                            : null;
+                        if (comments[questionId] !== lastComment) {
+                            assessment.responses[respIndex].internalComments.push({ userId, comment: comments[questionId], createdAt: new Date() });
+                        }
                     }
                 }
             }
+            assessment.markModified('responses');
         }
 
         // Calculate Assessment Score (Overall Score)
@@ -757,7 +768,30 @@ class AssessmentService {
             // Don't block the API response
         }
 
-        return assessment;
+        // =====================================================================
+        // AUTO-PROMOTE FLAGGED FINDINGS INTO THE RISK REGISTER
+        // =====================================================================
+        // On a positive approval decision, convert every flagged response into
+        // a Risk entry so the admin/risk manager doesn't have to retype them.
+        // Dedupe against already-open risks on the same vendor handles the
+        // reassessment case.
+        let promotionResult = { created: [], skipped: [] };
+        if (['Approved', 'Approved with Conditions'].includes(decision)) {
+            try {
+                const FindingPromotionService = require('../../risks/services/findingPromotion.service');
+                const promoter = new FindingPromotionService(this.db);
+                promotionResult = await promoter.promoteAssessmentFindings(assessment, userId);
+                console.log(`[AssessmentService] Finding promotion: ${promotionResult.created.length} created, ${promotionResult.skipped.length} skipped`);
+            } catch (promoErr) {
+                console.error('[AssessmentService] Finding promotion failed:', promoErr.message);
+                // Do not block approval — the assessment itself was approved successfully
+            }
+        }
+
+        // Attach promotion metadata to the returned doc so the route/UI can surface it
+        const result = assessment.toObject ? assessment.toObject() : assessment;
+        result.promotedFindings = promotionResult;
+        return result;
     }
 
     /**

@@ -244,7 +244,10 @@ router.post('/:id/onboarding', async (req, res) => {
     try {
         const VendorService = require('../services/vendor.service');
         const service = new VendorService(req.db);
-        const vendor = await service.getById(req.params.id);
+        // NOTE: service.getById() runs results through _enrichWithInherentRisk()
+        // which calls .toObject(), so it returns a plain POJO. We need a real
+        // Mongoose document here because we mutate + save below.
+        const vendor = await service.Vendor.findById(req.params.id);
 
         if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
 
@@ -336,7 +339,9 @@ router.post('/:id/reassess', RequirePermission('vendors_manage'), async (req, re
         // Schedule for a future date (just set the date, cron will trigger it)
         const VendorService = require('../services/vendor.service');
         const service = new VendorService(req.db);
-        const vendor = await service.getById(req.params.id);
+        // Load a real Mongoose doc — service.getById returns a POJO via
+        // _enrichWithInherentRisk().toObject() and has no .save().
+        const vendor = await service.Vendor.findById(req.params.id);
 
         if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
 

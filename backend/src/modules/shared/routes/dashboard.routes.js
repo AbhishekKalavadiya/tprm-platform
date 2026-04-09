@@ -343,16 +343,20 @@ router.get('/', async (req, res) => {
             const totalAssessments = await Assessment.countDocuments({});
             const pendingReviews = await Assessment.countDocuments({ status: { $in: ['Submitted', 'Under Review', 'Pending Approval'] } });
 
+            // Assessments waiting for assessor attention. Include both 'Submitted' and
+            // 'Under Review' globally: the detail page auto-transitions Submitted → Under
+            // Review on first open and stamps reviewedBy, so filtering Under Review by
+            // reviewedBy would hide assessments first opened by another assessor/admin.
             const myPendingTasks = await Assessment.find({
                 $or: [
                     { assignedTo: req.user._id, status: { $in: ['Sent', 'In Progress'] } },
-                    { reviewedBy: req.user._id, status: 'Under Review' }, // If explicitly assigned for review
-                    { status: 'Submitted' } // Assessments waiting for an assessor to pick up and review
+                    { status: { $in: ['Submitted', 'Under Review'] } }
                 ]
             })
                 .populate('vendorId', 'name')
                 .populate('questionnaireId', 'title')
-                .limit(10);
+                .sort({ dueDate: 1 })
+                .limit(20);
 
             // Vendors by Risk
             const vendorsByRisk = await Vendor.aggregate([
@@ -372,8 +376,7 @@ router.get('/', async (req, res) => {
             const myPendingCount = await Assessment.countDocuments({
                 $or: [
                     { assignedTo: req.user._id, status: { $in: ['Sent', 'In Progress'] } },
-                    { reviewedBy: req.user._id, status: 'Under Review' },
-                    { status: 'Submitted' }
+                    { status: { $in: ['Submitted', 'Under Review'] } }
                 ]
             });
 

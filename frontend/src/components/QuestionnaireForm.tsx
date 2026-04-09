@@ -8,10 +8,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Checkbox } from './ui/checkbox';
 import { Label } from './ui/label';
 import { Card, CardContent } from './ui/card';
-import { MessageCircle, File as FileIcon, X, AlertCircle, Save } from 'lucide-react';
+import { MessageCircle, File as FileIcon, X, AlertCircle, Save, ShieldAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Questionnaire } from '../types';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+
+export interface ExistingFindingRisk {
+    _id: string;
+    riskId: string;
+    title: string;
+    riskLevel: string;
+    currentStatus: string;
+}
 
 interface QuestionnaireFormProps {
     questionnaire: Questionnaire | null;
@@ -32,6 +41,13 @@ interface QuestionnaireFormProps {
     messageSummaries: Record<string, { count: number }>;
     setActiveThread: (thread: { questionId: string; questionText: string } | null) => void;
     hasRole: (role: string) => boolean;
+    /**
+     * Map of questionId → existing open Risk for this vendor. When set, the
+     * severity buttons for that question are locked and a link to the
+     * existing risk is shown instead, so assessors cannot raise the same
+     * finding twice during a reassessment.
+     */
+    existingFindingRisks?: Record<string, ExistingFindingRisk>;
 }
 
 export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
@@ -52,7 +68,8 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
     isCompleted,
     messageSummaries,
     setActiveThread,
-    hasRole
+    hasRole,
+    existingFindingRisks = {}
 }) => {
     const { showToast } = useToast();
 
@@ -296,44 +313,84 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
                                         {(isAssessorReview || ((isCompleted || isAdminReview || !hasRole('Vendor')) && (responseFlags[q.questionId] || responseComments[q.questionId]))) && (
                                             <div className={cn("text-xs p-3 rounded border", isAssessorReview ? "bg-white border-dashed" : "bg-yellow-50 border-yellow-200")}>
                                                 {isAssessorReview ? (
-                                                    <div className="space-y-2">
-                                                        <div className="flex items-center justify-between">
-                                                            <span className="font-semibold text-muted-foreground">Assessor Review</span>
-                                                            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                                                                <span className="text-[10px] text-muted-foreground mr-1 uppercase font-semibold">Mark:</span>
-                                                                {[
-                                                                    { id: 'Critical', label: 'C', color: 'bg-red-500 hover:bg-red-600', active: 'bg-red-600 text-white ring-2 ring-red-200 ring-offset-1', inactive: 'bg-red-50 text-red-700 border-red-200' },
-                                                                    { id: 'High', label: 'H', color: 'bg-orange-500 hover:bg-orange-600', active: 'bg-orange-600 text-white ring-2 ring-orange-200 ring-offset-1', inactive: 'bg-orange-50 text-orange-700 border-orange-200' },
-                                                                    { id: 'Medium', label: 'M', color: 'bg-yellow-500 hover:bg-yellow-600', active: 'bg-yellow-600 text-white ring-2 ring-yellow-200 ring-offset-1', inactive: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
-                                                                    { id: 'Low', label: 'L', color: 'bg-green-500 hover:bg-green-600', active: 'bg-green-600 text-white ring-2 ring-green-200 ring-offset-1', inactive: 'bg-green-50 text-green-700 border-green-200' }
-                                                                ].map((sev) => (
-                                                                    <button
-                                                                        key={sev.id}
-                                                                        type="button"
-                                                                        onClick={() => setResponseFlags({ ...responseFlags, [q.questionId]: responseFlags[q.questionId] === sev.id ? null : sev.id })}
-                                                                        title={`Mark as ${sev.id}`}
-                                                                        className={cn(
-                                                                            "flex items-center justify-center w-6 h-6 rounded-md text-[10px] font-bold border transition-all",
-                                                                            responseFlags[q.questionId] === sev.id ? sev.active : sev.inactive
-                                                                        )}
-                                                                    >
-                                                                        {sev.label}
-                                                                    </button>
-                                                                ))}
+                                                    (() => {
+                                                        const lockedRisk = existingFindingRisks[q.questionId];
+                                                        if (lockedRisk) {
+                                                            // This question already has an open risk on the vendor — block re-flagging
+                                                            return (
+                                                                <div className="space-y-2">
+                                                                    <div className="flex items-center justify-between gap-2">
+                                                                        <span className="font-semibold text-muted-foreground">Assessor Review</span>
+                                                                        <div className="flex items-center gap-2">
+                                                                            <Badge
+                                                                                variant="outline"
+                                                                                className={cn(
+                                                                                    "text-[10px] h-5 px-2 border",
+                                                                                    lockedRisk.riskLevel === 'Critical' ? "bg-red-50 text-red-700 border-red-200" :
+                                                                                        lockedRisk.riskLevel === 'High' ? "bg-orange-50 text-orange-700 border-orange-200" :
+                                                                                            lockedRisk.riskLevel === 'Medium' ? "bg-yellow-50 text-yellow-700 border-yellow-200" :
+                                                                                                "bg-green-50 text-green-700 border-green-200"
+                                                                                )}
+                                                                            >
+                                                                                <ShieldAlert className="h-3 w-3 mr-1" />
+                                                                                {lockedRisk.riskLevel}
+                                                                            </Badge>
+                                                                            <Link
+                                                                                to={`/risks/${lockedRisk._id}`}
+                                                                                className="text-[11px] font-semibold text-primary underline hover:no-underline"
+                                                                                title={lockedRisk.title}
+                                                                            >
+                                                                                {lockedRisk.riskId}
+                                                                            </Link>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="text-[11px] text-muted-foreground italic bg-muted/40 border border-dashed rounded px-2 py-1.5">
+                                                                        This finding was already raised as a risk in a previous assessment ({lockedRisk.currentStatus}). It cannot be re-flagged until the existing risk is closed.
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        }
+                                                        return (
+                                                            <div className="space-y-2">
+                                                                <div className="flex items-center justify-between">
+                                                                    <span className="font-semibold text-muted-foreground">Assessor Review</span>
+                                                                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                                                        <span className="text-[10px] text-muted-foreground mr-1 uppercase font-semibold">Mark:</span>
+                                                                        {[
+                                                                            { id: 'Critical', label: 'C', color: 'bg-red-500 hover:bg-red-600', active: 'bg-red-600 text-white ring-2 ring-red-200 ring-offset-1', inactive: 'bg-red-50 text-red-700 border-red-200' },
+                                                                            { id: 'High', label: 'H', color: 'bg-orange-500 hover:bg-orange-600', active: 'bg-orange-600 text-white ring-2 ring-orange-200 ring-offset-1', inactive: 'bg-orange-50 text-orange-700 border-orange-200' },
+                                                                            { id: 'Medium', label: 'M', color: 'bg-yellow-500 hover:bg-yellow-600', active: 'bg-yellow-600 text-white ring-2 ring-yellow-200 ring-offset-1', inactive: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
+                                                                            { id: 'Low', label: 'L', color: 'bg-green-500 hover:bg-green-600', active: 'bg-green-600 text-white ring-2 ring-green-200 ring-offset-1', inactive: 'bg-green-50 text-green-700 border-green-200' }
+                                                                        ].map((sev) => (
+                                                                            <button
+                                                                                key={sev.id}
+                                                                                type="button"
+                                                                                onClick={() => setResponseFlags({ ...responseFlags, [q.questionId]: responseFlags[q.questionId] === sev.id ? null : sev.id })}
+                                                                                title={`Mark as ${sev.id}`}
+                                                                                className={cn(
+                                                                                    "flex items-center justify-center w-6 h-6 rounded-md text-[10px] font-bold border transition-all",
+                                                                                    responseFlags[q.questionId] === sev.id ? sev.active : sev.inactive
+                                                                                )}
+                                                                            >
+                                                                                {sev.label}
+                                                                            </button>
+                                                                        ))}
+                                                                    </div>
+                                                                </div>
+                                                                <div className="flex gap-2">
+                                                                    <Input
+                                                                        className="h-7 text-xs"
+                                                                        placeholder="Assessor note/finding details..."
+                                                                        value={responseComments[q.questionId] || ''}
+                                                                        onChange={(e) => setResponseComments({ ...responseComments, [q.questionId]: e.target.value })}
+                                                                    />
+                                                                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => {/* Save Single Logic */ }}>
+                                                                        <Save className="h-3 w-3" />
+                                                                    </Button>
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                        <div className="flex gap-2">
-                                                            <Input
-                                                                className="h-7 text-xs"
-                                                                placeholder="Assessor note/finding details..."
-                                                                value={responseComments[q.questionId] || ''}
-                                                                onChange={(e) => setResponseComments({ ...responseComments, [q.questionId]: e.target.value })}
-                                                            />
-                                                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => {/* Save Single Logic */ }}>
-                                                                <Save className="h-3 w-3" />
-                                                            </Button>
-                                                        </div>
-                                                    </div>
+                                                        );
+                                                    })()
                                                 ) : (
                                                     <div className="space-y-1">
                                                         <div className="flex items-center gap-2 cursor-help" title="Assessor Finding">

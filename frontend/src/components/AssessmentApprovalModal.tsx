@@ -137,6 +137,18 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
 
     if (!assessment) return null;
 
+    // Calculate response flags directly from assessment responses
+    const responseFlagsCounts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+    if (assessment.responses) {
+        assessment.responses.forEach((r: any) => {
+            if (r.severity && responseFlagsCounts[r.severity as keyof typeof responseFlagsCounts] !== undefined) {
+                responseFlagsCounts[r.severity as keyof typeof responseFlagsCounts]++;
+            } else if (r.status === 'Flagged') {
+                responseFlagsCounts.Medium++;
+            }
+        });
+    }
+
     // Vendor Name safe access
     const vendorName = assessment.vendorId && typeof assessment.vendorId === 'object'
         ? (assessment.vendorId as any).name
@@ -155,7 +167,7 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                     </DialogDescription>
                 </DialogHeader>
 
-                <ScrollArea className="flex-1 px-6 py-2">
+                <div className="flex-1 overflow-y-auto px-6 py-2">
                     <div className="grid gap-6">
                         {/* 1. Assessment Summary */}
                         <div className="bg-slate-50 p-4 rounded-lg border">
@@ -180,19 +192,19 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                                     <div className="flex items-center gap-2">
                                         <span className={cn(
                                             "text-lg font-bold",
-                                            (assessment.riskScore || 0) >= 80 ? "text-green-600" :
-                                            (assessment.riskScore || 0) >= 60 ? "text-yellow-600" : "text-red-600"
+                                            (assessment.riskScore ?? assessment.score ?? 0) >= 80 ? "text-green-600" :
+                                            (assessment.riskScore ?? assessment.score ?? 0) >= 60 ? "text-yellow-600" : "text-red-600"
                                         )}>
-                                            {assessment.riskScore ?? '0'}%
+                                            {assessment.riskScore ?? assessment.score ?? '0'}%
                                         </span>
                                         <div className="flex-1 max-w-[100px] h-2 bg-slate-200 rounded-full overflow-hidden">
                                             <div 
                                                 className={cn(
                                                     "h-full transition-all",
-                                                    (assessment.riskScore || 0) >= 80 ? "bg-green-500" :
-                                                    (assessment.riskScore || 0) >= 60 ? "bg-yellow-500" : "bg-red-500"
+                                                    (assessment.riskScore ?? assessment.score ?? 0) >= 80 ? "bg-green-500" :
+                                                    (assessment.riskScore ?? assessment.score ?? 0) >= 60 ? "bg-yellow-500" : "bg-red-500"
                                                 )}
-                                                style={{ width: `${assessment.riskScore || 0}%` }}
+                                                style={{ width: `${assessment.riskScore ?? assessment.score ?? 0}%` }}
                                             />
                                         </div>
                                     </div>
@@ -212,16 +224,22 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                                     <div className="p-4 border rounded-lg bg-white">
                                         <p className="text-sm font-medium mb-3 text-muted-foreground">Risk Severity Breakdown</p>
                                         <div className="grid grid-cols-2 gap-2">
-                                            {getRiskBadge('Critical', riskStats.byLevel?.Critical || 0)}
-                                            {getRiskBadge('High', riskStats.byLevel?.High || 0)}
-                                            {getRiskBadge('Medium', riskStats.byLevel?.Medium || 0)}
-                                            {getRiskBadge('Low', riskStats.byLevel?.Low || 0)}
+                                            {/*
+                                             * Count flagged findings in this assessment only.
+                                             * Do NOT add riskStats.byLevel — with auto-promotion
+                                             * of findings to risks, the same item is counted on
+                                             * both sides and the breakdown double-reports.
+                                             */}
+                                            {getRiskBadge('Critical', responseFlagsCounts.Critical)}
+                                            {getRiskBadge('High', responseFlagsCounts.High)}
+                                            {getRiskBadge('Medium', responseFlagsCounts.Medium)}
+                                            {getRiskBadge('Low', responseFlagsCounts.Low)}
                                         </div>
                                     </div>
                                     <div className="p-4 border rounded-lg bg-white">
                                         <div className="flex items-center justify-between mb-3 ">
                                             <p className="text-sm font-medium text-muted-foreground">Internal Findings</p>
-                                            <Badge variant="secondary" className="bg-slate-100 text-slate-700">{riskStats.questionnaireFlags || 0} Flags</Badge>
+                                            <Badge variant="secondary" className="bg-slate-100 text-slate-700">{riskStats.questionnaireFlags || Object.values(responseFlagsCounts).reduce((a, b) => a + b, 0)} Flags</Badge>
                                         </div>
                                         <div className="space-y-2">
                                             <div className="flex justify-between text-sm">
@@ -233,10 +251,10 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                                                 <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">{riskStats.byStatus?.['In Remediation'] || 0}</Badge>
                                             </div>
                                             {/* Warning if draft/pending risks or flags exist */}
-                                            {(riskStats.pendingApproval > 0 || riskStats.questionnaireFlags > 0) && (
+                                            {((riskStats.pendingApproval || 0) > 0 || (riskStats.questionnaireFlags || Object.values(responseFlagsCounts).reduce((a, b) => a + b, 0)) > 0) && (
                                                 <div className="mt-3 p-2 bg-yellow-50 text-yellow-800 text-[10px] leading-tight rounded border border-yellow-100 flex items-start gap-2">
                                                     <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
-                                                    <span>Found {riskStats.questionnaireFlags} flagged concern(s) in the questionnaire.</span>
+                                                    <span>Found {riskStats.questionnaireFlags || Object.values(responseFlagsCounts).reduce((a, b) => a + b, 0)} flagged concern(s) in the questionnaire.</span>
                                                 </div>
                                             )}
                                         </div>
@@ -368,7 +386,7 @@ export const AssessmentApprovalModal: React.FC<AssessmentApprovalModalProps> = (
                             )}
                         </div>
                     </div>
-                </ScrollArea>
+                </div>
 
                 <DialogFooter className="p-6 pt-2 border-t mt-4 flex justify-between sm:justify-between items-center bg-slate-50/50">
                     <Button variant="ghost" onClick={onClose}>Cancel</Button>

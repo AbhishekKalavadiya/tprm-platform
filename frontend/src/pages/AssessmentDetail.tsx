@@ -88,8 +88,25 @@ const AssessmentDetail: React.FC = () => {
     const [activeThread, setActiveThread] = useState<{ questionId: string; questionText: string } | null>(null);
     const [messageSummaries, setMessageSummaries] = useState<Record<string, { count: number }>>({});
 
+    // Existing open risks indexed by questionId (blocks re-flagging during reassessment)
+    const [existingFindingRisks, setExistingFindingRisks] = useState<Record<string, any>>({});
+
     useEffect(() => {
         if (id) fetchMessageSummaries();
+    }, [id]);
+
+    // Load map of already-open risks keyed by questionId so the assessor
+    // review UI can lock questions that were already raised as risks
+    // (e.g., during a reassessment of the same vendor).
+    useEffect(() => {
+        if (!id) return;
+        api.get(`/assessments/${id}/existing-finding-risks`)
+            .then(res => {
+                if (res.data?.success) {
+                    setExistingFindingRisks(res.data.data?.existingRisks || {});
+                }
+            })
+            .catch(() => { /* non-fatal */ });
     }, [id]);
 
     // Auto-trigger start-review when assessor/admin opens a Submitted assessment
@@ -326,8 +343,20 @@ const AssessmentDetail: React.FC = () => {
     const handleFinalDecision = async (decision: 'Approved' | 'Approved with Conditions' | 'Rejected', notes: string, reassessmentDate?: string | null) => {
         try {
             setSaving(true);
-            await api.put(`/assessments/${id}/approve-decision`, { decision, notes, reassessment_date: reassessmentDate || null });
-            showToast(`Assessment marked as ${decision}`, 'success');
+            const resp = await api.put(`/assessments/${id}/approve-decision`, { decision, notes, reassessment_date: reassessmentDate || null });
+
+            // Surface auto-promoted findings → risks so the user knows where the new entries came from.
+            const promoted = resp.data?.data?.promotedFindings;
+            if (promoted && (promoted.created?.length || promoted.skipped?.length)) {
+                const createdCount = promoted.created?.length || 0;
+                const skippedCount = promoted.skipped?.length || 0;
+                let msg = `Assessment marked as ${decision}`;
+                if (createdCount > 0) msg += ` — ${createdCount} finding${createdCount === 1 ? '' : 's'} added to Risk Register`;
+                if (skippedCount > 0) msg += ` (${skippedCount} already raised)`;
+                showToast(msg, 'success');
+            } else {
+                showToast(`Assessment marked as ${decision}`, 'success');
+            }
 
             // Refresh data
             const res = await api.get(`/assessments/${id}`);
@@ -791,6 +820,7 @@ const AssessmentDetail: React.FC = () => {
                                 hasRole={(role) => !!hasRole(role)}
                                 risks={risks}
                                 onAction={handleLifecycleAction}
+                                existingFindingRisks={existingFindingRisks}
                             />
                         </div>
 
