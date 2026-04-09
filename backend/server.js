@@ -268,6 +268,12 @@ if (!process.env.VERCEL) {
         console.warn('⚠️ Assessment Reminder Service initialization skipped:', err.message);
     }
 
+    try {
+        require('./src/modules/risks/jobs/remediationSLACheck').start();
+    } catch (err) {
+        console.warn('⚠️ Remediation SLA cron initialization skipped:', err.message);
+    }
+
     // Reassessment Cron
     try {
         const startReassessmentCron = require('./src/modules/assessments/services/reassessmentCron');
