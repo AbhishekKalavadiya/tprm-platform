@@ -213,6 +213,8 @@ app.use('/api/assessment-messages', require('./src/modules/assessments/routes/me
 // Risk Management Module
 app.use('/api/risks', require('./src/modules/risks/routes/risk.routes'));
 app.use('/api/risk-config', require('./src/modules/risks/routes/riskConfig.routes'));
+app.use('/api/admin/remediation-sla', require('./src/modules/risks/routes/slaConfig.routes'));
+app.use('/api/remediation-templates', require('./src/modules/risks/routes/remediationTemplate.routes'));
 
 // =============================================================================
 // Error Handling Middleware
