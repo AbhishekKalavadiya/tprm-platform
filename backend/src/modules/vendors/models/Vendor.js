@@ -17,6 +17,7 @@ const VendorSchema = new mongoose.Schema({
     contactEmail: { type: String, required: [true, 'Contact email is required'], lowercase: true, trim: true },
     contactPhone: { type: String, trim: true },
     website: { type: String, trim: true },
+    aliases: [{ type: String, trim: true }], // Known alternate names (brand, legal entity, subsidiary) for LLM sanitization deny list
     address: { street: String, city: String, state: String, country: String, zipCode: String },
     industry: { type: String, enum: ['IT Services', 'Cloud Provider', 'SaaS', 'Consulting', 'Financial Services', 'Healthcare', 'Manufacturing', 'Marketing', 'Legal', 'HR Services', 'Other'], default: 'Other' },
     servicesProvided: [{ type: String, trim: true }],

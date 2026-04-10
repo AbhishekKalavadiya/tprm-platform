@@ -23,6 +23,32 @@ const ResponseSchema = new mongoose.Schema({
     status: { type: String, enum: ['Pending', 'Answered', 'Needs Clarification', 'Accepted', 'Flagged'], default: 'Pending' },
     severity: { type: String, enum: ['Critical', 'High', 'Medium', 'Low'], default: null }, // Assessor classification
     score: { type: Number, default: null },
+    // LLM Validation suggestion (populated by llm_validation module)
+    llmSuggestion: {
+        jobId: { type: mongoose.Schema.Types.ObjectId, default: null },
+        findingType: {
+            type: String,
+            enum: ['contradiction', 'evidence_insufficient', 'control_missing', 'none'],
+            default: null
+        },
+        severity: {
+            type: String,
+            enum: ['Critical', 'High', 'Medium', 'Low', 'None'],
+            default: null
+        },
+        description: { type: String, default: null },
+        evidenceQuote: { type: String, default: null },
+        controlsMapped: [{ type: String }],
+        status: {
+            type: String,
+            enum: ['pending', 'accepted', 'dismissed'],
+            default: 'pending'
+        },
+        dismissedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        dismissedReason: { type: String, default: null },
+        acceptedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        createdAt: { type: Date, default: null }
+    },
     updatedAt: { type: Date, default: Date.now }
 }, { _id: true });
 
