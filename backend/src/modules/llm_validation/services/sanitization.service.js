@@ -44,8 +44,14 @@ class SanitizationService {
         // Pre-clean: fix common PDF encoding artifacts (mojibake)
         const cleanedText = this._cleanPdfText(text);
 
-        // Pass A — deny-list
-        const a = this._passA_denyList(cleanedText, vendor);
+        // Pass A0 — Auto-extract report subject company from document text
+        const reportSubjects = this._extractReportSubject(cleanedText);
+        if (reportSubjects.length > 0) {
+            console.log(`[Sanitization] Auto-detected report subject(s): ${reportSubjects.map(s => s.value).join(', ')}`);
+        }
+
+        // Pass A — deny-list (includes vendor info + auto-extracted report subjects)
+        const a = this._passA_denyList(cleanedText, vendor, reportSubjects);
         allMetadata.push(...a.metadata);
 
         // Pass B — regex PII
@@ -76,8 +82,8 @@ class SanitizationService {
     // Pass A — Known deny-list masking
     // =========================================================================
 
-    _passA_denyList(text, vendor) {
-        const terms = this._buildDenyList(vendor);
+    _passA_denyList(text, vendor, reportSubjects = []) {
+        const terms = this._buildDenyList(vendor, reportSubjects);
         let out = text;
         const metadata = [];
 
@@ -100,7 +106,7 @@ class SanitizationService {
         return { text: out, metadata };
     }
 
-    _buildDenyList(vendor) {
+    _buildDenyList(vendor, reportSubjects = []) {
         const terms = [];
         if (vendor.name) {
             terms.push({ value: vendor.name, placeholder: '[VENDOR_NAME]', type: 'VENDOR_NAME' });
@@ -118,6 +124,12 @@ class SanitizationService {
                 if (alias) terms.push({ value: alias, placeholder: '[VENDOR_NAME]', type: 'VENDOR_NAME' });
             }
         }
+
+        // Add auto-extracted report subject company names
+        for (const subject of reportSubjects) {
+            terms.push(subject);
+        }
+
         if (vendor.contactName) {
             terms.push({ value: vendor.contactName, placeholder: '[CONTACT]', type: 'PERSON' });
         }
@@ -211,17 +223,25 @@ class SanitizationService {
             const persons = (result.persons || []).filter(e => e && e.trim() && !placeholderRe.test(e.trim()));
 
             for (const org of orgs) {
-                const escaped = org.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                const re = new RegExp(`\\b${escaped}\\b`, 'gi');
-                const positions = [];
-                let match;
-                const temp = out;
-                while ((match = re.exec(temp)) !== null) positions.push(match.index);
-                if (positions.length > 0) {
-                    orgCount++;
-                    const placeholder = `[ORG_${orgCount}]`;
-                    out = out.replace(re, placeholder);
-                    metadata.push({ type: 'ORG', placeholder, source: 'gemini_ner', positions });
+                orgCount++;
+                const placeholder = `[ORG_${orgCount}]`;
+
+                // Build variations: "Amazon Web Services" → also match
+                // "Amazon Web Services, Inc.", "Amazon Web Services System", "AWS"
+                const variations = this._buildOrgVariations(org);
+
+                for (const variant of variations) {
+                    if (variant.length < 2) continue;
+                    const escaped = variant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+                    const positions = [];
+                    let match;
+                    const temp = out;
+                    while ((match = re.exec(temp)) !== null) positions.push(match.index);
+                    if (positions.length > 0) {
+                        out = out.replace(re, placeholder);
+                        metadata.push({ type: 'ORG', placeholder, source: 'gemini_ner', positions });
+                    }
                 }
             }
 
@@ -408,6 +428,126 @@ class SanitizationService {
         out = out.replace(/\n{3,}/g, '\n\n');
 
         return out.trim();
+    }
+
+    // =========================================================================
+    // Auto-extract SOC report subject company
+    // =========================================================================
+
+    /**
+     * Scan the first portion of the document for SOC report subject patterns.
+     * SOC reports always name the subject company in their title/intro, e.g.:
+     *   - "Report on the Amazon Web Services System"
+     *   - "management of Amazon Web Services, Inc."
+     *   - "controls over the Google Cloud Platform System"
+     *
+     * Returns an array of deny-list entries to feed into _buildDenyList.
+     */
+    _extractReportSubject(text) {
+        // Only scan the first ~3000 chars (title page + intro)
+        const header = text.substring(0, 3000);
+        const subjects = new Set();
+
+        // Pattern 1: "Report on the X System"
+        const p1 = /Report\s+on\s+the\s+(.+?)\s+System/gi;
+        let m;
+        while ((m = p1.exec(header)) !== null) {
+            const name = m[1].trim();
+            if (name.length >= 3 && name.length <= 80) subjects.add(name);
+        }
+
+        // Pattern 2: "management of X, Inc." or "management of X"
+        const p2 = /management\s+of\s+([A-Z][A-Za-z\s]+(?:,\s*Inc\.?|,\s*LLC\.?|,\s*Corp\.?|,\s*Ltd\.?)?)/gi;
+        while ((m = p2.exec(header)) !== null) {
+            let name = m[1].trim().replace(/,?\s*$/, '');
+            if (name.length >= 3 && name.length <= 80) subjects.add(name);
+        }
+
+        // Pattern 3: "Controls Over the X System" or "controls over the X"
+        const p3 = /Controls?\s+Over\s+the\s+(.+?)\s+System/gi;
+        while ((m = p3.exec(header)) !== null) {
+            const name = m[1].trim();
+            if (name.length >= 3 && name.length <= 80) subjects.add(name);
+        }
+
+        // Pattern 4: "SOC [123] Report.*for X" (common in SOC report titles)
+        const p4 = /SOC\s*[123]\s*(?:Type\s*(?:I|II|1|2))?\s*Report\s+(?:for|on)\s+(.+?)(?:\s*-|\s*\n|\s*For\s+the)/gi;
+        while ((m = p4.exec(header)) !== null) {
+            const name = m[1].trim();
+            if (name.length >= 3 && name.length <= 80) subjects.add(name);
+        }
+
+        // Build deny-list entries with variations for each subject
+        const result = [];
+        for (const subjectName of subjects) {
+            const variations = this._buildOrgVariations(subjectName);
+            for (const v of variations) {
+                if (v.length >= 2) {
+                    result.push({
+                        value: v,
+                        placeholder: '[REPORT_SUBJECT]',
+                        type: 'REPORT_SUBJECT'
+                    });
+                }
+            }
+        }
+
+        return result;
+    }
+
+    // =========================================================================
+    // Build org-name variations for fuzzy matching
+    // =========================================================================
+
+    /**
+     * Given an org name like "Amazon Web Services", produce variations:
+     *   - "Amazon Web Services"          (original)
+     *   - "Amazon Web Services, Inc."    (with common suffixes)
+     *   - "Amazon Web Services, Inc"     (without trailing dot)
+     *   - "Amazon Web Services System"   (SOC report pattern)
+     *   - "AWS"                          (acronym for multi-word names)
+     *   - Base name without suffix       (e.g. strip ", Inc." from input)
+     */
+    _buildOrgVariations(orgName) {
+        if (!orgName || orgName.length < 2) return [orgName];
+
+        const trimmed = orgName.trim();
+        const variations = new Set();
+        variations.add(trimmed);
+
+        // Common legal suffixes to add/remove
+        const suffixes = [
+            ', Inc.', ', Inc', ', LLC', ', LLC.', ', Corp.', ', Corp',
+            ', Ltd.', ', Ltd', ', L.P.', ' Inc.', ' Inc', ' LLC', ' Corp.'
+        ];
+
+        // Strip existing suffix to get the base name
+        let baseName = trimmed;
+        for (const suffix of suffixes) {
+            if (trimmed.toLowerCase().endsWith(suffix.toLowerCase())) {
+                baseName = trimmed.substring(0, trimmed.length - suffix.length).trim();
+                break;
+            }
+        }
+        variations.add(baseName);
+
+        // Add common suffix variations of the base name
+        variations.add(`${baseName}, Inc.`);
+        variations.add(`${baseName}, Inc`);
+        variations.add(`${baseName} Inc.`);
+        variations.add(`${baseName} System`);
+
+        // Acronym for multi-word names (e.g., "Amazon Web Services" → "AWS")
+        const words = baseName.split(/\s+/).filter(w => w.length > 0 && /^[A-Z]/.test(w));
+        if (words.length >= 2) {
+            const acronym = words.map(w => w[0]).join('').toUpperCase();
+            if (acronym.length >= 2 && acronym.length <= 6) {
+                variations.add(acronym);
+            }
+        }
+
+        // Return as array, longest-first for priority matching
+        return Array.from(variations).sort((a, b) => b.length - a.length);
     }
 }
 
