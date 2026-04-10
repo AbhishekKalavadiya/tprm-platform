@@ -113,7 +113,10 @@ router.get('/me', TenantResolver, AuthGuard, async (req, res) => {
                     ...req.user.toObject(),
                     isSuperAdmin: req.user.email.toLowerCase() === (process.env.SUPER_ADMIN_EMAIL || '').toLowerCase()
                 },
-                tenant: req.tenant
+                tenant: req.tenant,
+                featureFlags: {
+                    llmValidationEnabled: process.env.LLM_VALIDATION_ENABLED === 'true'
+                }
             }
         });
     } catch (error) {
