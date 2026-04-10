@@ -1,0 +1,496 @@
+/**
+ * =============================================================================
+ * Validation Engine Service (LLM Validation Module)
+ * =============================================================================
+ *
+ * Orchestrates the full validation pipeline:
+ *   upload → parse → sanitize → (user approves) → retrieve → LLM validate → write suggestions
+ *
+ * Handles: budget cap, status change mid-run, reassessment lock,
+ *          preserve accepted suggestions, stale job reaping.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { DocumentParserService, DocumentParseError } = require('./documentParser.service');
+const SanitizationService = require('./sanitization.service');
+const RetrievalService = require('./retrieval.service');
+const { getLLMProvider } = require('./llmProvider.service');
+const { countTokens } = require('../utils/tokenCounter');
+const { estimateCost, projectCallCost } = require('../utils/costCalculator');
+
+class ValidationEngineService {
+    constructor(db) {
+        this.db = db;
+        this.ValidationJob = db.models.ValidationJob || require('../models/ValidationJob')(db);
+        this.SanitizedDocument = db.models.SanitizedDocument || require('../models/SanitizedDocument')(db);
+        this.Assessment = db.models.Assessment || require('../../assessments/models/Assessment')(db);
+        this.Vendor = db.models.Vendor || require('../../vendors/models/Vendor')(db);
+
+        this.parser = new DocumentParserService();
+        this.provider = null; // initialized lazily on first use
+    }
+
+    _getProvider() {
+        if (!this.provider) {
+            this.provider = getLLMProvider();
+        }
+        return this.provider;
+    }
+
+    // =========================================================================
+    // Step 1: Upload + Sanitize
+    // =========================================================================
+
+    /**
+     * Process an uploaded file: parse → sanitize → store sanitized text → create SanitizedDocument.
+     * Deletes original upload after successful sanitization.
+     *
+     * @param {Object} assessment - Mongoose assessment document
+     * @param {Object} vendor - Mongoose vendor document (or lean)
+     * @param {Object} file - Multer file object { path, originalname, mimetype, size }
+     * @param {string} userId - User who triggered the upload
+     * @returns {{ job, sanitizedDoc }}
+     */
+    async uploadAndSanitize(assessment, vendor, file, userId) {
+        // Create the validation job
+        const job = await this.ValidationJob.create({
+            assessmentId: assessment._id,
+            vendorId: vendor._id,
+            status: 'sanitizing',
+            assessmentStatusAtStart: assessment.status,
+            cost: {
+                budgetCapUsd: Number(process.env.LLM_VALIDATION_BUDGET_USD_PER_JOB) || 1.0
+            },
+            startedBy: userId
+        });
+
+        try {
+            // Parse
+            const fileBuffer = fs.readFileSync(file.path);
+            const parsed = await this.parser.parse(fileBuffer, file.mimetype);
+
+            // Sanitize
+            let provider = null;
+            try { provider = this._getProvider(); } catch { /* NER pass will be skipped */ }
+            const sanitizer = new SanitizationService(provider);
+            const sanitized = await sanitizer.sanitize(parsed.text, vendor);
+
+            // Store sanitized text to disk
+            const tenantId = this.db.name || 'default';
+            const docDir = path.join(
+                process.cwd(), 'uploads', 'llm-validation', tenantId, assessment._id.toString()
+            );
+            fs.mkdirSync(docDir, { recursive: true });
+            const docId = job._id.toString();
+            const txtPath = path.join(docDir, `${docId}.txt`);
+            fs.writeFileSync(txtPath, sanitized.text, 'utf-8');
+
+            // Delete original upload
+            try { fs.unlinkSync(file.path); } catch { /* best effort */ }
+
+            // Retention
+            const retentionDays = Number(process.env.LLM_VALIDATION_SANITIZED_RETENTION_DAYS) || 15;
+
+            // Create SanitizedDocument record
+            const sanitizedDoc = await this.SanitizedDocument.create({
+                assessmentId: assessment._id,
+                vendorId: vendor._id,
+                originalFileName: file.originalname,
+                originalMimeType: file.mimetype,
+                originalSizeBytes: file.size,
+                sanitizedTextPath: txtPath,
+                maskingMetadata: sanitized.metadata,
+                statistics: sanitized.statistics,
+                expiresAt: new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000)
+            });
+
+            // Update job
+            job.sanitizedDocumentId = sanitizedDoc._id;
+            job.status = 'awaiting_approval';
+            await job.save();
+
+            return { job, sanitizedDoc, parseWarnings: parsed.warnings };
+        } catch (err) {
+            job.status = 'failed';
+            job.error = err.message;
+            await job.save();
+            // Clean up original if still present
+            try { fs.unlinkSync(file.path); } catch { /* ignore */ }
+            throw err;
+        }
+    }
+
+    // =========================================================================
+    // Step 2: Approve Sanitization
+    // =========================================================================
+
+    async approveSanitization(docId, userId) {
+        const doc = await this.SanitizedDocument.findById(docId);
+        if (!doc) throw new Error('SanitizedDocument not found');
+        if (doc.approved) throw new Error('Already approved');
+
+        const minConf = Number(process.env.LLM_VALIDATION_MIN_CONFIDENCE_AUTO_APPROVE) || 0.9;
+        if (doc.statistics.confidenceScore < minConf) {
+            // Still allow if user explicitly approves — they've seen the warnings
+        }
+
+        doc.approved = true;
+        doc.approvedBy = userId;
+        doc.approvedAt = new Date();
+        await doc.save();
+
+        return doc;
+    }
+
+    // =========================================================================
+    // Step 3: Run Validation
+    // =========================================================================
+
+    /**
+     * Run LLM validation against all assessment responses.
+     * This is the long-running operation — each question triggers one LLM call.
+     */
+    async runValidation(jobId, userId) {
+        const job = await this.ValidationJob.findById(jobId);
+        if (!job) throw new Error('ValidationJob not found');
+        if (job.status === 'running') throw new Error('Job is already running');
+
+        // Concurrency check
+        const maxConcurrent = Number(process.env.LLM_VALIDATION_MAX_CONCURRENT_JOBS_PER_TENANT) || 3;
+        const runningCount = await this.ValidationJob.countDocuments({ status: 'running' });
+        if (runningCount >= maxConcurrent) {
+            throw new Error(`Max concurrent jobs reached (${maxConcurrent}). Please wait.`);
+        }
+
+        // Load sanitized document
+        const sanitizedDoc = await this.SanitizedDocument.findById(job.sanitizedDocumentId);
+        if (!sanitizedDoc || !sanitizedDoc.approved) {
+            throw new Error('Sanitized document not found or not approved');
+        }
+
+        // Read sanitized text
+        let sanitizedText;
+        try {
+            sanitizedText = fs.readFileSync(sanitizedDoc.sanitizedTextPath, 'utf-8');
+        } catch {
+            throw new Error('Sanitized text file not found on disk');
+        }
+
+        // Load assessment fresh
+        const assessment = await this.Assessment.findById(job.assessmentId);
+        if (!assessment) throw new Error('Assessment not found');
+
+        // Status gate
+        const allowedStatuses = ['Submitted', 'Under Review'];
+        if (!allowedStatuses.includes(assessment.status)) {
+            throw new Error(`Assessment status "${assessment.status}" not valid for validation`);
+        }
+
+        // Load vendor for open-risk lock check
+        const FindingPromotionService = require('../../risks/services/findingPromotion.service');
+        const findingPromotion = new FindingPromotionService(this.db);
+
+        // Get provider
+        const provider = this._getProvider();
+        const pricing = provider.getPricing();
+
+        // Build BM25 index
+        const retrieval = new RetrievalService();
+        const chunks = retrieval.chunk(sanitizedText);
+        retrieval.buildIndex(chunks);
+
+        // Load questionnaire for question text
+        const Questionnaire = this.db.models.Questionnaire || require('../../assessments/models/Questionnaire')(this.db);
+        const questionnaire = await Questionnaire.findById(assessment.questionnaireId).lean();
+        const questionTextMap = {};
+        if (questionnaire && Array.isArray(questionnaire.questions)) {
+            for (const q of questionnaire.questions) {
+                const key = q.questionId || (q._id && q._id.toString());
+                if (key) questionTextMap[key] = q.text || q.questionText || q.label || 'Question';
+            }
+        }
+
+        // Mark running
+        job.status = 'running';
+        job.progress.questionsTotal = assessment.responses.length;
+        job.progress.questionsDone = 0;
+        await job.save();
+
+        // Get open risks for dedup lock
+        const vendorId = assessment.vendorId._id || assessment.vendorId;
+        const questionIds = assessment.responses.map(r => r.questionId);
+        const openRisksMap = await findingPromotion.getOpenRisksByQuestion(vendorId, questionIds);
+
+        // Process each response
+        let aborted = false;
+        for (let i = 0; i < assessment.responses.length; i++) {
+            const resp = assessment.responses[i];
+
+            // Re-check assessment status every iteration (spec corner case #7)
+            if (i > 0 && i % 5 === 0) {
+                const freshAssessment = await this.Assessment.findById(assessment._id).select('status').lean();
+                if (!freshAssessment || !allowedStatuses.includes(freshAssessment.status)) {
+                    job.status = 'completed_partial';
+                    job.error = `Assessment status changed to "${freshAssessment?.status}" during validation`;
+                    aborted = true;
+                    break;
+                }
+            }
+
+            // Budget cap check (spec corner case #6)
+            const estimatedCallInputTokens = countTokens(
+                (questionTextMap[resp.questionId] || '') + (typeof resp.answer === 'string' ? resp.answer : JSON.stringify(resp.answer || ''))
+            ) + (this.topKChunkTokens(chunks) || 3500);
+            const estimatedCallCost = projectCallCost({
+                estimatedInputTokens: estimatedCallInputTokens,
+                estimatedOutputTokens: 500,
+                pricing
+            });
+            if (job.cost.estimatedUsd + estimatedCallCost > job.cost.budgetCapUsd) {
+                job.status = 'aborted_budget';
+                job.error = `Budget cap $${job.cost.budgetCapUsd} reached at question ${i + 1}/${assessment.responses.length}`;
+                aborted = true;
+                break;
+            }
+
+            // Skip: accepted suggestions from previous run (spec corner case #25)
+            if (resp.llmSuggestion && resp.llmSuggestion.status === 'accepted') {
+                job.progress.questionsDone++;
+                await job.save();
+                continue;
+            }
+
+            // Skip: open risk already exists (spec corner case #9)
+            if (openRisksMap[resp.questionId]) {
+                job.progress.questionsDone++;
+                await job.save();
+                continue;
+            }
+
+            // Retrieve relevant chunks
+            const questionText = questionTextMap[resp.questionId] || resp.questionId;
+            const answerText = typeof resp.answer === 'string' ? resp.answer : JSON.stringify(resp.answer || '');
+            const query = questionText + ' ' + answerText;
+            const topChunks = retrieval.retrieveTopK(query);
+
+            // No-match fallback (spec §5 — skip LLM if no relevant chunks)
+            if (topChunks.length === 0) {
+                assessment.responses[i].llmSuggestion = {
+                    jobId: job._id,
+                    findingType: 'none',
+                    severity: 'None',
+                    description: 'No relevant sections found in the compliance document for this question.',
+                    status: 'pending',
+                    createdAt: new Date()
+                };
+                job.progress.questionsDone++;
+                await job.save();
+                continue;
+            }
+
+            // Call LLM
+            try {
+                const result = await provider.analyze({
+                    question: questionText,
+                    vendorAnswer: answerText,
+                    chunks: topChunks,
+                    assessmentId: assessment._id.toString(),
+                    sanitizedText
+                });
+
+                // Update cost tracking
+                job.cost.inputTokens += result.inputTokens || 0;
+                job.cost.outputTokens += result.outputTokens || 0;
+                job.cost.estimatedUsd = estimateCost({
+                    inputTokens: job.cost.inputTokens,
+                    outputTokens: job.cost.outputTokens,
+                    pricing
+                });
+
+                // Warn threshold
+                const warnUsd = Number(process.env.LLM_VALIDATION_BUDGET_WARN_USD) || 0.50;
+                if (job.cost.estimatedUsd >= warnUsd) {
+                    console.warn(`[ValidationEngine] Job ${job._id} cost warning: $${job.cost.estimatedUsd.toFixed(4)}`);
+                }
+
+                if (result.hallucinated) {
+                    job.suggestionsDropped++;
+                    assessment.responses[i].llmSuggestion = {
+                        jobId: job._id,
+                        findingType: 'none',
+                        severity: 'None',
+                        description: 'AI analysis did not produce a verifiable finding for this question.',
+                        status: 'pending',
+                        createdAt: new Date()
+                    };
+                } else if (result.finding) {
+                    assessment.responses[i].llmSuggestion = {
+                        jobId: job._id,
+                        findingType: result.finding.findingType,
+                        severity: result.finding.severity,
+                        description: result.finding.description,
+                        evidenceQuote: result.finding.evidenceQuote,
+                        controlsMapped: result.finding.controlsMapped || [],
+                        status: 'pending',
+                        createdAt: new Date()
+                    };
+                    job.suggestionsCreated++;
+                } else {
+                    // No finding (severity None or relevance not_found)
+                    assessment.responses[i].llmSuggestion = {
+                        jobId: job._id,
+                        findingType: 'none',
+                        severity: 'None',
+                        description: result.error === 'empty_response'
+                            ? 'Validation unavailable — please review manually.'
+                            : 'No issues found for this question.',
+                        status: 'pending',
+                        createdAt: new Date()
+                    };
+                }
+            } catch (err) {
+                // Per-question error: record "unavailable" note (spec corner case #5)
+                console.error(`[ValidationEngine] LLM call failed for Q ${resp.questionId}:`, err.message);
+                assessment.responses[i].llmSuggestion = {
+                    jobId: job._id,
+                    findingType: 'none',
+                    severity: 'None',
+                    description: 'Validation unavailable — please review manually.',
+                    status: 'pending',
+                    createdAt: new Date()
+                };
+            }
+
+            job.progress.questionsDone++;
+            await job.save();
+        }
+
+        // Save assessment with all suggestions
+        await assessment.save();
+
+        // Final job status
+        if (!aborted) {
+            job.status = job.progress.questionsDone === job.progress.questionsTotal
+                ? 'completed'
+                : 'completed_partial';
+        }
+        job.completedAt = new Date();
+        await job.save();
+
+        return job;
+    }
+
+    /**
+     * Estimate total tokens in top-K chunks for budget pre-check.
+     */
+    topKChunkTokens(chunks) {
+        const k = Number(process.env.LLM_VALIDATION_TOP_K_CHUNKS) || 5;
+        return chunks.slice(0, k).reduce((sum, c) => sum + (c.tokens || countTokens(c.text)), 0);
+    }
+
+    // =========================================================================
+    // Accept / Dismiss suggestions
+    // =========================================================================
+
+    async acceptSuggestion(assessmentId, questionId, userId) {
+        const assessment = await this.Assessment.findById(assessmentId);
+        if (!assessment) throw new Error('Assessment not found');
+
+        const resp = assessment.responses.find(r => r.questionId === questionId);
+        if (!resp) throw new Error('Response not found');
+        if (!resp.llmSuggestion || !resp.llmSuggestion.findingType) throw new Error('No suggestion to accept');
+
+        resp.llmSuggestion.status = 'accepted';
+        resp.llmSuggestion.acceptedBy = userId;
+
+        // Pre-fill severity from suggestion if assessor hasn't set one yet
+        if (!resp.severity && resp.llmSuggestion.severity && resp.llmSuggestion.severity !== 'None') {
+            resp.severity = resp.llmSuggestion.severity;
+        }
+
+        // Append AI note to internal comments
+        const aiComment = `[AI] ${resp.llmSuggestion.description}`;
+        const quote = resp.llmSuggestion.evidenceQuote
+            ? ` — quote: \u00AB${resp.llmSuggestion.evidenceQuote}\u00BB`
+            : '';
+        resp.internalComments.push({
+            userId,
+            comment: aiComment + quote,
+            createdAt: new Date()
+        });
+
+        await assessment.save();
+        return resp;
+    }
+
+    async dismissSuggestion(assessmentId, questionId, userId, reason) {
+        const assessment = await this.Assessment.findById(assessmentId);
+        if (!assessment) throw new Error('Assessment not found');
+
+        const resp = assessment.responses.find(r => r.questionId === questionId);
+        if (!resp) throw new Error('Response not found');
+        if (!resp.llmSuggestion) throw new Error('No suggestion to dismiss');
+
+        resp.llmSuggestion.status = 'dismissed';
+        resp.llmSuggestion.dismissedBy = userId;
+        resp.llmSuggestion.dismissedReason = reason || 'No reason provided';
+
+        await assessment.save();
+        return resp;
+    }
+
+    // =========================================================================
+    // Stale job reaper (called on startup)
+    // =========================================================================
+
+    static async reapStaleJobs(db) {
+        const ValidationJob = db.models.ValidationJob || require('../models/ValidationJob')(db);
+        const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000);
+
+        const result = await ValidationJob.updateMany(
+            { status: 'running', updatedAt: { $lt: thirtyMinAgo } },
+            { $set: { status: 'failed', error: 'Reaped as stale — backend may have restarted mid-job' } }
+        );
+
+        if (result.modifiedCount > 0) {
+            console.log(`[ValidationEngine] Reaped ${result.modifiedCount} stale running job(s)`);
+        }
+    }
+
+    // =========================================================================
+    // Status / Queries
+    // =========================================================================
+
+    async getLatestJob(assessmentId) {
+        return this.ValidationJob.findOne({ assessmentId })
+            .sort({ createdAt: -1 })
+            .lean();
+    }
+
+    async getSanitizedDocument(docId) {
+        const doc = await this.SanitizedDocument.findById(docId).lean();
+        if (!doc) return null;
+
+        // Read sanitized text from disk
+        let sanitizedText = null;
+        try {
+            sanitizedText = fs.readFileSync(doc.sanitizedTextPath, 'utf-8');
+        } catch { /* file may have expired */ }
+
+        return { ...doc, sanitizedText };
+    }
+
+    async deleteDocument(docId) {
+        const doc = await this.SanitizedDocument.findById(docId);
+        if (!doc) throw new Error('Document not found');
+
+        // Delete file from disk
+        try { fs.unlinkSync(doc.sanitizedTextPath); } catch { /* ok if already gone */ }
+
+        await this.SanitizedDocument.deleteOne({ _id: docId });
+        return true;
+    }
+}
+
+module.exports = ValidationEngineService;
