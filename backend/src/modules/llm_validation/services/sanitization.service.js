@@ -41,8 +41,11 @@ class SanitizationService {
     async sanitize(text, vendor) {
         const allMetadata = [];
 
+        // Pre-clean: fix common PDF encoding artifacts (mojibake)
+        const cleanedText = this._cleanPdfText(text);
+
         // Pass A — deny-list
-        const a = this._passA_denyList(text, vendor);
+        const a = this._passA_denyList(cleanedText, vendor);
         allMetadata.push(...a.metadata);
 
         // Pass B — regex PII
@@ -143,15 +146,17 @@ class SanitizationService {
         const counters = {};
 
         const patternList = [
-            { key: 'EMAIL',   type: 'EMAIL',       re: patterns.EMAIL },
-            { key: 'PHONE',   type: 'PHONE',       re: patterns.PHONE },
-            { key: 'SSN',     type: 'SSN',          re: patterns.SSN },
-            { key: 'IPV4',    type: 'IP',           re: patterns.IPV4 },
-            { key: 'IPV6',    type: 'IP',           re: patterns.IPV6 },
-            { key: 'URL',     type: 'URL',          re: patterns.URL },
-            { key: 'DOMAIN',  type: 'DOMAIN',       re: patterns.DOMAIN },
-            { key: 'STREET',  type: 'ADDRESS',      re: patterns.STREET },
-            { key: 'CC',      type: 'CREDIT_CARD',  re: patterns.CC_CANDIDATE, validate: luhnCheck }
+            { key: 'EMAIL',          type: 'EMAIL',       re: patterns.EMAIL },
+            { key: 'PHONE',          type: 'PHONE',       re: patterns.PHONE },
+            { key: 'SSN',            type: 'SSN',          re: patterns.SSN },
+            { key: 'IPV4',           type: 'IP',           re: patterns.IPV4 },
+            { key: 'IPV6',           type: 'IP',           re: patterns.IPV6 },
+            { key: 'URL',            type: 'URL',          re: patterns.URL },
+            { key: 'DOMAIN',         type: 'DOMAIN',       re: patterns.DOMAIN },
+            { key: 'CITY_STATE_ZIP', type: 'ADDRESS',      re: patterns.CITY_STATE_ZIP },
+            { key: 'STREET',         type: 'ADDRESS',      re: patterns.STREET },
+            { key: 'ZIP',            type: 'ADDRESS',      re: patterns.ZIP },
+            { key: 'CC',             type: 'CREDIT_CARD',  re: patterns.CC_CANDIDATE, validate: luhnCheck }
         ];
 
         for (const { key, type, re, validate } of patternList) {
@@ -275,6 +280,17 @@ class SanitizationService {
             warnings.push(`Verification sweep caught ${phoneLeaks.length} leaked phone(s)`);
         }
 
+        // Address leaks (City, State ZIP)
+        const addressLeaks = (out.match(patterns.CITY_STATE_ZIP) || []).filter(a => !a.startsWith('['));
+        if (addressLeaks.length > 0) {
+            leakCounts.pii += addressLeaks.length;
+            for (const leak of addressLeaks) {
+                out = out.replace(new RegExp(leak.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[LEAKED_ADDRESS]');
+                metadata.push({ type: 'ADDRESS', placeholder: '[LEAKED_ADDRESS]', source: 'verification_sweep', positions: [] });
+            }
+            warnings.push(`Verification sweep caught ${addressLeaks.length} leaked address(es)`);
+        }
+
         // Vendor-name substring check (case-insensitive)
         if (vendor.name && vendor.name.length >= 3) {
             const escaped = vendor.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -351,6 +367,47 @@ class SanitizationService {
             counts[m.type] = (counts[m.type] || 0) + 1;
         }
         return counts;
+    }
+
+    /**
+     * Fix common PDF-to-text encoding artifacts (mojibake).
+     * These are typically caused by incorrect charset handling during PDF extraction.
+     */
+    _cleanPdfText(text) {
+        let out = text;
+
+        // Fix common mojibake sequences
+        const replacements = [
+            // Smart quotes and apostrophes
+            [/\u00e2\u0080\u0099/g, "'"],       // â€™ → '
+            [/\u00e2\u0080\u009c/g, '"'],       // â€œ → "
+            [/\u00e2\u0080\u009d/g, '"'],       // â€ → "
+            [/\u00e2\u0080\u0098/g, "'"],       // â€˜ → '
+            [/\u00e2\u0080\u0093/g, '–'],       // â€" → –
+            [/\u00e2\u0080\u0094/g, '—'],       // â€" → —
+            [/\u00e2\u0080\u00a2/g, '•'],       // â€¢ → •
+            [/\u00e2\u0080\u00a6/g, '…'],       // â€¦ → …
+            [/\u00c2\u00a0/g, ' '],             // Â  → space (NBSP)
+            [/\u00c3\u00a9/g, 'é'],             // Ã© → é
+            [/\u00c3\u00a8/g, 'è'],             // Ã¨ → è
+
+            // Common PDF question-mark artifacts
+            [/\ufffd\?T/g, "'"],                 // �?T → '  (common 's pattern)
+            [/\ufffd/g, "'"],                    // Replacement character → '
+
+            // Bullet-like artifacts from PDF
+            [/[•·]/g, '•'],                      // Normalize bullets
+        ];
+
+        for (const [pattern, replacement] of replacements) {
+            out = out.replace(pattern, replacement);
+        }
+
+        // Normalize whitespace: collapse runs of spaces but keep line breaks
+        out = out.replace(/[ \t]+/g, ' ');
+        out = out.replace(/\n{3,}/g, '\n\n');
+
+        return out.trim();
     }
 }
 

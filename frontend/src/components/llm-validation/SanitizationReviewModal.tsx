@@ -114,7 +114,11 @@ export const SanitizationReviewModal: React.FC<SanitizationReviewModalProps> = (
                         {/* Sanitized text preview */}
                         <div className="bg-gray-50 rounded-md p-3 max-h-[40vh] overflow-y-auto">
                             <pre className="text-xs font-mono whitespace-pre-wrap text-gray-700">
-                                {doc.sanitizedText || '(Text unavailable — file may have expired)'}
+                                {(doc.sanitizedText || '(Text unavailable — file may have expired)').split(/(\[[A-Z_]+(?:_\d+)?\])/g).map((part: string, idx: number) =>
+                                    /^\[[A-Z_]+(?:_\d+)?\]$/.test(part)
+                                        ? <span key={idx} className="bg-indigo-100 text-indigo-800 px-0.5 rounded font-semibold">{part}</span>
+                                        : part
+                                )}
                             </pre>
                         </div>
 

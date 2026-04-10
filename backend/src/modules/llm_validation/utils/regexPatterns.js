@@ -27,6 +27,12 @@ const patterns = {
 
     get STREET() { return /\b\d{1,5}\s+[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*)?\s+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Way|Place|Pl|Circle|Cir)\b/gi; },
 
+    // City, State ZIP (e.g. "Seattle, WA 98109" or "New York, NY 10001-2345")
+    get CITY_STATE_ZIP() { return /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,?\s+(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\s+\d{5}(?:-\d{4})?\b/gi; },
+
+    // Standalone 5+4 ZIP code
+    get ZIP() { return /\b\d{5}-\d{4}\b/g; },
+
     // Credit card candidates — must be Luhn-validated at match time
     get CC_CANDIDATE() { return /\b(?:\d[ -]*?){13,19}\b/g; }
 };
