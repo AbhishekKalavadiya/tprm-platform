@@ -30,7 +30,9 @@
       "Bash(node -c src/modules/risks/routes/remediationTemplate.routes.js)",
       "Bash(node -e \"require\\('./src/modules/risks/services/findingPromotion.service'\\); require\\('./src/modules/assessments/services/assessment.service'\\); require\\('./src/modules/assessments/routes/assessment.routes'\\); console.log\\('OK'\\);\")",
       "Bash(node -e \"require\\('./src/modules/assessments/routes/assessment.routes'\\); console.log\\('OK'\\);\")",
-      "Bash(node -e \"require\\('./src/modules/vendors/routes/vendor.routes'\\); console.log\\('OK'\\);\")"
+      "Bash(node -e \"require\\('./src/modules/vendors/routes/vendor.routes'\\); console.log\\('OK'\\);\")",
+      "Bash(npm install:*)",
+      "Bash(timeout 10 node server.js)"
     ]
   }
 }
