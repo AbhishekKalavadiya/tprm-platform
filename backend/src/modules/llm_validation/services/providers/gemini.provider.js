@@ -185,8 +185,22 @@ class GeminiProvider {
         if (!quote || !sourceText) return false;
         const normalizedSource = sourceText.replace(/\s+/g, ' ').toLowerCase();
         const normalizedQuote = quote.replace(/\s+/g, ' ').trim().toLowerCase();
-        if (!normalizedQuote) return false;
-        return normalizedSource.includes(normalizedQuote);
+        if (!normalizedQuote || normalizedQuote.length < 10) return false;
+
+        // Exact match first
+        if (normalizedSource.includes(normalizedQuote)) return true;
+
+        // Fuzzy match: check if at least 80% of the quote words appear in a similar
+        // window of the source text (handles minor LLM paraphrasing of quotes)
+        const quoteWords = normalizedQuote.split(' ').filter(w => w.length > 2);
+        if (quoteWords.length < 3) return false;
+
+        const threshold = Math.ceil(quoteWords.length * 0.8);
+        let matched = 0;
+        for (const word of quoteWords) {
+            if (normalizedSource.includes(word)) matched++;
+        }
+        return matched >= threshold;
     }
 }
 

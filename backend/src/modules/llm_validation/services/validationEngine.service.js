@@ -367,6 +367,9 @@ class ValidationEngineService {
                     pricing
                 });
 
+                // Debug logging
+                console.log(`[ValidationEngine] Q ${resp.questionId} → LLM result: finding=${result.finding ? result.finding.findingType + '/' + result.finding.severity : 'null'}, hallucinated=${!!result.hallucinated}, error=${result.error || 'none'}`);
+
                 // Warn threshold
                 const warnUsd = Number(process.env.LLM_VALIDATION_BUDGET_WARN_USD) || 0.50;
                 if (job.cost.estimatedUsd >= warnUsd) {
@@ -375,6 +378,7 @@ class ValidationEngineService {
 
                 if (result.hallucinated) {
                     job.suggestionsDropped++;
+                    console.warn(`[ValidationEngine] Q ${resp.questionId}: finding dropped (hallucinated quote)`);
                     assessment.responses[i].llmSuggestion = {
                         jobId: job._id,
                         findingType: 'none',
@@ -384,6 +388,7 @@ class ValidationEngineService {
                         createdAt: new Date()
                     };
                 } else if (result.finding) {
+                    console.log(`[ValidationEngine] Q ${resp.questionId}: FINDING created → ${result.finding.findingType} / ${result.finding.severity}: ${(result.finding.description || '').substring(0, 80)}`);
                     assessment.responses[i].llmSuggestion = {
                         jobId: job._id,
                         findingType: result.finding.findingType,
@@ -397,6 +402,7 @@ class ValidationEngineService {
                     job.suggestionsCreated++;
                 } else {
                     // No finding (severity None or relevance not_found)
+                    console.log(`[ValidationEngine] Q ${resp.questionId}: no finding (error=${result.error || 'relevance not found'})`);
                     assessment.responses[i].llmSuggestion = {
                         jobId: job._id,
                         findingType: 'none',

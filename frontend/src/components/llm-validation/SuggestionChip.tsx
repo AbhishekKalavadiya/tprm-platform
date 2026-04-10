@@ -34,9 +34,18 @@ export const SuggestionChip: React.FC<SuggestionChipProps> = ({
 }) => {
     const [showDismissDialog, setShowDismissDialog] = useState(false);
 
-    // Don't render for "none" findings or no-description suggestions
-    if (!suggestion || suggestion.findingType === 'none' || suggestion.severity === 'None' || !suggestion.description) {
+    // Show "no issues" indicator for none/None findings
+    if (!suggestion || !suggestion.description) {
         return null;
+    }
+
+    if (suggestion.findingType === 'none' || suggestion.severity === 'None') {
+        return (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-md text-sm text-emerald-700">
+                <Check className="h-4 w-4" />
+                <span>AI validated — no issues found</span>
+            </div>
+        );
     }
 
     // Already accepted

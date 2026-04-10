@@ -317,7 +317,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
                                         )}
 
                                         {/* LLM Suggestion Chip (shown in assessor review mode) */}
-                                        {isAssessorReview && llmSuggestions[q.questionId] && llmSuggestions[q.questionId].findingType !== 'none' && (
+                                        {isAssessorReview && llmSuggestions[q.questionId] && (
                                             <SuggestionChip
                                                 suggestion={llmSuggestions[q.questionId]}
                                                 onAccept={() => onAcceptSuggestion?.(q.questionId)}
