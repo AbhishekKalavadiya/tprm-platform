@@ -24,6 +24,7 @@ import {
     Shield
 } from 'lucide-react';
 import api from '../services/api';
+import { llmValidationApi } from '../services/llmValidation.api';
 import { useAuth } from '../context/AuthContext';
 import { Assessment, Questionnaire, TenantConfig } from '../types';
 import ConfirmationModal from '../components/ConfirmationModal';
@@ -31,6 +32,7 @@ import { QuestionMessageThread } from '../components/QuestionMessageThread';
 import { AssessmentApprovalModal } from '../components/AssessmentApprovalModal';
 import AssessmentFlowStepper from '../components/AssessmentFlowStepper';
 import { AssessmentLifecycleStages } from '../components/AssessmentLifecycleStages';
+import { LlmValidationPanel } from '../components/llm-validation/LlmValidationPanel';
 
 // UI Components
 import { Button } from '../components/ui/button';
@@ -60,7 +62,7 @@ const AssessmentDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const location = useLocation();
-    const { user, hasRole, hasPermission } = useAuth();
+    const { user, hasRole, hasPermission, llmValidationEnabled } = useAuth();
 
     const { showToast } = useToast();
     const [assessment, setAssessment] = useState<Assessment | null>(null);
@@ -90,6 +92,49 @@ const AssessmentDetail: React.FC = () => {
 
     // Existing open risks indexed by questionId (blocks re-flagging during reassessment)
     const [existingFindingRisks, setExistingFindingRisks] = useState<Record<string, any>>({});
+
+    // LLM suggestions indexed by questionId (from assessment.responses[].llmSuggestion)
+    const llmSuggestions: Record<string, any> = {};
+    if (assessment?.responses) {
+        for (const resp of assessment.responses as any[]) {
+            if (resp.llmSuggestion && resp.llmSuggestion.findingType) {
+                llmSuggestions[resp.questionId] = resp.llmSuggestion;
+            }
+        }
+    }
+
+    const handleAcceptSuggestion = async (questionId: string) => {
+        if (!id) return;
+        try {
+            const res = await llmValidationApi.acceptSuggestion(id, questionId);
+            // Update local severity in responseFlags to reflect accepted suggestion
+            const suggestion = llmSuggestions[questionId];
+            if (suggestion?.severity && suggestion.severity !== 'None') {
+                setResponseFlags((prev: Record<string, any>) => ({
+                    ...prev,
+                    [questionId]: { severity: suggestion.severity, status: 'Flagged' }
+                }));
+            }
+            // Refetch assessment to get updated suggestion status
+            const freshRes = await api.get(`/assessments/${id}`);
+            if (freshRes.data?.data?.assessment) setAssessment(freshRes.data.data.assessment);
+            showToast('AI suggestion accepted', 'success');
+        } catch (err: any) {
+            showToast(err.response?.data?.message || 'Failed to accept suggestion', 'error');
+        }
+    };
+
+    const handleDismissSuggestion = async (questionId: string, reason: string) => {
+        if (!id) return;
+        try {
+            await llmValidationApi.dismissSuggestion(id, questionId, reason);
+            const freshRes = await api.get(`/assessments/${id}`);
+            if (freshRes.data?.data?.assessment) setAssessment(freshRes.data.data.assessment);
+            showToast('AI suggestion dismissed', 'success');
+        } catch (err: any) {
+            showToast(err.response?.data?.message || 'Failed to dismiss suggestion', 'error');
+        }
+    };
 
     useEffect(() => {
         if (id) fetchMessageSummaries();
@@ -794,6 +839,26 @@ const AssessmentDetail: React.FC = () => {
                             </div>
                         )}
 
+                        {/* LLM Validation Panel — shown for assessors reviewing active assessments */}
+                        {llmValidationEnabled && hasPermission('llm_validation_run') && assessment &&
+                         ['Submitted', 'Under Review'].includes(assessment.status) && id && (
+                            <div className="mt-4">
+                                <LlmValidationPanel
+                                    assessmentId={id}
+                                    onValidationComplete={() => {
+                                        // Refetch assessment to get updated llmSuggestion fields
+                                        if (id) {
+                                            api.get(`/assessments/${id}`).then(res => {
+                                                if (res.data?.data?.assessment) {
+                                                    setAssessment(res.data.data.assessment);
+                                                }
+                                            }).catch(() => {});
+                                        }
+                                    }}
+                                />
+                            </div>
+                        )}
+
                         {/* Unified Lifecycle View */}
                         <div className="mt-4">
                             <AssessmentLifecycleStages
@@ -821,6 +886,9 @@ const AssessmentDetail: React.FC = () => {
                                 risks={risks}
                                 onAction={handleLifecycleAction}
                                 existingFindingRisks={existingFindingRisks}
+                                llmSuggestions={llmSuggestions}
+                                onAcceptSuggestion={handleAcceptSuggestion}
+                                onDismissSuggestion={handleDismissSuggestion}
                             />
                         </div>
 

@@ -9,6 +9,7 @@ import { Checkbox } from './ui/checkbox';
 import { Label } from './ui/label';
 import { Card, CardContent } from './ui/card';
 import { MessageCircle, File as FileIcon, X, AlertCircle, Save, ShieldAlert } from 'lucide-react';
+import { SuggestionChip } from './llm-validation/SuggestionChip';
 import { Link } from 'react-router-dom';
 import { Questionnaire } from '../types';
 import api from '../services/api';
@@ -48,6 +49,9 @@ interface QuestionnaireFormProps {
      * finding twice during a reassessment.
      */
     existingFindingRisks?: Record<string, ExistingFindingRisk>;
+    llmSuggestions?: Record<string, any>;
+    onAcceptSuggestion?: (questionId: string) => void;
+    onDismissSuggestion?: (questionId: string, reason: string) => void;
 }
 
 export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
@@ -69,7 +73,10 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
     messageSummaries,
     setActiveThread,
     hasRole,
-    existingFindingRisks = {}
+    existingFindingRisks = {},
+    llmSuggestions = {},
+    onAcceptSuggestion,
+    onDismissSuggestion
 }) => {
     const { showToast } = useToast();
 
@@ -307,6 +314,15 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({
                                                     )
                                                 )}
                                             </div>
+                                        )}
+
+                                        {/* LLM Suggestion Chip (shown in assessor review mode) */}
+                                        {isAssessorReview && llmSuggestions[q.questionId] && llmSuggestions[q.questionId].findingType !== 'none' && (
+                                            <SuggestionChip
+                                                suggestion={llmSuggestions[q.questionId]}
+                                                onAccept={() => onAcceptSuggestion?.(q.questionId)}
+                                                onDismiss={(reason) => onDismissSuggestion?.(q.questionId, reason)}
+                                            />
                                         )}
 
                                         {/* Assessor Review Block (Compact) */}

@@ -21,6 +21,8 @@ interface AuthContextType {
     cmEnabled: boolean;
     cmTier: 'starter' | 'growth' | 'enterprise' | null;
     tprmEnabled: boolean;
+    // LLM Validation
+    llmValidationEnabled: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -39,10 +41,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             if (token) {
                 try {
                     const response = await api.get('/auth/me');
-                    const { user: userData, tenant } = response.data.data;
+                    const { user: userData, tenant, featureFlags } = response.data.data;
                     // API now provides isSuperAdmin property
-                    // Merge tenant into user object so accessing user.tenant works
-                    setUser({ ...userData, tenant });
+                    // Merge tenant + featureFlags into user object
+                    setUser({ ...userData, tenant, featureFlags: featureFlags || {} });
                 } catch (error: any) {
                     // Only clear token if it's an auth error
                     if (error.response && (error.response.status === 401 || error.response.status === 403)) {
@@ -119,7 +121,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 'users_manage', 'attributes_manage',
                 'cm_view', 'cm_manage',
                 'risks_view', 'risks_manage', 'risks_approve', 'risks_override_approve',
-                'approve_risks'  // Approval workflow permission
+                'approve_risks',  // Approval workflow permission
+                'llm_validation_run'
             ],
             'Business Manager': [
                 'dashboard_view', 'vendors_view',
@@ -132,7 +135,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 'questionnaires_view', 'risks_view', 'risks_approve',
                 'cm_view'  // Live Vendor Dashboard (read-only, filtered to their vendors)
             ],
-            'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage', 'questionnaires_view', 'risks_view', 'risks_manage'],
+            'Assessor': ['dashboard_view', 'vendors_view', 'assessments_view', 'assessments_manage', 'questionnaires_view', 'risks_view', 'risks_manage', 'llm_validation_run'],
             'Vendor': ['dashboard_view', 'assessments_view', 'questionnaires_view', 'risks_view', 'risks_respond'],
             'Auditor': ['dashboard_view', 'vendors_view', 'assessments_view', 'reports_view', 'audit_view', 'cm_view', 'questionnaires_view', 'risks_view']
         };
@@ -150,6 +153,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const cmEnabled = (user as any)?.tenant?.modules?.cmEnabled || false;
     const cmTier = (user as any)?.tenant?.modules?.cmTier || null;
     const tprmEnabled = (user as any)?.tenant?.modules?.tprmEnabled !== false; // Default true
+    const llmValidationEnabled = (user as any)?.featureFlags?.llmValidationEnabled || false;
 
     const value: AuthContextType = {
         user,
@@ -162,7 +166,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         isAuthenticated: !!user,
         cmEnabled,
         cmTier,
-        tprmEnabled
+        tprmEnabled,
+        llmValidationEnabled
     };
 
     return (

@@ -43,6 +43,9 @@ interface AssessmentLifecycleStagesProps {
     setActiveThread: (thread: { questionId: string; questionText: string } | null) => void;
     hasRole: (role: string) => boolean;
     existingFindingRisks?: Record<string, any>;
+    llmSuggestions?: Record<string, any>;
+    onAcceptSuggestion?: (questionId: string) => void;
+    onDismissSuggestion?: (questionId: string, reason: string) => void;
 }
 
 export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps> = ({
@@ -69,7 +72,10 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
     messageSummaries,
     setActiveThread,
     hasRole,
-    existingFindingRisks = {}
+    existingFindingRisks = {},
+    llmSuggestions = {},
+    onAcceptSuggestion,
+    onDismissSuggestion
 }) => {
     // Determine the "Current" stage to auto-expand
     const getInitialExpandedStage = () => {
@@ -233,6 +239,9 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                     setActiveThread={setActiveThread}
                                     hasRole={hasRole}
                                     existingFindingRisks={existingFindingRisks}
+                                    llmSuggestions={llmSuggestions}
+                                    onAcceptSuggestion={onAcceptSuggestion}
+                                    onDismissSuggestion={onDismissSuggestion}
                                 />
 
                                 {isEditable && assessment.status !== 'Completed' && (
