@@ -6,7 +6,7 @@ import React, { useState, useCallback } from 'react';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Upload, FileText, Loader2 } from 'lucide-react';
-import { llmValidationApi, UploadResult } from '../../services/llmValidation.api';
+import { llmValidationApi, UploadResult } from '../../services/llmValidationApi';
 
 interface UploadComplianceDocumentProps {
     assessmentId: string;

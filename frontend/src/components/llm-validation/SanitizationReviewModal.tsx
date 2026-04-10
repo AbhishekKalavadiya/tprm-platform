@@ -10,7 +10,8 @@ import { Badge } from '../ui/badge';
 import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 import { ShieldCheck, AlertTriangle, Loader2 } from 'lucide-react';
-import { llmValidationApi, SanitizedDocPreview } from '../../services/llmValidation.api';
+import { llmValidationApi, SanitizedDocPreview } from '../../services/llmValidationApi';
+
 
 interface SanitizationReviewModalProps {
     open: boolean;
@@ -36,7 +37,7 @@ export const SanitizationReviewModal: React.FC<SanitizationReviewModalProps> = (
         if (!open || !docId) return;
         setLoading(true);
         llmValidationApi.getSanitizedDocument(assessmentId, docId)
-            .then(res => setDoc(res.data.data))
+            .then((res: any) => setDoc(res.data.data))
             .catch(() => setDoc(null))
             .finally(() => setLoading(false));
     }, [open, docId, assessmentId]);
@@ -103,7 +104,7 @@ export const SanitizationReviewModal: React.FC<SanitizationReviewModalProps> = (
                                     <span className="text-sm font-medium text-red-700">Warnings</span>
                                 </div>
                                 <ul className="text-sm text-red-600 list-disc pl-5">
-                                    {doc.statistics.warnings.map((w, i) => (
+                                    {doc.statistics.warnings.map((w: string, i: number) => (
                                         <li key={i}>{w}</li>
                                     ))}
                                 </ul>

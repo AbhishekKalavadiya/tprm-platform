@@ -89,3 +89,4 @@ export const llmValidationApi = {
     deleteDocument: (assessmentId: string, docId: string) =>
         api.delete(`${basePath(assessmentId)}/document/${docId}`)
 };
+

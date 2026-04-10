@@ -9,7 +9,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Card, CardContent } from '../ui/card';
 import { Bot, Check, X } from 'lucide-react';
-import { LlmSuggestion } from '../../services/llmValidation.api';
+import { LlmSuggestion } from '../../services/llmValidationApi';
 import { DismissSuggestionDialog } from './DismissSuggestionDialog';
 
 interface SuggestionChipProps {

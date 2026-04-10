@@ -16,7 +16,7 @@ import { Bot } from 'lucide-react';
 import { UploadComplianceDocument } from './UploadComplianceDocument';
 import { SanitizationReviewModal } from './SanitizationReviewModal';
 import { ValidationRunButton } from './ValidationRunButton';
-import { UploadResult } from '../../services/llmValidation.api';
+import { UploadResult } from '../../services/llmValidationApi';
 import { Button } from '../ui/button';
 
 interface LlmValidationPanelProps {

@@ -24,7 +24,7 @@ import {
     Shield
 } from 'lucide-react';
 import api from '../services/api';
-import { llmValidationApi } from '../services/llmValidation.api';
+import { llmValidationApi } from '../services/llmValidationApi';
 import { useAuth } from '../context/AuthContext';
 import { Assessment, Questionnaire, TenantConfig } from '../types';
 import ConfirmationModal from '../components/ConfirmationModal';

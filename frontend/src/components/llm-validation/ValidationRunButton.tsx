@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { Progress } from '../ui/progress';
 import { Badge } from '../ui/badge';
 import { Bot, Loader2, CheckCircle, AlertTriangle, DollarSign } from 'lucide-react';
-import { llmValidationApi, ValidationJobStatus } from '../../services/llmValidation.api';
+import { llmValidationApi, ValidationJobStatus } from '../../services/llmValidationApi';
 
 interface ValidationRunButtonProps {
     assessmentId: string;

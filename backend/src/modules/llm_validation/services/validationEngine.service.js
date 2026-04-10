@@ -29,6 +29,11 @@ class ValidationEngineService {
 
         this.parser = new DocumentParserService();
         this.provider = null; // initialized lazily on first use
+
+        // Rate-limiting: default 4 RPM to stay safely under the 5 RPM free-tier cap
+        this._rpmLimit = Number(process.env.LLM_VALIDATION_RPM_LIMIT) || 4;
+        this._minDelayMs = Math.ceil(60000 / this._rpmLimit); // e.g. 15000ms for 4 RPM
+        this._lastCallTime = 0;
     }
 
     _getProvider() {
@@ -36,6 +41,57 @@ class ValidationEngineService {
             this.provider = getLLMProvider();
         }
         return this.provider;
+    }
+
+    /** Sleep helper */
+    _sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Rate-limited LLM call with retry + exponential backoff.
+     * Respects RPM quota and automatically retries 429 / 503 errors.
+     */
+    async _rateLimitedCall(fn, questionLabel = '') {
+        const maxRetries = Number(process.env.LLM_VALIDATION_MAX_RETRIES) || 3;
+
+        // Enforce minimum delay between calls
+        const now = Date.now();
+        const elapsed = now - this._lastCallTime;
+        if (elapsed < this._minDelayMs) {
+            const waitMs = this._minDelayMs - elapsed;
+            console.log(`[ValidationEngine] Rate limit: waiting ${(waitMs / 1000).toFixed(1)}s before next call${questionLabel ? ` (${questionLabel})` : ''}`);
+            await this._sleep(waitMs);
+        }
+
+        let lastErr;
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+            try {
+                this._lastCallTime = Date.now();
+                return await fn();
+            } catch (err) {
+                lastErr = err;
+                const msg = err.message || '';
+                const isRetryable = msg.includes('429') || msg.includes('503') || msg.includes('Too Many Requests') || msg.includes('Service Unavailable');
+
+                if (!isRetryable || attempt === maxRetries) {
+                    throw err;
+                }
+
+                // Parse retryDelay from error if available, otherwise use exponential backoff
+                let backoffMs;
+                const retryMatch = msg.match(/retryDelay.*?(\d+)s/i) || msg.match(/retry in (\d+(?:\.\d+)?)s/i);
+                if (retryMatch) {
+                    backoffMs = Math.ceil(parseFloat(retryMatch[1]) * 1000) + 1000; // add 1s buffer
+                } else {
+                    backoffMs = Math.min(15000 * Math.pow(2, attempt), 120000); // 15s, 30s, 60s, cap 120s
+                }
+
+                console.warn(`[ValidationEngine] Retryable error for ${questionLabel} (attempt ${attempt + 1}/${maxRetries}), waiting ${(backoffMs / 1000).toFixed(0)}s: ${msg.substring(0, 120)}`);
+                await this._sleep(backoffMs);
+            }
+        }
+        throw lastErr;
     }
 
     // =========================================================================
@@ -289,15 +345,18 @@ class ValidationEngineService {
                 continue;
             }
 
-            // Call LLM
+            // Call LLM (rate-limited with retry)
             try {
-                const result = await provider.analyze({
-                    question: questionText,
-                    vendorAnswer: answerText,
-                    chunks: topChunks,
-                    assessmentId: assessment._id.toString(),
-                    sanitizedText
-                });
+                const result = await this._rateLimitedCall(
+                    () => provider.analyze({
+                        question: questionText,
+                        vendorAnswer: answerText,
+                        chunks: topChunks,
+                        assessmentId: assessment._id.toString(),
+                        sanitizedText
+                    }),
+                    `Q ${resp.questionId}`
+                );
 
                 // Update cost tracking
                 job.cost.inputTokens += result.inputTokens || 0;
