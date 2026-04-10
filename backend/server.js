@@ -291,6 +291,23 @@ if (!process.env.VERCEL) {
     } catch (err) {
         console.warn('⚠️ Reassessment Cron initialization skipped:', err.message);
     }
+
+    // LLM Validation Cleanup Cron (daily at 02:00)
+    if (process.env.LLM_VALIDATION_ENABLED === 'true') {
+        try {
+            const cron = require('node-cron');
+            const CleanupService = require('./src/modules/llm_validation/services/cleanup.service');
+            cron.schedule('0 2 * * *', () => {
+                console.log('[LLM-Cleanup] Running daily cleanup...');
+                CleanupService.runForAllTenants().catch(err => {
+                    console.error('[LLM-Cleanup] Cron failed:', err.message);
+                });
+            });
+            console.log('[LLM-Validation] Cleanup cron scheduled (daily 02:00)');
+        } catch (err) {
+            console.warn('⚠️ LLM Cleanup Cron initialization skipped:', err.message);
+        }
+    }
 } else {
     console.log('ℹ️ Running on Vercel: Background schedulers disabled.');
 }
