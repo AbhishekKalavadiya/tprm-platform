@@ -216,6 +216,14 @@ app.use('/api/risk-config', require('./src/modules/risks/routes/riskConfig.route
 app.use('/api/admin/remediation-sla', require('./src/modules/risks/routes/slaConfig.routes'));
 app.use('/api/remediation-templates', require('./src/modules/risks/routes/remediationTemplate.routes'));
 
+// LLM Validation Module (feature-flagged)
+if (process.env.LLM_VALIDATION_ENABLED === 'true') {
+    app.use('/api/assessments/:id/llm-validation', require('./src/modules/llm_validation/routes/validation.routes'));
+    console.log('[LLM-Validation] Routes registered');
+} else {
+    console.log('[LLM-Validation] Disabled (LLM_VALIDATION_ENABLED != true)');
+}
+
 // =============================================================================
 // Error Handling Middleware
 // =============================================================================

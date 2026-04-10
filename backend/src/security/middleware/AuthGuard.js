@@ -155,7 +155,10 @@ const RequirePermission = (requiredPermission) => {
             'risks_escalate_manage': ['Business Manager'], // BM intervention on escalated risks; Admin handled via override
 
             // Approval Workflow (vendor approval via assessment)
-            'approve_risks': ['Risk Manager']  // Admin handled via override; controls approve/reject buttons
+            'approve_risks': ['Risk Manager'],  // Admin handled via override; controls approve/reject buttons
+
+            // LLM Validation
+            'llm_validation_run': ['Risk Manager', 'Assessor']  // Admin via override
         };
 
         // 2.1 Custom Permissions (Feature Flags) — Augment Role Permissions
