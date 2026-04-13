@@ -1,0 +1,2401 @@
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+1 
+ 
+ 
+ 
+System and Organization Controls 3 (SOC 3) Report 
+ 
+Report on the [REPORT_SUBJECT] 
+Relevant to Security, Availability, Confidentiality, and Privacy 
+ 
+For the Period October 1, 2024 to September 30, 2025 
+ 
+ 
+ 
+ 
+
+[REPORT_SUBJECT] 
+410 [ADDRESS_1] 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+4 
+ 
+Management’s Report of Its Assertions on the Effectiveness of Its Controls 
+Over the [REPORT_SUBJECT] 
+Based on the Trust Services Criteria for Security, Availability, Confidentiality, and Privacy 
+ 
+ 
+ 
+We, as management of [REPORT_SUBJECT]., are responsible for: 
+ 
+• Identifying the [REPORT_SUBJECT] (System) and describing the boundaries of the 
+System, which are presented in Attachment A 
+• Identifying our service commitments and system requirements 
+• Identifying the risks that would threaten the achievement of our service commitments and 
+system requirements that are the objectives of our System 
+• Identifying, designing, implementing, operating, and monitoring effective controls over the 
+System to mitigate risks that threaten the achievement of the service commitments and system 
+requirements 
+• Selecting the trust services categories and associated criteria that are the basis of our assertion 
+ 
+We confirm to the best of our knowledge and belief that the controls over the System were effective 
+throughout the period October 1, 2024 to September 30, 2025 to provide reasonable assurance that the 
+service commitments and system requirements were achieved based on the trust services criteria 
+relevant to security, availability, confidentiality, and privacy set forth in the AICPA’s TSP section 100, 2017 
+Trust Services Criteria for Security, Availability, Processing Integrity, Confidentiality, and Privacy, in AICPA 
+Trust Services Criteria. 
+ 
+ 
+Very truly yours, 
+ 
+[REPORT_SUBJECT] Management 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+5 
+Attachment A - [REPORT_SUBJECT] Overview 
+ 
+Since 2006, [REPORT_SUBJECT] ([REPORT_SUBJECT]) has provided flexible, scalable and secure IT infrastructure to 
+businesses of all sizes around the world. With [REPORT_SUBJECT], customers can deploy solutions in a cloud computing 
+environment that provides compute power, storage, and other application services over the Internet as 
+their business needs demand. [REPORT_SUBJECT] affords businesses the flexibility to employ the operating systems, 
+application programs, and databases of their choice. 
+Please refer to the Description for the scope of the system description, which includes the services, 
+supporting data centers located in the Regions, [REPORT_SUBJECT] Edge locations, Wavelength locations and Local 
+Zones. 
+ 
+Infrastructure 
+[REPORT_SUBJECT] operates the cloud infrastructure that customers may use to provision computing resources such as 
+processing and storage. The [REPORT_SUBJECT] infrastructure includes the facilities, network, and hardware as well as 
+some operational software (e.g., host operating system, virtualization software, etc.) that support the 
+provisioning and use of these resources. The [REPORT_SUBJECT] infrastructure is designed and managed in accordance 
+with security compliance standards and [REPORT_SUBJECT] best practices. 
+ 
+Components of the System 
+[REPORT_SUBJECT] offers a series of Analytics; Application Integration; Business Productivity; Compute; Customer 
+Engagement; Database; Desktop & App Streaming; Developer Tools; Internet of Things; Management 
+Tools; Media Services; Migration; Mobile Services; Network & Content Delivery; Security, Identity, and 
+Compliance; and Storage services. The following section describes the [REPORT_SUBJECT] services within the scope of 
+this report. These descriptions are not exhaustive, and customers should review documentation provided 
+online for additional information on these services. Any AI functionality made available by services within 
+the scope of this report are not included. 
+ 
+[VENDOR_NAME] API Gateway 
+[VENDOR_NAME] API Gateway is a service that makes it easy for developers to publish, maintain, monitor, and 
+secure APIs at any scale. With [VENDOR_NAME] API Gateway, customers can create a custom API to code running 
+in [REPORT_SUBJECT] Lambda, and then call the Lambda code from customers' API. [VENDOR_NAME] API Gateway can execute 
+[REPORT_SUBJECT] Lambda code in a customer’s account, start [REPORT_SUBJECT] Step Functions state machines, or make calls to 
+[REPORT_SUBJECT] Elastic Beanstalk, [VENDOR_NAME] EC2, or web services outside of [REPORT_SUBJECT] with publicly accessible HTTP 
+endpoints. Using the [VENDOR_NAME] API Gateway console, customers can define customers' REST API and its 
+associated resources and methods, manage customers' API lifecycle, generate customers' client SDKs, and 
+view API metrics. 
+ 
+[VENDOR_NAME] AppFlow 
+[VENDOR_NAME] AppFlow is an integration service that enables customers to securely transfer data between 
+Software-as-a-Service (SaaS) applications like Salesforce, SAP, Zendesk, Slack, and ServiceNow, and [REPORT_SUBJECT] 
+services like [VENDOR_NAME] S3 and [VENDOR_NAME] Redshift. With AppFlow, customers can run data flows at enterprise 
+scale at the frequency they choose - on a schedule, in response to a business event, or on demand. 
+Customers are able to configure data transformation capabilities like filtering and validation to generate 
+rich, ready-to-use data as part of the flow itself, without additional steps. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+6 
+[VENDOR_NAME] Application Recovery Controller 
+[VENDOR_NAME] Application Recovery Controller gives insights into whether customers’ applications and 
+resources are ready for recovery. The Application Recovery Controller also helps manage and coordinate 
+recovery for customers’ applications across [REPORT_SUBJECT] Regions and Availability Zones (AZs). These capabilities 
+make it simpler and more reliable to recover applications by reducing the manual steps required by 
+traditional tools and processes. 
+ 
+[VENDOR_NAME] AppStream 2.0 
+[VENDOR_NAME] AppStream 2.0 is an application streaming service that provides customers instant access to their 
+desktop applications from anywhere. [VENDOR_NAME] AppStream 2.0 simplifies application management, 
+improves security, and reduces costs by moving a customer’s applications from their users’ physical 
+devices to the [REPORT_SUBJECT] Cloud. The [VENDOR_NAME] AppStream 2.0 streaming protocol provides customers a 
+responsive, fluid performance that is almost indistinguishable from a natively installed application. With 
+[VENDOR_NAME] AppStream 2.0, customers can realize the agility to support a broad range of compute and storage 
+requirements for their applications. 
+ 
+[VENDOR_NAME] Athena 
+[VENDOR_NAME] Athena is an interactive query service that makes it easy to analyze data in [VENDOR_NAME] S3 using 
+standard SQL. Athena is serverless, so there is no infrastructure for customers to manage. Athena is highly 
+available; and executes queries using compute resources across multiple facilities and multiple devices in 
+each facility. [VENDOR_NAME] Athena uses [VENDOR_NAME] S3 as its underlying data store, making customers’ data highly 
+available and durable. 
+ 
+[VENDOR_NAME] Augmented AI (excludes Public Workforce and Vendor Workforce for all features) 
+[VENDOR_NAME] Augmented AI (A2I) is a machine learning service which makes it easy to build the workflows 
+required for human review. [VENDOR_NAME] A2I brings human review to all developers, removing the 
+undifferentiated heavy lifting associated with building human review systems or managing large numbers 
+of human reviewers whether it runs on [REPORT_SUBJECT] or not. The public and vendor workforce options of this 
+service are not in scope for purposes of this report. 
+ 
+[VENDOR_NAME] Bedrock (excludes [VENDOR_NAME] Bedrock Marketplace) 
+[VENDOR_NAME] Bedrock is a fully managed service that makes foundation models (FMs) from [VENDOR_NAME] and leading 
+Artificial Intelligence (AI) companies available through an API, so customers can choose from various FMs 
+to find the model that's best suited for their use case. With the [VENDOR_NAME] Bedrock serverless experience, 
+customers can quickly get started, easily experiment with FMs, privately customize FMs with their own 
+data, and seamlessly integrate and deploy them into customer applications using [REPORT_SUBJECT] tools and 
+capabilities. Agents for [VENDOR_NAME] Bedrock are fully managed and make it easier for developers to create 
+generative-AI applications that can deliver up-to-date answers based on proprietary knowledge sources 
+and complete tasks for a wide range of use cases. The Foundational Models (FMs) from [VENDOR_NAME] and 
+leading AI companies, made available by [VENDOR_NAME] Bedrock, and the FMs offered through Bedrock 
+Marketplace, are not included in the design of the controls described in this SOC report. 
+ 
+[VENDOR_NAME] Braket 
+[VENDOR_NAME] Braket, the quantum computing service of [REPORT_SUBJECT], is designed to help accelerate scientific research 
+and software development for quantum computing. [VENDOR_NAME] Braket provides everything customers need 
+to build, test, and run quantum programs on [REPORT_SUBJECT], including access to different types of quantum 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+7 
+computers and classical circuit simulators and a unified development environment for building and 
+executing quantum circuits. [VENDOR_NAME] Braket also manages the classical infrastructure required for the 
+execution of hybrid quantum-classical algorithms. When customers choose to interact with quantum 
+computers provided by third-parties, [VENDOR_NAME] Braket anonymizes the content, so that only content 
+necessary to process the quantum task is sent to the quantum hardware provider. No [REPORT_SUBJECT] account 
+information is shared and customer data is not stored outside of [REPORT_SUBJECT]. 
+ 
+[VENDOR_NAME] Chime 
+[VENDOR_NAME] Chime is a communications service that lets customers meet, chat, and place business calls inside 
+and outside organizations, all using a single application. With [VENDOR_NAME] Chime, customers can conduct and 
+attend online meetings with HD video, audio, screen sharing, meeting chat, dial—in numbers, and in-room 
+video conference support. Customer can use chat and chat rooms for persistent communications across 
+desktop and mobile devices. Customers are also able to administer enterprise users, manage policies, and 
+set up SSO or other advanced features in minutes using [VENDOR_NAME] Chime management console. 
+ 
+[VENDOR_NAME] Chime SDK 
+The [VENDOR_NAME] Chime SDK is a set of real-time communications components that customers can use to 
+quickly add messaging, audio, video, and screen sharing capabilities to their web or mobile applications. 
+Customers can use the [VENDOR_NAME] Chime SDK to build real-time media applications that can send and receive 
+audio and video and allow content sharing. The [VENDOR_NAME] Chime SDK works independently of any [VENDOR_NAME] 
+Chime administrator accounts and does not affect meetings hosted on [VENDOR_NAME] Chime. 
+ 
+[VENDOR_NAME] Cloud Directory 
+[VENDOR_NAME] Cloud Directory enables customers to build flexible cloud-native directories for organizing 
+hierarchies of data along multiple dimensions. Customers also can create directories for a variety of use 
+cases, such as organizational charts, course catalogs, and device registries. For example, customers can 
+create an organizational chart that can be navigated through separate hierarchies for reporting structure, 
+location, and cost center. 
+ 
+[VENDOR_NAME] CloudFront (excludes content delivery through [VENDOR_NAME] CloudFront Embedded Point of 
+Presences) 
+[VENDOR_NAME] CloudFront is a fast content delivery network (CDN) web service that securely delivers data, 
+videos, applications and APIs to customers globally with low latency and high-transfer speeds. 
+ 
+CloudFront delivers customers' content through a worldwide network of Edge locations. When an end 
+user requests content that customers serve with CloudFront, the user is routed to the Edge location that 
+provides the lowest latency, so content is delivered with the best possible performance. If the content is 
+already in that Edge location, CloudFront delivers it immediately. 
+ 
+[VENDOR_NAME] CloudWatch 
+[VENDOR_NAME] CloudWatch is a monitoring and management service built for developers, system operators, site 
+reliability engineers (SRE), and IT managers. CloudWatch provides the customers with data and actionable 
+insights to monitor their applications, understand and respond to system-wide performance changes, 
+optimize resource utilization, and get a unified view of operational health. CloudWatch collects 
+monitoring and operational data in the form of logs, metrics, and events, providing the customers with a 
+unified view of [REPORT_SUBJECT] resources, applications and services that run on [REPORT_SUBJECT], and on-premises servers. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+8 
+[VENDOR_NAME] CloudWatch Logs 
+[VENDOR_NAME] CloudWatch Logs is a service used to monitor, store, and access log files from [VENDOR_NAME] Elastic 
+Compute Cloud (EC2) instances, [REPORT_SUBJECT] CloudTrail, Route 53 and other sources. CloudWatch Logs enables 
+customers to centralize the logs from systems, applications and [REPORT_SUBJECT] services used in a single, highly 
+scalable service. Customers can easily view them, search for patterns, filter on specific fields or archive 
+them securely for future analysis. CloudWatch Logs enables customers to view logs, regardless of their 
+source, as a single and consistent flow of events ordered by time, and to query them based on specific 
+criteria. 
+ 
+[VENDOR_NAME] Cognito 
+[VENDOR_NAME] Cognito lets customers add user sign-up, sign-in, and manage permissions for mobile and web 
+applications. Customers can create their own user directory within [VENDOR_NAME] Cognito. Customers can also 
+choose to authenticate users through social identity providers such as Facebook, Twitter, or [VENDOR_NAME]; with 
+SAML identity solutions; or by using customers' own identity system. 
+ 
+[VENDOR_NAME] Comprehend 
+[VENDOR_NAME] Comprehend is a natural language processing (NLP) service that uses machine learning to find 
+insights and relationships in text. [VENDOR_NAME] Comprehend uses machine learning to help the customers 
+uncover insights and relationships in their unstructured data without machine learning experience. The 
+service identifies the language of the text; extracts key phrases, places, people, brands, or events; 
+understands how positive or negative the text is; analyzes text using tokenization and parts of speech; 
+and automatically organizes a collection of text files by topic. 
+ 
+[VENDOR_NAME] Comprehend Medical 
+[VENDOR_NAME] Comprehend Medical is a HIPAA-eligible natural language processing (NLP) service that facilitates 
+the use of machine learning to extract relevant medical information from unstructured text. Using 
+[VENDOR_NAME] Comprehend Medical, customers can quickly and accurately gather information, such as medical 
+condition, medication, dosage, strength, and frequency from a variety of sources like doctors’ notes, 
+clinical trial reports, and patient health records. [VENDOR_NAME] Comprehend Medical uses advanced machine 
+learning models to accurately and quickly identify medical information, such as medical conditions and 
+medications, and determines their relationship to each other, for instance, medicine dosage and strength. 
+ 
+[VENDOR_NAME] Connect 
+[VENDOR_NAME] Connect is an AI-powered, omnichannel contact center as a service (CCaaS) solution. It offers 
+easy, self-service configuration and enables dynamic, personal, and natural customer engagement at any 
+scale. [VENDOR_NAME] Connect provides a seamless experience for both contact center customers and agents. 
+[VENDOR_NAME] Connect empowers businesses to proactively engage their customers at scale with relevant 
+information, including appointment reminders, product recommendations, and marketing promotions. 
+This comprehensive solution integrates various communication channels into a single, unified system, 
+enhancing customer service efficiency. 
+ 
+[VENDOR_NAME] Data Firehose 
+[VENDOR_NAME] Data Firehose is a reliable way to load streaming data into data stores and analytics tools. It can 
+capture, transform, and load streaming data into [VENDOR_NAME] S3, [VENDOR_NAME] Redshift, and [VENDOR_NAME] OpenSearch 
+Service enabling near real-time analytics with existing business intelligence tools and dashboards 
+customers are already using today. The service automatically scales to match the throughput of the 
+customers’ data and requires no ongoing administration. It can also batch, compress, transform, and 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+9 
+encrypt the data before loading it, minimizing the amount of storage used at the destination and 
+increasing security. 
+ 
+[VENDOR_NAME] DataZone 
+[VENDOR_NAME] DataZone is a data management service that makes it faster and easier for customers to catalog, 
+discover, share, and govern data stored across [REPORT_SUBJECT], on premises, and third-party sources. With [VENDOR_NAME] 
+DataZone, engineers, data scientists, product managers, analysts, and business users can quickly access 
+data throughout an organization so that they can discover, use, and collaborate to derive data-driven 
+insights. Administrators and data owners who oversee an organization's data assets can easily manage 
+and govern access to data. [VENDOR_NAME] DataZone provides built-in workflows for data consumers to request 
+access to data and for data owners to approve the access. 
+ 
+[VENDOR_NAME] Detective 
+[VENDOR_NAME] Detective allows customers to easily analyze, investigate, and quickly identify the root cause of 
+potential security issues or suspicious activity. [VENDOR_NAME] Detective collects log data from customer’s [REPORT_SUBJECT] 
+resources and uses machine learning, statistical analysis, and graph theory to build a linked set of data 
+that enables customers to conduct faster and more efficient security investigations. [REPORT_SUBJECT] Security services 
+can be used to identify potential security issues or findings. 
+ 
+[VENDOR_NAME] Detective can analyze trillions of events from multiple data sources and automatically creates a 
+unified, interactive view of the resources, users, and the interactions between them over time. With this 
+unified view, customers can visualize all the details and context in one place to identify the underlying 
+reasons for the findings, drill down into relevant historical activities, and quickly determine the root cause. 
+ 
+[VENDOR_NAME] DevOps Guru 
+[VENDOR_NAME] DevOps Guru is a service powered by machine learning (ML) that is designed to improve an 
+application’s operational performance and availability. DevOps Guru helps detect behaviors that deviate 
+from normal operating patterns so customers can identify operational issues before they impact them. 
+ 
+DevOps Guru uses ML models informed by years of [VENDOR_NAME].com and [REPORT_SUBJECT] operational excellence to 
+identify anomalous application behavior (for example, increased latency, error rates, resource constraints, 
+and others) and helps surface critical issues that could cause potential outages or service disruptions. 
+When DevOps Guru identifies a critical issue, it automatically sends an alert and provides a summary of 
+related anomalies, the likely root cause, and context for when and where the issue occurred. When 
+possible, DevOps Guru also helps provide recommendations on how to remediate the issue. 
+ 
+[VENDOR_NAME] DocumentDB (with MongoDB compatibility) 
+[VENDOR_NAME] DocumentDB (with MongoDB compatibility) is a fast, scalable, and highly available document 
+database service that supports MongoDB workloads. [VENDOR_NAME] DocumentDB is designed from the ground-
+up to give customers the performance, scalability, and availability customers need when operating 
+mission-critical MongoDB workloads at scale. [VENDOR_NAME] DocumentDB implements the Apache 2.0 open-
+source MongoDB 3.6 API by emulating the responses that a MongoDB client expects from a MongoDB 
+server, allowing customers to use their existing MongoDB drivers and tools with [VENDOR_NAME] DocumentDB. 
+[VENDOR_NAME] DocumentDB uses a distributed, fault-tolerant, self-healing storage system that auto-scales up to 
+64 TB per database cluster. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+10 
+[VENDOR_NAME] DynamoDB 
+[VENDOR_NAME] DynamoDB is a managed NoSQL database service. [VENDOR_NAME] DynamoDB enables customers to 
+offload to [REPORT_SUBJECT] the administrative burdens of operating and scaling distributed databases such as 
+hardware provisioning, setup and configuration, replication, software patching, and cluster scaling. 
+ 
+Customers can create a database table that can store and retrieve data and serve any requested traffic. 
+[VENDOR_NAME] DynamoDB automatically spreads the data and traffic for the table over a sufficient number of 
+servers to handle the request capacity specified and the amount of data stored, while maintaining 
+consistent, fast performance. All data items are stored on Solid State Drives (SSDs) and are automatically 
+replicated across multiple AZs in a region. 
+ 
+[VENDOR_NAME] DynamoDB Accelerator (DAX) 
+[VENDOR_NAME] DynamoDB Accelerator (DAX) is a fully managed, highly available caching service built for [VENDOR_NAME] 
+DynamoDB. DAX delivers up to a 10 times performance improvement—from milliseconds to 
+microseconds—even at millions of requests per second. DAX does the heavy lifting required to add in-
+memory acceleration to your DynamoDB tables, without requiring developers to manage cache 
+invalidation, data population, or cluster management. 
+ 
+[VENDOR_NAME] EC2 Auto Scaling 
+[VENDOR_NAME] EC2 Auto Scaling launches/terminates instances on a customer's behalf according to conditions 
+customers define, such as schedule, changing metrics like average CPU utilization, or health of the 
+instance as determined by EC2 or ELB health checks. It allows customers to have balanced compute across 
+multiple AZs and scale their fleet based on usage. 
+ 
+[VENDOR_NAME] Elastic Block Store (EBS) 
+[VENDOR_NAME] Elastic Block Store (EBS) provides persistent block storage volumes for use with [VENDOR_NAME] EC2 
+instances in the [REPORT_SUBJECT] Cloud. Each [VENDOR_NAME] EBS volume is automatically replicated within its AZ to protect 
+customers from component failure. [VENDOR_NAME] EBS allows customers to create storage volumes from 1 GB 
+to 16 TB that can be mounted as devices by [VENDOR_NAME] EC2 instances. Storage volumes behave like raw, 
+unformatted block devices, with user supplied device names and a block device interface. Customers can 
+create a file system on top of [VENDOR_NAME] EBS volumes or use them in any other way one would use a block 
+device (e.g., a hard drive). 
+ 
+[VENDOR_NAME] EBS volumes are presented as raw unformatted block devices that have been wiped prior to being 
+made available for use. Wiping occurs before reuse. If customers have procedures requiring that all data 
+be wiped via a specific method, customers can conduct a wipe procedure prior to deleting the volume for 
+compliance with customer requirements. [VENDOR_NAME] EBS includes Data Lifecycle Manager, which provides a 
+simple, automated way to back up data stored on [VENDOR_NAME] EBS volumes. 
+ 
+[VENDOR_NAME] Elastic Compute Cloud (EC2) 
+[VENDOR_NAME] Elastic Compute Cloud (EC2) is [VENDOR_NAME]’s Infrastructure as a Service (IaaS) offering, which 
+provides scalable computing capacity using server instances in [REPORT_SUBJECT]’ data centers. [VENDOR_NAME] EC2 is designed 
+to make web-scale computing easier by enabling customers to obtain and configure capacity with minimal 
+friction. Customers create and launch instances, which are virtual machines that are available in a wide 
+variety of hardware and software configurations. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+11 
+Security within [VENDOR_NAME] EC2 is provided on multiple levels: the operating system (OS) of the host layer, 
+the virtual instance OS or guest OS, a firewall, and signed API calls. Each of these items builds on the 
+capabilities of the others. This helps prevent data contained within [VENDOR_NAME] EC2 from being intercepted 
+by unauthorized systems or users and to provide [VENDOR_NAME] EC2 instances themselves security without 
+sacrificing flexibility of configuration. The [VENDOR_NAME] EC2 service utilizes a hypervisor to provide memory 
+and CPU isolation between virtual machines and controls access to network, storage, and other devices, 
+and maintains strong isolation between guest virtual machines. Independent auditors regularly assess the 
+security of [VENDOR_NAME] EC2 and penetration teams regularly search for new and existing vulnerabilities and 
+attack vectors. 
+ 
+[REPORT_SUBJECT] prevents customers from accessing physical hosts or instances not assigned to them by filtering 
+through the virtualization software. 
+ 
+[VENDOR_NAME] EC2 provides a complete firewall solution, referred to as a Security Group. This mandatory 
+inbound firewall is configured in a default deny-all mode to prevent unauthorized access and [VENDOR_NAME] EC2 
+customers must explicitly open the ports needed to allow inbound traffic. 
+ 
+[VENDOR_NAME] provides a Time Sync function for time synchronization in EC2 Linux instances with the 
+Coordinated Universal Time (UTC). It is delivered over the Network Time Protocol (NTP) and uses a fleet 
+of redundant satellite-connected and atomic clocks in each region to provide a highly accurate reference 
+clock via the local [PHONE_1] IPv4 address or fd00:ec2::123 IPv6 address. Irregularities in the Earth’s 
+rate of rotation that cause UTC to drift with respect to the International Celestial Reference Frame (ICRF), 
+by an extra second, are called leap second. Time Sync addresses this clock drift by smoothing out leap 
+seconds over a period of time (commonly called leap smearing) which makes it easy for customer 
+applications to deal with leap seconds. The [VENDOR_NAME] EC2 clock synchronization for the US East (Northern 
+Virginia), US East (Ohio), Asia Pacific (Tokyo), Asia Pacific (Thailand), Asia Pacific (Malaysia), and Europe 
+(Stockholm) regions have been uplifted to achieve accuracy within 100 microseconds versus 1 millisecond 
+for the other regions on supported EC2 instances. Instance types that do not support this will still have 1 
+millisecond accuracy. 
+ 
+[VENDOR_NAME] Elastic Container Registry (ECR) 
+[VENDOR_NAME] Elastic Container Registry is a Docker container image registry that makes it easy for developers 
+to store, manage, and deploy Docker container images. [VENDOR_NAME] Elastic Container Registry is integrated 
+with [VENDOR_NAME] Elastic Container Service (ECS) and [VENDOR_NAME] Elastic Kubernetes Service (EKS). 
+ 
+[VENDOR_NAME] Elastic Container Service 
+[VENDOR_NAME] Elastic Container Service is a highly scalable, high performance container management service 
+that supports Docker containers and allows customers to easily run applications on a managed cluster of 
+[VENDOR_NAME] EC2 instances. [VENDOR_NAME] Elastic Container Service eliminates the need for customers to install, 
+operate, and scale customers' own cluster management infrastructure. With simple API calls, customers 
+can launch and stop Docker-enabled applications, query the complete state of customers' clusters, and 
+access many familiar features like security groups, Elastic Load Balancing, EBS volumes, and IAM roles. 
+Customers can use [VENDOR_NAME] Elastic Container Service to schedule the placement of containers across 
+customers' clusters based on customers' resource needs and availability requirements. 
+ 
+[VENDOR_NAME] Elastic File System (EFS) 
+[VENDOR_NAME] Elastic File System (EFS) provides file storage for [VENDOR_NAME] EC2 instances. EFS presents a network 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+12 
+attached file system interface via the NFS v4 protocol. EFS file systems grow and shrink elastically as data 
+is added and deleted by users. [VENDOR_NAME] EFS spreads data across multiple AZs; in the event that an AZ is 
+not reachable, the structure allows customers to still access their full set of data. The customer is 
+responsible for choosing which of their Virtual Private Clouds (VPCs) they want a file system to be accessed 
+from by creating resources called mount targets. One mount target exists for each AZ, which exposes an 
+IP address and DNS name for mounting the customer’s file system onto their EC2 instances. Customers 
+then log into their EC2 instance and issue a ‘mount’ command, pointing at their mount target’ IP address 
+or DNS name. A mount target is assigned one or more VPC security groups to which it belongs. The VPC 
+security groups define rules for what VPC traffic can reach the mount targets and in turn can reach the 
+file system. 
+ 
+[VENDOR_NAME] Elastic Kubernetes Service (EKS) 
+[VENDOR_NAME] Elastic Kubernetes Service (EKS) makes it easy to deploy, manage, and scale containerized 
+applications using Kubernetes on [REPORT_SUBJECT]. [VENDOR_NAME] EKS runs the Kubernetes management infrastructure for 
+the customer across multiple [REPORT_SUBJECT] AZs to eliminate a single point of failure. [VENDOR_NAME] EKS is certified 
+Kubernetes conformant so the customers can use existing tooling and plugins from partners and the 
+Kubernetes community. Applications running on any standard Kubernetes environment are fully 
+compatible and can be easily migrated to [VENDOR_NAME] EKS. 
+ 
+[VENDOR_NAME] Elastic MapReduce (EMR) 
+[VENDOR_NAME] Elastic MapReduce (EMR) is a web service that provides managed Hadoop clusters on [VENDOR_NAME] 
+EC2 instances running a Linux operating system. [VENDOR_NAME] EMR uses Hadoop processing combined with 
+several [REPORT_SUBJECT] products to do such tasks as web indexing, data mining, log file analysis, machine learning, 
+scientific simulation, and data warehousing. [VENDOR_NAME] EMR actively manages clusters for customers, 
+replacing failed nodes and adjusting capacity as requested. [VENDOR_NAME] EMR securely and reliably handles a 
+broad set of big data use cases, including log analysis, web indexing, data transformations (ETL), machine 
+learning, financial analysis, scientific simulation, and bioinformatics. 
+ 
+[VENDOR_NAME] ElastiCache 
+[VENDOR_NAME] ElastiCache automates management tasks for in-memory cache environments, such as patch 
+management, failure detection, and recovery. It works in conjunction with other [REPORT_SUBJECT] services to provide 
+a managed in-memory cache. For example, an application running in [VENDOR_NAME] EC2 can securely access an 
+[VENDOR_NAME] ElastiCache Cluster in the same region with very slight latency. 
+ 
+Using the [VENDOR_NAME] ElastiCache service, customers create a Cache Cluster, which is a collection of one or 
+more Cache Nodes, each running an instance of the Memcached, Redis Engine, or DAX Engine. A Cache 
+Node is a self-contained environment which provides a fixed-size chunk of secure, network-attached RAM. 
+Each Cache Node runs an instance of the Memcached, Redis Engine, or DAX Engine, and has its own DNS 
+name and port. Multiple types of Cache Nodes are supported, each with varying amounts of associated 
+memory. 
+ 
+[VENDOR_NAME] EventBridge 
+[VENDOR_NAME] EventBridge delivers a near real-time stream of events that describe changes in [REPORT_SUBJECT] resources. 
+Customers can configure routing rules to determine where to send collected data to build application 
+architectures that react in real time to the data sources. [VENDOR_NAME] EventBridge becomes aware of 
+operational changes as they occur and responds to these changes by taking corrective action as necessary 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+13 
+by sending message to respond to the environment, activating functions, making changes and capturing 
+state information. 
+ 
+[VENDOR_NAME] FinSpace 
+[VENDOR_NAME] FinSpace is a data management and analytics service that makes it easy to store, catalog, and 
+prepare financial industry data at scale. [VENDOR_NAME] FinSpace reduces the time it takes for financial services 
+industry (FSI) customers to find and access all types of financial data for analysis. 
+ 
+[VENDOR_NAME] Forecast 
+[VENDOR_NAME] Forecast uses machine learning to combine time series data with additional variables to build 
+forecasts. With [VENDOR_NAME] Forecast, customers can import time series data and associated data into [VENDOR_NAME] 
+Forecast from their [VENDOR_NAME] S3 database. From there, [VENDOR_NAME] Forecast automatically loads the data, 
+inspects it, and identifies the key attributes needed for forecasting. [VENDOR_NAME] Forecast then trains and 
+optimizes a customer’s custom model and hosts them in a highly available environment where it can be 
+used to generate business forecasts. 
+ 
+[VENDOR_NAME] Forecast is protected by encryption. Any content processed by [VENDOR_NAME] Forecast is encrypted 
+with customer keys through [VENDOR_NAME] Key Management Service and encrypted at rest in the [REPORT_SUBJECT] Region 
+where a customer is using the service. Administrators can also control access to [VENDOR_NAME] Forecast through 
+an [REPORT_SUBJECT] Identity and Access Management (IAM) permissions policy ensuring that sensitive information is 
+kept secure and confidential. 
+ 
+[VENDOR_NAME] Fraud Detector 
+[VENDOR_NAME] Fraud Detector helps detect suspicious online activities such as the creation of fake accounts and 
+online payment fraud. [VENDOR_NAME] Fraud Detector uses machine learning (ML) and 20 years of fraud detection 
+expertise from [REPORT_SUBJECT] and [VENDOR_NAME].com to automatically identify fraudulent activity to catch more fraud, 
+faster. With [VENDOR_NAME] Fraud Detector, customers can create a fraud detection ML model with just a few 
+clicks and use it to evaluate online activities in milliseconds. 
+ 
+[VENDOR_NAME] FSx 
+[VENDOR_NAME] FSx provides third-party file systems. [VENDOR_NAME] FSx provides the customers with the native 
+compatibility of third-party file systems with feature sets for workloads such as Windows-based storage, 
+high-performance computing (HPC), machine learning, and electronic design automation (EDA). The 
+customers don’t have to worry about managing file servers and storage, as [VENDOR_NAME] FSx automates the 
+time-consuming administration tasks such as hardware provisioning, software configuration, patching, 
+and backups. [VENDOR_NAME] FSx integrates the file systems with cloud-native [REPORT_SUBJECT] services, making them even 
+more useful for a broader set of workloads. 
+ 
+[VENDOR_NAME] GuardDuty 
+ [VENDOR_NAME] GuardDuty is a threat detection service that continuously monitors [REPORT_SUBJECT] accounts and workloads 
+for malicious activity and delivers detailed security findings for visibility and remediation. [VENDOR_NAME] 
+GuardDuty uses AI and ML with integrated threat intelligence from [REPORT_SUBJECT] and leading third parties to help 
+[REPORT_SUBJECT] accounts, workloads, and data from threats. 
+ 
+[VENDOR_NAME] Inspector 
+[VENDOR_NAME] Inspector is an automated vulnerability management service that continually scans [REPORT_SUBJECT] 
+workloads for software vulnerabilities and unintended network exposure. [VENDOR_NAME] Inspector removes the 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+14 
+operational overhead associated with deploying and configuring a vulnerability management solution by 
+allowing customers to deploy [VENDOR_NAME] Inspector across all accounts with a single step. 
+ 
+[VENDOR_NAME] Inspector Classic 
+[VENDOR_NAME] Inspector Classic is an automated security assessment service for customers seeking to improve 
+the security and compliance of applications deployed on [REPORT_SUBJECT]. [VENDOR_NAME] Inspector Classic automatically 
+assesses applications for vulnerabilities or deviations from leading practices. After performing an 
+assessment, [VENDOR_NAME] Inspector Classic produces a detailed list of security findings prioritized by level of 
+severity. 
+ 
+[VENDOR_NAME] Kendra 
+[VENDOR_NAME] Kendra is an intelligent search service powered by machine learning. Kendra reimagines 
+enterprise search for customer websites and applications so employees and customers can easily find 
+content, even when it's scattered across multiple locations and content repositories. 
+ 
+[VENDOR_NAME] Keyspaces (for Apache Cassandra) 
+[VENDOR_NAME] Keyspaces (for Apache Cassandra) is a scalable, highly available Apache Cassandra–compatible 
+database service. With [VENDOR_NAME] Keyspaces, customers can run Cassandra workloads on [REPORT_SUBJECT] using the 
+same Cassandra application code and developer tools that customers use today. [VENDOR_NAME] Keyspaces is 
+serverless and gives customers the performance, elasticity, and enterprise features customers need to 
+operate business-critical Cassandra workloads at scale. 
+ 
+[VENDOR_NAME] Kinesis Data Streams 
+[VENDOR_NAME] Kinesis Data Streams is a scalable and durable real-time data streaming service. Kinesis Data 
+Streams can continuously capture gigabytes of data per second from hundreds of thousands of sources 
+such as website clickstreams, database event streams, financial transactions, social media feeds, IT logs 
+and location-tracking events. The collected data is available in milliseconds to enable real-time analytics 
+use cases such as real-time dashboards, real-time anomaly detection, dynamic pricing and more. 
+ 
+[VENDOR_NAME] Kinesis Video Streams 
+[VENDOR_NAME] Kinesis Video Streams makes it easy to securely stream video from connected devices to [REPORT_SUBJECT] for 
+analytics, machine learning (ML), playback, and other processing. Kinesis Video Streams automatically 
+provisions and elastically scales the infrastructure needed to ingest streaming video data from millions of 
+devices. It also durably stores, encrypts, and indexes video data in the streams, and allows the customers 
+to access their data through easy-to-use APIs. Kinesis Video Streams enables the customers to playback 
+video for live and on-demand viewing, and quickly build applications that take advantage of computer 
+vision and video analytics. 
+ 
+[VENDOR_NAME] Lex 
+[VENDOR_NAME] Lex is a service for building conversational interfaces into any application using voice and text. 
+[VENDOR_NAME] Lex provides the advanced deep learning functionalities of automatic speech recognition (ASR) 
+for converting speech to text, and natural language understanding (NLU) to recognize the intent of the 
+text, to enable customers to build applications with highly engaging user experiences and lifelike 
+conversational interactions. [VENDOR_NAME] Lex scales automatically, so customers do not need to worry about 
+managing infrastructure. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+15 
+[VENDOR_NAME] Location Service 
+[VENDOR_NAME] Location Service makes it easy for developers to add location functionality to applications without 
+compromising data security and user privacy. With [VENDOR_NAME] Location Service, customers can build 
+applications that provide maps and points of interest, convert street addresses into geographic 
+coordinates, calculate routes, track resources, and trigger actions based on location. [VENDOR_NAME] Location 
+Service uses high-quality geospatial data to provide maps, places, routes, tracking, and geofencing. 
+[VENDOR_NAME] Macie 
+[VENDOR_NAME] Macie is a data security and data privacy service that uses machine learning and pattern matching 
+to help customers discover, monitor, and protect their sensitive data in [REPORT_SUBJECT]. 
+ 
+Macie automates the discovery of sensitive data, such as personally identifiable information (PII) and 
+financial data, to provide customers with a better understanding of the data that organization stores in 
+[VENDOR_NAME] Simple Storage Service ([VENDOR_NAME] S3). Macie also provides customers with an inventory of the S3 
+buckets, and it automatically evaluates and monitors those buckets for security and access control. Within 
+minutes, Macie can identify and report overly permissive or unencrypted buckets for the organization. 
+ 
+If Macie detects sensitive data or potential issues with the security or privacy of customer content, it 
+creates detailed findings for customers to review and remediate as necessary. Customers can review and 
+analyze these findings directly in Macie, or monitor and process them by using other services, applications, 
+and systems. 
+ 
+[VENDOR_NAME] Managed Grafana 
+[VENDOR_NAME] Managed Grafana is a service for open-source Grafana, providing interactive data visualization 
+for monitoring and operational data. Using [VENDOR_NAME] Managed Grafana, customers can visualize, analyze, 
+and alarm on their metrics, logs, and traces collected from multiple data sources in their observability 
+system, including [REPORT_SUBJECT], third-party ISVs, and other resources across their IT portfolio. [VENDOR_NAME] Managed 
+Grafana offloads the operational management of Grafana by automatically scaling compute and database 
+infrastructure as usage demands increase, with automated version updates and security 
+patching. [VENDOR_NAME] Managed Grafana natively integrates with [REPORT_SUBJECT] services so customers can securely add, 
+query, visualize, and analyze their [REPORT_SUBJECT] data across multiple accounts and regions with a few clicks in the 
+[REPORT_SUBJECT] Console. [VENDOR_NAME] Managed Grafana integrates with [REPORT_SUBJECT] IAM Identity Center and supports Security 
+Assertion Markup Language (SAML) 2.0, so customers can set up user access to specific dashboards and 
+data sources for only certain users in their corporate directory. 
+ 
+[VENDOR_NAME] Managed Service for Apache Flink 
+[VENDOR_NAME] Managed Service for Apache Flink is an easy way for customers to analyze streaming data, gain 
+actionable insights, and respond to business and customer needs in real time. [VENDOR_NAME] Managed Service 
+for Apache Flink reduces the complexity of building, managing, and integrating streaming applications 
+with other [REPORT_SUBJECT] services. SQL users can easily query streaming data or build entire streaming applications 
+using templates and an interactive SQL editor. Java developers can quickly build sophisticated streaming 
+applications using open-source Java libraries and [REPORT_SUBJECT] integrations to transform and analyze data in real-
+time. 
+ 
+[VENDOR_NAME] Managed Service for Prometheus 
+[VENDOR_NAME] Managed Service for Prometheus is a Prometheus-compatible monitoring and alerting service 
+that facilitates monitoring of containerized applications and infrastructure at scale. The Cloud Native 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+16 
+Computing Foundation’s Prometheus project is an open-source monitoring and alerting solution 
+optimized for container environments. With [VENDOR_NAME] Managed Service for Prometheus, customers can 
+use the open-source Prometheus query language (PromQL) to monitor and alert on the performance of 
+containerized workloads, without having to scale and operate the underlying infrastructure. [VENDOR_NAME] 
+Managed Service for Prometheus automatically scales the ingestion, storage, alerting, and querying of 
+operational metrics as workloads grow or shrink, and it is integrated with [REPORT_SUBJECT] security services to enable 
+fast and secure access to data. 
+ 
+[VENDOR_NAME] Managed Streaming for Apache Kafka 
+[VENDOR_NAME] Managed Streaming for Apache Kafka is a service that makes it easy for customers to build and 
+run applications that use Apache Kafka to process streaming data. Apache Kafka is an open-source 
+platform for building real-time streaming data pipelines and applications. With [VENDOR_NAME] MSK, customers 
+can use Apache Kafka APIs to populate data lakes, stream changes to and from databases, and power 
+machine learning and analytics applications. 
+ 
+[VENDOR_NAME] Managed Workflows for Apache Airflow ([VENDOR_NAME] MWAA) 
+[VENDOR_NAME] Managed Workflows for Apache Airflow is a service for Apache Airflow that lets customers use 
+their current, familiar Apache Airflow platform to orchestrate their workflows. Customers gain improved 
+scalability, availability, and security without the operational burden of managing underlying 
+infrastructure. [VENDOR_NAME] Managed Workflows for Apache Airflow orchestrates customer workflows using 
+Directed Acyclic Graphs (DAGs) written in Python. Customers provide [VENDOR_NAME] Managed Workflows for 
+Apache Airflow an [VENDOR_NAME] Simple Storage Service (S3) bucket where customer’s DAGs, plugins, and 
+Python requirements reside. Then customers can run and monitor their DAGs from the [REPORT_SUBJECT] Management 
+Console, a command line interface (CLI), a software development kit (SDK), or the Apache Airflow user 
+interface (UI). 
+ 
+[VENDOR_NAME] MemoryDB 
+[VENDOR_NAME] MemoryDB is a Redis-compatible, durable, in-memory database service. It is purpose-built for 
+modern applications with microservices architectures. 
+ 
+[VENDOR_NAME] MemoryDB is compatible with Redis, an open-source data store, enabling customers to quickly 
+build applications using the same flexible Redis data structures, APIs, and commands that they already 
+use today. With [VENDOR_NAME] MemoryDB, all of the customer’s data is stored in memory, which enables the 
+customer to achieve microsecond read and single-digit millisecond write latency and high throughput. 
+[VENDOR_NAME] MemoryDB also stores data durably across multiple AZs using a distributed transactional log to 
+enable fast failover, database recovery, and node restarts. Delivering both in-memory performance and 
+Multi-AZ durability, [VENDOR_NAME] MemoryDB can be used as a high-performance primary database for 
+microservices applications eliminating the need to separately manage both a cache and durable database. 
+ 
+[VENDOR_NAME] MQ 
+[VENDOR_NAME] MQ is a managed message broker service for Apache ActiveMQ and RabbitMQ that sets up and 
+operates message brokers in the cloud. Message brokers allow different software systems – often using 
+different programming languages, and on different platforms – to communicate and exchange 
+information. Messaging is the communications backbone that connects and integrates the components 
+of distributed applications, such as order processing, inventory management, and order fulfillment for e-
+commerce. [VENDOR_NAME] MQ manages the administration and maintenance of two open-source message 
+brokers, ActiveMQ and RabbitMQ. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+17 
+[VENDOR_NAME] Neptune 
+[VENDOR_NAME] Neptune is a fast and reliable graph database service that makes it easy to build and run 
+applications that work with highly connected datasets. The core of [VENDOR_NAME] Neptune is a purpose-built, 
+high-performance graph database engine optimized for storing billions of relationships and querying the 
+graph with milliseconds latency. [VENDOR_NAME] Neptune supports popular graph models, Property Graph, and 
+W3C's RDF, and their respective query languages Apache, TinkerPop Gremlin, and SPARQL, allowing 
+customers to easily build queries that efficiently navigate highly connected datasets. Neptune powers 
+graph use cases such as recommendation engines, fraud detection, knowledge graphs, drug discovery, 
+and network security. 
+ 
+[VENDOR_NAME] OpenSearch Service 
+[VENDOR_NAME] OpenSearch Service is a service that makes it easy for the customer to deploy, secure, and 
+operate OpenSearch cost effectively at scale. [VENDOR_NAME] OpenSearch Service lets the customers pay only for 
+what they use – there are no upfront costs or usage requirements. With [VENDOR_NAME] OpenSearch Service, the 
+customers get the ELK stack they need, without the operational overhead. 
+ 
+[VENDOR_NAME] Personalize 
+[VENDOR_NAME] Personalize is a machine learning service that makes it easy for developers to create 
+individualized recommendations for customers using their applications. [VENDOR_NAME] Personalize makes it easy 
+for developers to build applications capable of delivering a wide array of personalization experiences, 
+including specific product recommendations, personalized product re-ranking and customized direct 
+marketing. [VENDOR_NAME] Personalize goes beyond rigid static rule- based recommendation systems and trains, 
+tunes, and deploys custom machine learning models to deliver highly customized recommendations to 
+customers across industries such as retail, media and entertainment. 
+ 
+[VENDOR_NAME] Pinpoint and End User Messaging 
+[VENDOR_NAME] Pinpoint and End User Messaging helps customers engage with their customers by sending email, 
+SMS, and mobile push messages. The customers can use [VENDOR_NAME] Pinpoint and End User Messaging 
+to send targeted messages (such as promotional alerts and customer retention campaigns), as well as 
+direct messages (such as order confirmations and password reset messages) to their customers. 
+ 
+[VENDOR_NAME] Polly 
+[VENDOR_NAME] Polly is a service that turns text into lifelike speech, allowing customers to create applications 
+that talk, and build entirely new categories of speech-enabled products. [VENDOR_NAME] Polly is a Text-to-
+Speech service that uses advanced deep learning technologies to synthesize speech that sounds like a 
+human voice. 
+ 
+[VENDOR_NAME] Q Business 
+[VENDOR_NAME] Q Business is a service that deploys a generative AI business expert for your enterprise data. It 
+comes with a built-in user interface, where users ask complex questions in natural language, create or 
+compare documents, generate document summaries, and interact with their third- party applications. 
+ 
+[VENDOR_NAME] Q Developer 
+[VENDOR_NAME] Q Developer is a generative artificial intelligence (AI) powered conversational assistant that can 
+help customers understand, build, extend, and operate [REPORT_SUBJECT] applications. Customers can ask questions 
+about [REPORT_SUBJECT] architecture, [REPORT_SUBJECT] resources, best practices, documentation, support, and more. When used 
+in an integrated development environment (IDE), [VENDOR_NAME] Q provides software development assistance. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+18 
+[VENDOR_NAME] Q can chat about code, provide inline code completions, generate net new code, scan your code 
+for security vulnerabilities, and make code upgrades and improvements, such as language updates, 
+debugging, and optimizations. 
+ 
+[VENDOR_NAME] Quantum Ledger Database (QLDB) 
+[VENDOR_NAME] Quantum Ledger Database (QLDB) is a ledger database that provides a transparent, immutable 
+and cryptographically verifiable transaction log owned by a central trusted authority. [VENDOR_NAME] QLDB can 
+be used to track each and every application data change and maintains a complete and verifiable history 
+of changes over time. 
+ 
+[VENDOR_NAME] QuickSight 
+[VENDOR_NAME] QuickSight is a fast, cloud-powered business analytics service that makes it easy to build 
+visualizations, perform ad-hoc analysis, and quickly get business insights from customers’ data. Using this 
+cloud-based service customers can connect to their data, perform advanced analysis, and create 
+visualizations and dashboards that can be accessed from any browser or mobile device. 
+ 
+[VENDOR_NAME] Redshift 
+[VENDOR_NAME] Redshift is a data warehouse service to analyze data using a customer’s existing Business 
+Intelligence (BI) tools. [VENDOR_NAME] Redshift also includes Redshift Spectrum, allowing customers to directly 
+run SQL queries against Exabytes of unstructured data in [VENDOR_NAME] S3. 
+ 
+[VENDOR_NAME] Rekognition 
+The easy-to-use Rekognition API allows customers to automatically identify objects, people, text, scenes, 
+and activities, as well as detect any inappropriate content. Developers can quickly build a searchable 
+content library to optimize media workflows, enrich recommendation engines by extracting text in 
+images, or integrate secondary authentication into existing applications to enhance end-user security. 
+With a wide variety of use cases, [VENDOR_NAME] Rekognition enables the customers to easily add the benefits of 
+computer vision to the business. 
+ 
+[VENDOR_NAME] Relational Database Service (RDS) 
+[VENDOR_NAME] Relational Database Service (RDS) enables customers to set up, operate, and scale a relational 
+database in the cloud. [VENDOR_NAME] RDS manages backups, software patching, automatic failure detection, 
+and recovery. It provides cost-efficient and resizable capacity while automating time-consuming 
+administration tasks such as hardware provisioning, database setup, patching and backups. 
+ 
+[VENDOR_NAME] Route 53 
+[VENDOR_NAME] Route 53 provides managed Domain Name System (DNS) web service. [VENDOR_NAME] Route 53 connects 
+user requests to infrastructure running both inside and outside of [REPORT_SUBJECT]. Customers can use [VENDOR_NAME] Route 
+53 to configure DNS health checks to route traffic to healthy endpoints or to independently monitor the 
+health of their application and its endpoints. [VENDOR_NAME] Route 53 enables customers to manage traffic 
+globally through a variety of routing types, including Latency Based Routing, Geo DNS, and Weighted 
+Round Robin, all of these routing types can be combined with DNS Failover. [VENDOR_NAME] Route 53 also offers 
+Domain Name Registration; customers can purchase and manage domain names such as [DOMAIN_1] 
+and [VENDOR_NAME] Route 53 will automatically configure DNS settings for their domains. [VENDOR_NAME] Route 53 sends 
+automated requests over the internet to a resource, such as a web server, to verify that it is reachable, 
+available, and functional. Customers also can choose to receive notifications when a resource becomes 
+unavailable and choose to route internet traffic away from unhealthy resources. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+19 
+[VENDOR_NAME] S3 Glacier 
+[VENDOR_NAME] S3 Glacier is an archival storage solution for data that is infrequently accessed for which retrieval 
+times of several hours are suitable. Data in [VENDOR_NAME] S3 Glacier is stored as an archive. Archives in [VENDOR_NAME] 
+S3 Glacier can be created or deleted, but archives cannot be modified. [VENDOR_NAME] S3 Glacier archives are 
+organized in vaults. All vaults created have a default permission policy that only permits access by the 
+account creator or users that have been explicitly granted permission. [VENDOR_NAME] S3 Glacier enables 
+customers to set access policies on their vaults for users within their [REPORT_SUBJECT] Account. User policies can 
+express access criteria for [VENDOR_NAME] S3 Glacier on a per vault basis. Customers can enforce Write Once Read 
+Many (WORM) semantics for users through user policies that forbid archive deletion. 
+ 
+[VENDOR_NAME] SageMaker AI (formerly [VENDOR_NAME] SageMaker) (excludes Studio Lab, Public Workforce and Vendor 
+Workforce for all features) 
+[VENDOR_NAME] SageMaker AI is a platform that enables developers and data scientists to quickly and easily build, 
+train, and deploy machine learning models at any scale. [VENDOR_NAME] SageMaker AI removes the barriers that 
+typically “slow down” developers who want to use machine learning. 
+ 
+[VENDOR_NAME] SageMaker AI removes the complexity that holds back developer success with the process of 
+building, training, and deploying machine learning models at scale. [VENDOR_NAME] SageMaker AI includes 
+modules that can be used together or independently to build, train, and deploy a customer’s machine 
+learning models. 
+ 
+[VENDOR_NAME] Security Lake 
+[VENDOR_NAME] Security Lake automatically centralizes security data from [REPORT_SUBJECT] environments, SaaS providers, on 
+premises, and cloud sources into a purpose-built data lake stored in a customer account. With Security 
+Lake, customers can get a more complete understanding of security data across their entire organization. 
+They can also improve the protection of workloads, applications, and data. 
+ 
+[VENDOR_NAME] Simple Email Service (SES) 
+[VENDOR_NAME] Simple Email Service (SES) is a cost-effective, flexible and scalable email service that enables 
+developers to send mail from within any application. Customers can configure [VENDOR_NAME] SES to support 
+several email use cases including transactional, marketing, or mass email communications. [VENDOR_NAME] SES' 
+flexible IP deployment and email authentication options help drive higher deliverability and protect 
+sender reputation, while sending analytics to measure impact of each email. With [VENDOR_NAME] SES, customers 
+can send email securely, globally and at scale. 
+ 
+[VENDOR_NAME] Simple Notification Service (SNS) 
+[VENDOR_NAME] Simple Notification Service (SNS) is a web service to set up, operate, and send notifications. It 
+provides developers the capability to publish messages from an application and deliver them to 
+subscribers or other applications. [VENDOR_NAME] SNS follows the “publish-subscribe” (pub-sub) messaging 
+paradigm, with notifications being delivered to clients using a “push” mechanism. Using SNS requires 
+defining a "Topic", setting policies on access and delivery of the Topic, subscribing consumers and 
+designating delivery endpoints, and publishing messages to a Topic. Administrators define a Topic as an 
+access point for publishing messages and allowing customers to subscribe to notifications. Security 
+policies are applied to Topics to determine who can publish, who can subscribe, and to designate protocols 
+supported. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+20 
+[VENDOR_NAME] Simple Queue Service (SQS) 
+[VENDOR_NAME] Simple Queue Service (SQS) is a message queuing service that offers a distributed hosted queue 
+for storing messages as they travel between computers. By using [VENDOR_NAME] SQS, developers can move data 
+between distributed components of their applications that perform different tasks, without losing 
+messages or requiring each component to be always available. [VENDOR_NAME] SQS allows customers to build an 
+automated workflow, working in close conjunction with [VENDOR_NAME] EC2 and the other [REPORT_SUBJECT] infrastructure 
+web services. 
+ 
+[VENDOR_NAME] SQS’ main components consist of a frontend request-router fleet, a backend data-storage fleet, 
+a metadata cache fleet, and a dynamic workload management fleet. User queues are mapped to one or 
+more backend clusters. Requests to read, write, or delete messages come into the frontends. The 
+frontends contact the metadata cache to find out which backend cluster hosts that queue and then 
+connect to nodes in that cluster to service the request. 
+ 
+For authorization, [VENDOR_NAME] SQS has its own resource-based permissions system that uses policies written 
+in the same language used for [REPORT_SUBJECT] IAM policies. User permissions for any [VENDOR_NAME] SQS resource can be 
+given either through the [VENDOR_NAME] SQS policy system or the [REPORT_SUBJECT] IAM policy system, which is authorized 
+by [REPORT_SUBJECT] Identity and Access Management Service. Such policies with a queue are used to specify which 
+[REPORT_SUBJECT] Accounts have access to the queue as well as the type of access and conditions. 
+ 
+[VENDOR_NAME] Simple Storage Service (S3) 
+[VENDOR_NAME] Simple Storage Service (S3) provides a web services interface that can be used to store and 
+retrieve data from anywhere on the web. To provide customers with the flexibility to determine how, 
+when, and to whom they wish to expose the information they store in [REPORT_SUBJECT], [VENDOR_NAME] S3 APIs provide both 
+bucket and object-level access controls, with defaults that only permit authenticated access by the bucket 
+and/or object creator. Unless a customer grants anonymous access, the first step before a user can access 
+[VENDOR_NAME] S3 is to be authenticated with a request signed using the user’s secret access key. 
+ 
+An authenticated user can read an object only if the user has been granted read permissions in an Access 
+Control List (ACL) at the object level. An authenticated user can list the keys and create or overwrite 
+objects in a bucket only if the user has been granted read and write permissions in an ACL at the bucket 
+level. Bucket and object-level ACLs are independent; an object does not inherit ACLs from its bucket. 
+Permissions to read or modify the bucket or object ACLs are themselves controlled by ACLs that default 
+to creator-only access. Therefore, the customer maintains full control over who has access to its data. 
+Customers can grant access to their [VENDOR_NAME] S3 data to other [REPORT_SUBJECT] users by [REPORT_SUBJECT] Account ID or email, or 
+DevPay Product ID. Customers can also grant access to their [VENDOR_NAME] S3 data to all [REPORT_SUBJECT] users or to 
+everyone (enabling anonymous access). 
+ 
+Network devices supporting [VENDOR_NAME] S3 are configured to only allow access to specific ports on other 
+[VENDOR_NAME] S3 server systems. External access to data stored in [VENDOR_NAME] S3 is logged and the logs are retained 
+for at least 90 days, including relevant access request information, such as the data accessor IP address, 
+object, and operation. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+21 
+[VENDOR_NAME] Simple Workflow Service (SWF) 
+[VENDOR_NAME] Simple Workflow Service (SWF) is an orchestration service for building scalable distributed 
+applications. Often an application consists of several different tasks to be performed in a particular 
+sequence driven by a set of dynamic conditions. [VENDOR_NAME] SWF enables developers to architect and 
+implement these tasks, run them in the cloud or on-premises and coordinate their flow. [VENDOR_NAME] SWF 
+manages the execution flow such that tasks are load balanced across the workers, inter-task dependencies 
+are respected, concurrency is handled appropriately, and child workflows are executed. 
+ 
+[VENDOR_NAME] SWF enables applications to be built by orchestrating tasks coordinated by a decider process. 
+Tasks represent logical units of work and are performed by application components that can take any 
+form, including executable code, scripts, web service calls, and human actions. 
+ 
+Developers implement workers to perform tasks. They run their workers either on cloud infrastructure, 
+such as [VENDOR_NAME] EC2, or off-cloud. Tasks can be long-running, may fail, may timeout and may complete 
+with varying throughputs and latencies. [VENDOR_NAME] SWF stores tasks for workers, assigns them when workers 
+are ready, tracks their progress, and keeps their latest state, including details on their completion. To 
+orchestrate tasks, developers write programs that get the latest state of tasks from [VENDOR_NAME] SWF and use 
+it to initiate subsequent tasks in an ongoing manner. [VENDOR_NAME] SWF maintains an application’s execution 
+state durably so that the application can be resilient to failures in individual application components. 
+ 
+[VENDOR_NAME] SWF provides auditability by giving customers visibility into the execution of each step in the 
+application. The Management Console and APIs let customers monitor all running executions of the 
+application. The customer can zoom in on any execution to see the status of each task and its input and 
+output data. To facilitate troubleshooting and historical analysis, [VENDOR_NAME] SWF retains the history of 
+executions for any number of days that the customer can specify, up to a maximum of 90 days. 
+ 
+The actual processing of tasks happens on compute resources owned by the end customer. Customers 
+are responsible for securing these compute resources, for example if a customer uses [VENDOR_NAME] EC2 for 
+workers then they can restrict access to their instances in [VENDOR_NAME] EC2 to specific [REPORT_SUBJECT] IAM users. In 
+addition, customers are responsible for encrypting sensitive data before it is passed to their workflows 
+and decrypting it in their workers. 
+ 
+[VENDOR_NAME] SimpleDB 
+[VENDOR_NAME] SimpleDB is a non-relational data store that allows customers to store and query data items via 
+web services requests. [VENDOR_NAME] SimpleDB then creates and manages multiple geographically distributed 
+replicas of data automatically to enable high availability and data durability. 
+ 
+Data in [VENDOR_NAME] SimpleDB is stored in domains, which are similar to database tables except that functions 
+cannot be performed across multiple domains. [VENDOR_NAME] SimpleDB APIs provide domain-level controls that 
+only permit authenticated access by the domain creator. 
+ 
+Data stored in [VENDOR_NAME] SimpleDB is redundantly stored in multiple physical locations as part of normal 
+operation of those services. [VENDOR_NAME] SimpleDB provides object durability by protecting data across 
+multiple AZs on the initial write and then actively doing further replication in the event of device 
+unavailability or detected bit-rot. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+22 
+[VENDOR_NAME] Textract 
+[VENDOR_NAME] Textract automatically extracts text and data from scanned documents. With Textract customers 
+can quickly automate document workflows, enabling customers to process large volumes of document 
+pages in a short period of time. Once the information is captured, customers can take action on it within 
+their business applications to initiate next steps for a loan application or medical claims processing. 
+Additionally, customers can create search indexes, build automated approval workflows, and better 
+maintain compliance with document archival rules by flagging data that may require redaction. 
+ 
+[VENDOR_NAME] Timestream 
+[VENDOR_NAME] Timestream is a fast, scalable, and serverless time series database service for IoT and operational 
+applications that makes it easy to store and analyze trillions of events per day up to 1,000 times faster 
+and at a fraction of the cost of relational databases. [VENDOR_NAME] Timestream saves customers time and cost 
+in managing the lifecycle of time series data by keeping recent data in memory and moving historical data 
+to a cost optimized storage tier based upon user defined policies. [VENDOR_NAME] Timestream's purpose-built 
+query engine lets customers access and analyze recent and historical data together, without needing to 
+specify explicitly in the query whether the data resides in the in-memory or cost-optimized tier. [VENDOR_NAME] 
+Timestream has built-in time series analytics functions, helping customers identify trends and patterns in 
+data in real-time. 
+ 
+[VENDOR_NAME] Transcribe 
+[VENDOR_NAME] Transcribe makes it easy for customers to add speech-to-text capability to their applications. 
+Audio data is virtually impossible for computers to search and analyze. Therefore, recorded speech needs 
+to be converted to text before it can be used in applications. 
+ 
+[VENDOR_NAME] Transcribe uses a deep learning process called automatic speech recognition (ASR) to convert 
+speech to text quickly. [VENDOR_NAME] Transcribe can be used to transcribe customer service calls, to automate 
+closed captioning and subtitling, and to generate metadata for media assets to create a fully searchable 
+archive. 
+ 
+[VENDOR_NAME] Transcribe automatically adds punctuation and formatting so that the output closely matches the 
+quality of manual transcription at a fraction of the time and expense. 
+ 
+[VENDOR_NAME] Translate 
+[VENDOR_NAME] Translate is a neural machine translation service that delivers fast, high-quality, and affordable 
+language translation. Neural machine translation is a form of language translation automation that uses 
+deep learning models to deliver more accurate and more natural sounding translation than traditional 
+statistical and rule- based translation algorithms. [VENDOR_NAME] Translate allows customers to localize content 
+such as websites and applications - for international users, and to easily translate large volumes of text 
+efficiently. 
+ 
+[VENDOR_NAME] Verified Permissions (Effective February 15, 2025) 
+[VENDOR_NAME] Verified Permissions is a fully managed authorization service that uses the provably correct Cedar 
+policy language, so customers can build more secure applications. With Verified Permissions, developers 
+can build applications faster by externalizing authorization and centralizing policy management. They can 
+also align authorization within the application with Zero Trust principles. Security and audit teams can 
+better analyze and audit who has access to what within applications. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+23 
+[VENDOR_NAME] Virtual Private Cloud (VPC) 
+[VENDOR_NAME] Virtual Private Cloud (VPC) enables customers to provision a logically isolated section of the [REPORT_SUBJECT] 
+cloud where [REPORT_SUBJECT] resources can be launched in a virtual network defined by the customer. Customers can 
+connect their existing infrastructure to the network isolated [VENDOR_NAME] EC2 instances within their [VENDOR_NAME] 
+VPC, including extending their existing management capabilities, such as security services, firewalls and 
+intrusion detection systems, to include their instances via a Virtual Private Network (VPN) connection. The 
+VPN service provides end-to-end network isolation by using an IP address range of a customer’s choice, 
+and routing all of their network traffic between their [VENDOR_NAME] VPC and another network designated by the 
+customer via an encrypted Internet Protocol security (IPsec) VPN. 
+ 
+Customers can optionally connect their VPC to the Internet by adding an Internet Gateway (IGW) or a NAT 
+Gateway. An IGW allows bi-directional access to and from the internet for some instances in the VPC 
+based on the routes a customer defines, which specify which IP address traffic should be routable from 
+the internet, Security Groups, and Network ACLs (NACLS) which limit which instances can accept or send 
+this traffic. Customers can also optionally configure a NAT Gateway which allows egress-only traffic 
+initiated from a VPC instance to reach the internet, but not allow traffic initiated from the internet to 
+reach VPC instances. This is accomplished by mapping the private IP addresses to a public address on the 
+way out, and then map the public IP address to the private address on the return trip. 
+ 
+The objective of this architecture is to isolate [REPORT_SUBJECT] resources and data in one [VENDOR_NAME] VPC from another 
+[VENDOR_NAME] VPC, and to help prevent data transferred from outside the [VENDOR_NAME] network except where the 
+customer has specifically configured internet connectivity options or via an IPsec VPN connection to their 
+off-cloud network. 
+ 
+Further details are provided below: 
+ 
+• Virtual Private Cloud (VPC): An [VENDOR_NAME] VPC is an isolated portion of the [REPORT_SUBJECT] cloud within which 
+customers can deploy [VENDOR_NAME] EC2 instances into subnets that segment the VPC’s IP address 
+range (as designated by the customer) and isolate [VENDOR_NAME] EC2 instances in one subnet from 
+another. [VENDOR_NAME] EC2 instances within an [VENDOR_NAME] VPC are accessible to customers via Internet 
+Gateway (IGW), Virtual Gateway (VGW), Transit Gateway (TGW) or VPC Peerings established to 
+the [VENDOR_NAME] VPC. 
+• IPsec VPN: An IPsec VPN connection connects a customer’s [VENDOR_NAME] VPC to another network 
+designated by the customer. IPsec is a protocol suite for securing Internet Protocol (IP) 
+communications by authenticating and encrypting each IP packet of a data stream. An [REPORT_SUBJECT] site-
+to-site VPN connection consists of two independent IPsec VPN tunnels for redundancy and 
+availability. [VENDOR_NAME] VPC customers can create an IPsec VPN connection to their [VENDOR_NAME] VPC by 
+first establishing an Internet Key Exchange (IKE) security association between their [VENDOR_NAME] VPC 
+VPN gateway and another network gateway using a pre-shared key as the authenticator. Upon 
+establishment, IKE negotiates an ephemeral key to secure future IKE messages. An IKE security 
+association cannot be established unless there is complete agreement among the parameters. 
+Next, using the IKE ephemeral key, two keys in total are established between the VPN gateway 
+and customer gateway to form an IPsec security association. Traffic between gateways is 
+encrypted and decrypted using this security association. IKE automatically rotates the ephemeral 
+keys used to encrypt traffic within the IPsec security association on a regular basis to ensure 
+confidentiality of communications. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+24 
+[VENDOR_NAME] WorkDocs (Deprecated July 1, 2025) 
+[VENDOR_NAME] WorkDocs is a secure content creation, storage and collaboration service. Users can share files, 
+provide rich feedback, and access their files on WorkDocs from any device. WorkDocs encrypts data in 
+transit and at rest, and offers powerful management controls, active directory integration, and near real-
+time visibility into file and user actions. The WorkDocs SDK allows users to use the same [REPORT_SUBJECT] tools they 
+are already familiar with to integrate WorkDocs with [REPORT_SUBJECT] products and services, their existing solutions, 
+third-party applications, or build their own. 
+ 
+[VENDOR_NAME] WorkMail 
+[VENDOR_NAME] WorkMail is a managed business email and calendaring service with support for existing desktop 
+and mobile email clients. It allows access to email, contacts, and calendars using Microsoft Outlook, a 
+browser, or native iOS and Android email applications. [VENDOR_NAME] WorkMail can be integrated with a 
+customer’s existing corporate directory and the customer controls both the keys that encrypt the data 
+and the location ([REPORT_SUBJECT] Region) under which the data is stored. 
+ 
+Customers can create an organization in [VENDOR_NAME] WorkMail, select the Active Directory they wish to 
+integrate with, and choose their encryption key to apply to all customer content. After setup and 
+validation of their mail domain, users from the Active Directory are selected or added, enabled for [VENDOR_NAME] 
+WorkMail, and given an email address identity inside the customer owned mail domain. 
+ 
+[VENDOR_NAME] WorkSpaces 
+[VENDOR_NAME] WorkSpaces is a managed desktop computing service in the cloud. [VENDOR_NAME] WorkSpaces enables 
+customers to deliver a high-quality desktop experience to end-users as well as help meet compliance and 
+security policy requirements. When using [VENDOR_NAME] WorkSpaces, an organization’s data is neither sent to 
+nor stored on end-user devices. The PCoIP and WSP protocols used by [VENDOR_NAME] WorkSpaces utilize 
+interactive video streaming to provide a desktop experience to the user while the data remains in the 
+[REPORT_SUBJECT] cloud or in the organization’s off-cloud environment. 
+ 
+When [VENDOR_NAME] WorkSpaces is integrated with a corporate Active Directory, each WorkSpace joins the 
+Active Directory domain, and can be managed like any other desktop in the organization. This means that 
+customers can use Active Directory Group Policies to manage their [VENDOR_NAME] WorkSpaces and can specify 
+configuration options that control the desktop, including those that restrict users’ abilities to use local 
+storage on their devices. [VENDOR_NAME] WorkSpaces also integrates with customers’ existing RADIUS server to 
+enable multi-factor authentication (MFA). 
+ 
+[VENDOR_NAME] WorkSpaces Secure Browser 
+[VENDOR_NAME] WorkSpaces Secure Browser is an on-demand, managed service designed to facilitate secure 
+browser access to internal websites and software-as-a-service (SaaS) applications. Customers can access 
+the service from existing web browsers without infrastructure management, specialized client software, 
+or virtual private network (VPN) solutions. 
+ 
+[VENDOR_NAME] WorkSpaces Thin Client 
+[VENDOR_NAME] WorkSpaces Thin Client reduces end-user computing costs and simplifies device logistics by 
+shipping directly from [VENDOR_NAME] fulfillment centers to end users or company locations. End users can set 
+up a device in minutes, with no IT assistance. It also helps improve security by preventing users from 
+storing data or loading applications on the local device and includes a simple device management service. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+25 
+WorkSpaces Thin Client provides a console to centrally monitor, manage, and maintain devices and their 
+connectivity to [REPORT_SUBJECT] virtual desktop services. 
+ 
+[REPORT_SUBJECT] Amplify 
+[REPORT_SUBJECT] Amplify is a set of tools and services that can be used together or on their own, to help front-end 
+web and mobile developers build scalable full stack applications, powered by [REPORT_SUBJECT]. With Amplify, 
+customers can configure app backend and connect applications in minutes, deploy static web apps in a 
+few clicks and easily manage app content outside of [REPORT_SUBJECT] console. Amplify supports popular web 
+frameworks including JavaScript, React, Angular, Vue, Next.js, and mobile platforms including Android, 
+iOS, React Native, Ionic, and Flutter. 
+ 
+[REPORT_SUBJECT] App Mesh 
+[REPORT_SUBJECT] App Mesh is a service mesh that provides application-level networking which allows customer 
+services to communicate with each other across multiple types of compute infrastructure. App Mesh gives 
+customers end-to-end visibility and high availability for their applications. [REPORT_SUBJECT] App Mesh makes it easy 
+to run services by providing consistent visibility and network traffic controls, which helps to deliver secure 
+services. App Mesh removes the need to update application code to change how monitoring data is 
+collected or traffic is routed between services. App Mesh configures each service to export monitoring 
+data and implements consistent communications control logic across applications. 
+ 
+[REPORT_SUBJECT] App Runner 
+[REPORT_SUBJECT] App Runner is a service that makes it easy for developers to quickly deploy containerized web 
+applications and APIs, at scale and with no prior infrastructure experience required. The service provides 
+a simplified infrastructure-less abstraction for multi-concurrent web applications and API-based services. 
+With App Runner, infrastructure components like build, load balancers, certificates and application 
+replicas are managed by [REPORT_SUBJECT]. Customers simply provide their source-code (or a pre-built container 
+image) and get a service endpoint URL in return against which requests can be made. 
+ 
+[REPORT_SUBJECT] AppFabric 
+[REPORT_SUBJECT] AppFabric is a no-code service that connects multiple software as a service (SaaS) applications for 
+better security, management, and productivity. AppFabric aggregates and normalizes SaaS data (e.g., user 
+event logs, user access) across SaaS applications without the need to write custom data integrations. 
+ 
+[REPORT_SUBJECT] Application Migration Service 
+[REPORT_SUBJECT] Application Migration Service is the primary service that [REPORT_SUBJECT] recommends for lift-and-shift 
+applications to [REPORT_SUBJECT]. The service minimizes time-intensive, error-prone manual processes by 
+automatically converting customers’ source servers from physical, virtual, or cloud infrastructure to run 
+natively on [REPORT_SUBJECT]. Customers are able to use the same automated process to migrate a wide range of 
+applications to [REPORT_SUBJECT] without making changes to applications, their architecture, or the migrated servers. 
+ 
+[REPORT_SUBJECT] AppSync 
+[REPORT_SUBJECT] AppSync is a service that allows customers to easily develop and manage GraphQL APIs. Once 
+deployed, [REPORT_SUBJECT] AppSync automatically scales the API execution engine up and down to meet API request 
+volumes. [REPORT_SUBJECT] AppSync offers GraphQL setup, administration, and maintenance, with high availability 
+serverless infrastructure built in. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+26 
+[REPORT_SUBJECT] Artifact 
+[REPORT_SUBJECT] Artifact is a self-service audit artifact retrieval portal that provides customers with on-demand access 
+to [REPORT_SUBJECT]’ compliance documentation and [REPORT_SUBJECT] agreements. Customers can use [REPORT_SUBJECT] Artifact Reports to 
+download [REPORT_SUBJECT] security and compliance documents, such as [REPORT_SUBJECT] ISO certifications, Payment Card 
+Industry (PCI), and System and Organization Control (SOC) reports. Customers can use [REPORT_SUBJECT] Artifact 
+Agreements to review, accept, and track the status of [REPORT_SUBJECT] agreements. 
+ 
+[REPORT_SUBJECT] Audit Manager 
+[REPORT_SUBJECT] Audit Manager helps customers continuously audit [REPORT_SUBJECT] usage to simplify how customers manage 
+risk and compliance with regulations and industry standards. [REPORT_SUBJECT] Audit Manager makes it easier to 
+evaluate whether policies, procedures, and activities—also known as controls—are operating as intended. 
+The service offers prebuilt frameworks with controls that are mapped to well-known industry standards 
+and regulations, full customization of frameworks and controls, and automated collection and 
+organization of evidence as designed by each control requirement. 
+ 
+[REPORT_SUBJECT] B2B Data Interchange (Effective February 15, 2025) 
+[REPORT_SUBJECT] B2B Data Interchange automates the transformation of business-critical EDI transactions at scale, 
+with elasticity and cost efficiency. B2B Data Interchange’s generative AI-assisted mapping capability 
+reduces the time, complexity, and cost associated with bi-directional EDI implementations, so customers 
+can focus on gaining valuable insight to drive meaningful business impact. 
+ 
+[REPORT_SUBJECT] Backup 
+[REPORT_SUBJECT] Backup is a backup service that makes it easy to centralize and automate the back up of data across 
+[REPORT_SUBJECT] services in the cloud as well as on premises using the [REPORT_SUBJECT] Storage Gateway. Using [REPORT_SUBJECT] Backup, the 
+customers can centrally configure backup policies and monitor backup activity for [REPORT_SUBJECT] resources, such as 
+[VENDOR_NAME] EBS volumes, [VENDOR_NAME] RDS databases, [VENDOR_NAME] DynamoDB tables, [VENDOR_NAME] EFS file systems, and 
+[REPORT_SUBJECT] Storage Gateway volumes. [REPORT_SUBJECT] Backup automates and consolidates backup tasks previously 
+performed service-by-service, removing the need to create custom scripts and manual processes. 
+ 
+[REPORT_SUBJECT] Batch 
+[REPORT_SUBJECT] Batch enables developers, scientists, and engineers to run batch computing jobs on [REPORT_SUBJECT]. [REPORT_SUBJECT] Batch 
+dynamically provisions the optimal quantity and type of compute resources (e.g., CPU or memory 
+optimized instances) based on the volume and specific resource requirements of the batch jobs 
+submitted. [REPORT_SUBJECT] Batch plans, schedules, and executes customers’ batch computing workloads across the 
+full range of [REPORT_SUBJECT] compute services and features, such as [VENDOR_NAME] EC2 and Spot Instances. 
+ 
+[REPORT_SUBJECT] Certificate Manager (ACM) 
+[REPORT_SUBJECT] Certificate Manager (ACM) is a service that lets the customer provision, manage, and deploy public 
+and private Secure Sockets Layer/Transport Layer Security (SSL/TLS) certificates for use with [REPORT_SUBJECT] services 
+and their internal connected resources. SSL/TLS certificates are used to secure network communications 
+and establish the identity of websites over the Internet as well as resources on private networks. [REPORT_SUBJECT] 
+Certificate Manager removes the manual process of purchasing, uploading, and renewing SSL/TLS 
+certificates. 
+ 
+[REPORT_SUBJECT] Chatbot (Deprecated January 1, 2025) 
+[REPORT_SUBJECT] Chatbot is an [REPORT_SUBJECT] service that enables DevOps and software development teams to use Slack or 
+[VENDOR_NAME] Chime chat rooms to monitor and respond to operational events in their [REPORT_SUBJECT] Cloud. [REPORT_SUBJECT] 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+27 
+Chatbot processes [REPORT_SUBJECT] service notifications from [VENDOR_NAME] Simple Notification Service ([VENDOR_NAME] SNS), and 
+forwards them to Slack or [VENDOR_NAME] Chime chat rooms so teams can analyze and act on them. Teams can 
+respond to [REPORT_SUBJECT] service events from a chat room where the entire team can collaborate, regardless of 
+location. 
+ 
+[REPORT_SUBJECT] Clean Rooms 
+[REPORT_SUBJECT] Clean Rooms helps customers and their partners more easily and securely collaborate and analyze 
+their collective datasets—without sharing or copying one another’s underlying data. With [REPORT_SUBJECT] Clean 
+Rooms, customers can create a secure data clean room in minutes and collaborate with any other 
+company on the [REPORT_SUBJECT] Cloud to generate unique insights about advertising campaigns, investment 
+decisions, and research and development. With [REPORT_SUBJECT] Clean Rooms, customers can analyze data with up 
+to four other parties in a single collaboration. Customers can securely generate insights from multiple 
+companies without having to write code. Customers can create a clean room, invite companies they want 
+to collaborate with, and select which participants can run analyses within the collaboration. 
+ 
+[REPORT_SUBJECT] Cloud Map 
+[REPORT_SUBJECT] Cloud Map is a cloud resource discovery service which allows customers to define custom names for 
+their application resources. Cloud Map maintains the location of these changing resources to increase 
+application availability. 
+ 
+Customers can register any application resource, such as databases, queues, microservices, and other 
+cloud resources, with custom names. Cloud Map then constantly checks the health of resources to make 
+sure the location is up-to-date. The application can then query the registry for the location of the 
+resources needed based on the application version and deployment environment. 
+ 
+[REPORT_SUBJECT] Cloud9 
+[REPORT_SUBJECT] Cloud9 is an integrated development environment, or IDE. The [REPORT_SUBJECT] Cloud9 IDE offers a rich code-
+editing experience with support for several programming languages and runtime debuggers, and a built-
+in terminal. It contains a collection of tools that customers use to code, build, run, test, and debug 
+software, and helps customers release software to the cloud. Customers access the [REPORT_SUBJECT] Cloud9 IDE 
+through a web browser. Customers can configure the IDE to their preferences. Customers can switch color 
+themes, bind shortcut keys, enable programming language-specific syntax coloring and code formatting, 
+and more. 
+ 
+[REPORT_SUBJECT] CloudFormation 
+[REPORT_SUBJECT] CloudFormation is a service that helps customers model and set up their [REPORT_SUBJECT] resources so that they 
+can spend less time managing those resources and more time focusing on applications that run in [REPORT_SUBJECT]. 
+Customers create a template that describes all the [REPORT_SUBJECT] resources that they want (like [VENDOR_NAME] EC2 
+instances or [VENDOR_NAME] RDS DB instances), and CloudFormation takes care of provisioning and configuring 
+those resources. Customers don't need to individually create and configure [REPORT_SUBJECT] resources and figure out 
+what's dependent on what; CloudFormation handles that. 
+ 
+[REPORT_SUBJECT] CloudHSM 
+[REPORT_SUBJECT] CloudHSM is a service that allows customers to use dedicated HSMs within the [REPORT_SUBJECT] cloud. [REPORT_SUBJECT] 
+CloudHSM is designed for applications where the use of HSMs for encryption and key storage is 
+mandatory. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+28 
+[REPORT_SUBJECT] acquires these production HSM devices securely using the tamper evident authenticable (TEA) bags 
+from the vendors. These TEA bag serial numbers and production HSM serial numbers are verified against 
+data provided out-of-band by the manufacturer and logged by approved individuals in tracking systems. 
+ 
+[REPORT_SUBJECT] CloudHSM allows customers to store and use encryption keys within HSMs in [REPORT_SUBJECT] data centers. 
+With [REPORT_SUBJECT] CloudHSM, customers maintain full ownership, control, and access to keys and sensitive data 
+while [VENDOR_NAME] manages the HSMs in close proximity to customer applications and data. All HSM media is 
+securely decommissioned and physically destroyed, verified by two personnel, prior to leaving [REPORT_SUBJECT] 
+control. 
+ 
+[REPORT_SUBJECT] CloudShell 
+[REPORT_SUBJECT] CloudShell is a browser-based shell used to securely manage, explore, and interact with your [REPORT_SUBJECT] 
+resources. CloudShell is pre-authenticated with customer console credentials. Common development and 
+operations tools are pre-installed, so no local installation or configuration is required. With CloudShell, 
+customers can run scripts with the [REPORT_SUBJECT] Command Line Interface ([REPORT_SUBJECT] CLI), experiment with [REPORT_SUBJECT] service 
+APIs using the [REPORT_SUBJECT] SDKs, or use a range of other tools to be productive. Customers can use CloudShell 
+right from their browser. 
+ 
+[REPORT_SUBJECT] CloudTrail 
+[REPORT_SUBJECT] CloudTrail is a web service that records [REPORT_SUBJECT] activity for customers and delivers log files to a specified 
+[VENDOR_NAME] S3 bucket. The recorded information includes the identity of the API caller, the time of the API 
+call, the source IP address of the API caller, the request parameters, and the response elements returned 
+by the [REPORT_SUBJECT] service. 
+ 
+[REPORT_SUBJECT] CloudTrail provides a history of [REPORT_SUBJECT] API calls for customer accounts, including API calls made via the 
+[REPORT_SUBJECT] Management Console, [REPORT_SUBJECT] SDKs, command line tools, and higher-level [REPORT_SUBJECT] services (such as [REPORT_SUBJECT] 
+CloudFormation). The [REPORT_SUBJECT] API call history produced by [REPORT_SUBJECT] CloudTrail enables security analysis, resource 
+change tracking, and compliance auditing. 
+ 
+[REPORT_SUBJECT] CodeBuild 
+[REPORT_SUBJECT] CodeBuild is a build service that compiles source code, runs tests, and produces software packages 
+that are ready to deploy. CodeBuild scales continuously and processes multiple builds concurrently, so 
+that customers’ builds are not left waiting in a queue. Customers can use prepackaged build environments 
+or can create custom build environments that use their own build tools. [REPORT_SUBJECT] CodeBuild eliminates the 
+need to set up, patch, update, and manage customers’ build servers and software. 
+ 
+[REPORT_SUBJECT] CodeCommit 
+[REPORT_SUBJECT] CodeCommit is a source control service that hosts secure Git-based repositories. It allows teams to 
+collaborate on code in a secure and highly scalable ecosystem. CodeCommit eliminates the need for 
+customers to operate their own source control system or worry about scaling their infrastructure. 
+CodeCommit can be used to securely store anything from source code to binaries, and it works seamlessly 
+with the existing Git tools. 
+ 
+[REPORT_SUBJECT] CodeDeploy 
+[REPORT_SUBJECT] CodeDeploy is a deployment service that automates software deployments to a variety of compute 
+services such as [VENDOR_NAME] EC2, [REPORT_SUBJECT] Fargate, [REPORT_SUBJECT] Lambda, and the customer’s on-premises servers. [REPORT_SUBJECT] 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+29 
+CodeDeploy allows customers to rapidly release new features, helps avoid downtime during application 
+deployment, and handles the complexity of updating the applications. 
+ 
+[REPORT_SUBJECT] CodePipeline 
+[REPORT_SUBJECT] CodePipeline is a continuous delivery service that helps customers automate release pipelines for 
+fast and reliable application and infrastructure updates. CodePipeline automates the build, test, and 
+deploy phases of customers release process every time there is a code change, based on the release model 
+defined by the customer. This enables customers to rapidly and reliably deliver features and updates. 
+Customers can easily integrate [REPORT_SUBJECT] CodePipeline with third-party services such as GitHub or with their 
+own custom plugin. 
+ 
+[REPORT_SUBJECT] Config 
+[REPORT_SUBJECT] Config enables customers to assess, audit, and evaluate the configurations of their [REPORT_SUBJECT] resources. 
+[REPORT_SUBJECT] Config continuously monitors and records [REPORT_SUBJECT] resource configurations and allows customers to 
+automate the evaluation of recorded configurations against desired configurations. With [REPORT_SUBJECT] Config, 
+customers can review changes in configurations and relationships between [REPORT_SUBJECT] resources, dive into 
+detailed resource configuration histories, and determine overall compliance against the configurations 
+specified within the customers’ internal guidelines. This enables customers to simplify compliance 
+auditing, security analysis, change management, and operational troubleshooting. 
+ 
+[REPORT_SUBJECT] Control Tower 
+[REPORT_SUBJECT] Control Tower provides the easiest way to set up and govern a new, secure, multi-account [REPORT_SUBJECT] 
+environment based on [REPORT_SUBJECT]’ best practices established through [REPORT_SUBJECT]’ experience working with thousands 
+of enterprises as they move to the cloud. With [REPORT_SUBJECT] Control Tower, builders can provision new [REPORT_SUBJECT] 
+accounts that conform to customer policies. If customers are building a new [REPORT_SUBJECT] environment, starting 
+out on the journey to [REPORT_SUBJECT], starting a new cloud initiative, or are completely new to [REPORT_SUBJECT], Control Tower 
+will help customers get started quickly with governance and [REPORT_SUBJECT]’ best practices built-in. 
+ 
+[REPORT_SUBJECT] Data Exchange 
+[REPORT_SUBJECT] Data Exchange makes it easy to find, subscribe to, and use third-party data in the cloud. Qualified 
+data providers include category-leading brands. Once subscribed to a data product, customers can use 
+the [REPORT_SUBJECT] Data Exchange API to load data directly into [VENDOR_NAME] S3 and then analyze it with a wide variety 
+of [REPORT_SUBJECT] analytics and machine learning services. For data providers, [REPORT_SUBJECT] Data Exchange makes it easy to 
+reach the millions of [REPORT_SUBJECT] customers migrating to the cloud by removing the need to build and maintain 
+infrastructure for data storage, delivery, billing, and entitling. 
+ 
+[REPORT_SUBJECT] Database Migration Service (DMS) 
+[REPORT_SUBJECT] Database Migration Service (DMS) is a cloud service that enables customers to migrate relational 
+databases, data warehouses, NoSQL databases, and other types of data stores. [REPORT_SUBJECT] DMS can be used to 
+migrate data into the [REPORT_SUBJECT] Cloud, between on-premises instances (through [REPORT_SUBJECT] Cloud setup), or between 
+combinations of cloud and on-premises setups. The service supports homogenous migrations within one 
+database platform, as well as heterogeneous migrations between different database platforms. [REPORT_SUBJECT] 
+Database Migration Service can also be used for continuous data replication with high availability. 
+ 
+[REPORT_SUBJECT] DataSync 
+[REPORT_SUBJECT] DataSync is an online data transfer service that simplifies data migration and helps you quickly, easily, 
+and securely transfer your file or object data to, from, and between [REPORT_SUBJECT] storage services. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+30 
+[REPORT_SUBJECT] Deadline Cloud (Effective August 15, 2025) 
+[REPORT_SUBJECT] Deadline Cloud is a fully managed service that simplifies render management for teams creating 
+computer-generated 2D/3D graphics and visual effects for films, TV shows, commercials, games, and 
+industrial design. 
+ 
+[REPORT_SUBJECT] Direct Connect 
+[REPORT_SUBJECT] Direct Connect enables customers to establish a dedicated network connection between their 
+network and one of the [REPORT_SUBJECT] Direct Connect locations. Using [REPORT_SUBJECT] Direct Connect, customers can establish 
+private connectivity between [REPORT_SUBJECT] and their data center, office, or colocation environment. 
+ 
+[REPORT_SUBJECT] Directory Service (excludes Simple AD) 
+[REPORT_SUBJECT] Directory Service for Microsoft Active Directory, also known as [REPORT_SUBJECT] Managed Microsoft Active 
+Directory (AD), enables customers' directory-aware workloads and [REPORT_SUBJECT] resources to use managed Active 
+Directory in the [REPORT_SUBJECT] Cloud. [REPORT_SUBJECT] Managed Microsoft AD stores directory content in encrypted [VENDOR_NAME] 
+Elastic Block Store volumes using encryption keys. Data in transit to and from Active Directory clients is 
+encrypted when it travels through Lightweight Directory Access Protocol (LDAP) over customers' [VENDOR_NAME] 
+Virtual Private Cloud (VPC) network. If an Active Directory client resides in an off-cloud network, the traffic 
+travels to customers' VPC by a virtual private network link or an [REPORT_SUBJECT] Direct Connect link. 
+ 
+[REPORT_SUBJECT] Elastic Beanstalk 
+[REPORT_SUBJECT] Elastic Beanstalk is an application container launch program for customers to launch and scale their 
+applications on top of [REPORT_SUBJECT]. Customers can use [REPORT_SUBJECT] Elastic Beanstalk to create new environments using 
+Elastic Beanstalk curated programs and their applications, deploy application versions, update application 
+configurations, rebuild environments, update [REPORT_SUBJECT] configurations, monitor environment health and 
+availability, and build on top of the scalable infrastructure provided by underlying services such as Auto 
+Scaling, Elastic Load Balancing, [VENDOR_NAME] EC2, [VENDOR_NAME] VPC, [VENDOR_NAME] Route 53, and others. 
+ 
+[REPORT_SUBJECT] Elastic Disaster Recovery 
+[REPORT_SUBJECT] Elastic Disaster Recovery minimizes downtime and data loss with the recovery of on-premises and 
+cloud-based applications using affordable storage, minimal compute, and point-in-time recovery. 
+Customers can set up [REPORT_SUBJECT] Elastic Disaster Recovery on their source servers to initiate secure data 
+replication. Customer content is replicated to a staging area subnet in their [REPORT_SUBJECT] account, in the [REPORT_SUBJECT] 
+Region they select. The staging area design reduces costs by using affordable storage and minimal 
+compute resources to maintain ongoing replication. Customers can perform non-disruptive tests to 
+confirm that implementation is complete. During normal operation, customers can maintain readiness by 
+monitoring replication and periodically performing non-disruptive recovery and failback drills. If 
+customers need to recover applications, they can launch recovery instances on [REPORT_SUBJECT] within minutes, using 
+the most up-to-date server state or a previous point in time. 
+ 
+[REPORT_SUBJECT] Elemental MediaConnect 
+[REPORT_SUBJECT] Elemental MediaConnect is a high-quality transport service for live video. MediaConnect enables 
+customers to build mission-critical live video workflows in a fraction of the time and cost of satellite or 
+fiber services. Customers can use MediaConnect to ingest live video from a remote event site (like a 
+stadium), share video with a partner (like a cable TV distributor), or replicate a video stream for processing 
+(like an over-the-top service). MediaConnect combines reliable video transport, highly secure stream 
+sharing, and real-time network traffic and video monitoring that allow customers to focus on their 
+content, not their transport infrastructure. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+31 
+[REPORT_SUBJECT] Elemental MediaConvert 
+[REPORT_SUBJECT] Elemental MediaConvert is a file-based video transcoding service with broadcast-grade features. It 
+allows customers to create video-on-demand (VOD) content for broadcast and multiscreen delivery at 
+scale. The service combines advanced video and audio capabilities with a simple web services interface. 
+With [REPORT_SUBJECT] Elemental MediaConvert, customers can focus on delivering media experiences without having 
+to worry about the complexity of building and operating video processing infrastructure. 
+ 
+[REPORT_SUBJECT] Elemental MediaLive 
+[REPORT_SUBJECT] Elemental MediaLive is a live video processing service. Customers can create high-quality video 
+streams for delivery to broadcast televisions and internet-connected multiscreen devices, like connected 
+TVs, tablets, smart phones, and set-top boxes. The service works by encoding live video streams in real-
+time, taking a larger-sized live video source and compressing it into smaller versions for distribution to 
+viewers. [REPORT_SUBJECT] Elemental MediaLive enables customers to focus on creating live video experiences for 
+viewers without the complexity of building and operating video processing infrastructure. 
+ 
+[REPORT_SUBJECT] Entity Resolution 
+[REPORT_SUBJECT] Entity Resolution is a service that helps customers match, link, and enhance their related records 
+stored across multiple applications, channels, and data stores. [REPORT_SUBJECT] Entity Resolution offers matching 
+techniques, such as rule-based, machine learning (ML) model-powered, and data service provider 
+matching to help them more accurately link related sets of customer information, product codes, or 
+business data codes. 
+ 
+[REPORT_SUBJECT] Fault Injection Service 
+[REPORT_SUBJECT] Fault Injection Service is a fully managed service for running fault injection experiments to improve 
+an application’s performance, observability, and resiliency. FIS simplifies the process of setting up and 
+running controlled fault injection experiments across a range of [REPORT_SUBJECT] services, so teams can build 
+confidence in their application behavior. 
+ 
+[REPORT_SUBJECT] Firewall Manager 
+[REPORT_SUBJECT] Firewall Manager is a security management service that makes it easier to centrally configure and 
+manage [REPORT_SUBJECT] WAF rules across customer accounts and applications. Using Firewall Manager, customers 
+can roll out [REPORT_SUBJECT] WAF rules for their Application Load Balancers and [VENDOR_NAME] CloudFront distributions 
+across accounts in [REPORT_SUBJECT] Organizations. As new applications are created, Firewall Manager also allows 
+customers to bring new applications and resources into compliance with a common set of security rules 
+from day one. 
+ 
+[REPORT_SUBJECT] Global Accelerator 
+[REPORT_SUBJECT] Global Accelerator is a networking service that improves the availability and performance of the 
+applications that customers offer to their global users. [REPORT_SUBJECT] Global Accelerator also makes it easier to 
+manage customers’ global applications by providing static IP addresses that act as a fixed entry point to 
+customer applications hosted on [REPORT_SUBJECT] which eliminates the complexity of managing specific IP addresses 
+for different [REPORT_SUBJECT] Regions and AZs. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+32 
+[REPORT_SUBJECT] Glue 
+[REPORT_SUBJECT] Glue is an extract, transform, and load (ETL) service that makes it easy for customers to prepare and 
+load their data for analytics. The customers can create and run an ETL job with a few clicks in the [REPORT_SUBJECT] 
+Management Console. 
+ 
+[REPORT_SUBJECT] Glue DataBrew 
+[REPORT_SUBJECT] Glue DataBrew is a visual data preparation tool that makes it easy for data analysts and data 
+scientists to clean and normalize data to prepare it for analytics and machine learning. Customers can 
+choose from pre-built transformations to automate data preparation tasks, all without the need to write 
+any code. 
+ 
+[REPORT_SUBJECT] Health Dashboard 
+[REPORT_SUBJECT] Health Dashboard provides alerts and remediation guidance when [REPORT_SUBJECT] is experiencing events that 
+may impact customers. While the [REPORT_SUBJECT] Health Dashboard displays the general status of [REPORT_SUBJECT] services, 
+[REPORT_SUBJECT] Health Dashboard gives customers a personalized view into the performance and availability of the 
+[REPORT_SUBJECT] services underlying customer’s [REPORT_SUBJECT] resources. 
+ 
+The dashboard displays relevant and timely information to help customers manage events in progress and 
+provides proactive notification to help customers plan for scheduled activities. With [REPORT_SUBJECT] Health 
+Dashboard, alerts are triggered by changes in the health of [REPORT_SUBJECT] resources, giving event visibility, and 
+guidance to help quickly diagnose and resolve issues. 
+ 
+[REPORT_SUBJECT] HealthImaging 
+[REPORT_SUBJECT] HealthImaging is a service that helps healthcare and life science organizations and their software 
+partners to store, analyze, and share medical imaging data at petabyte scale. With HealthImaging, 
+customers can reduce the total cost of ownership (TCO) of their medical imaging applications up to 40% 
+by running their medical imaging applications from a single copy of patient imaging data in the cloud. With 
+sub-second image retrieval latencies for active and archive data, customers can realize the cost savings of 
+the cloud without sacrificing performance at the point-of-care. HealthImaging removes the burden of 
+managing infrastructure for customer imaging workflows so that they can focus on delivering quality 
+patient care. 
+ 
+[REPORT_SUBJECT] HealthLake 
+[REPORT_SUBJECT] HealthLake is a service offering healthcare and life sciences companies a complete view of individual 
+or patient population health data for query and analytics at scale. Using the HealthLake APIs, health 
+organizations can easily copy health data, such as imaging medical reports or patient notes, from on-
+premises systems to a secure data lake in the cloud. HealthLake uses machine learning (ML) models to 
+automatically understand and extract meaningful medical information from the raw data, such as 
+medications, procedures, and diagnoses. HealthLake organizes and indexes information and stores it in 
+the Fast Healthcare Interoperability Resources (FHIR) industry standard format to provide a complete view 
+of each patient's medical history. 
+ 
+[REPORT_SUBJECT] HealthOmics 
+[REPORT_SUBJECT] HealthOmics helps Healthcare and Life Sciences organizations process, store, and analyze genomics 
+and other omics data at scale. The service supports a wide range of use cases, including DNA and RNA 
+sequencing (genomics and transcriptomics), protein structure prediction (proteomics), and more. By 
+simplifying infrastructure management for customers and removing the undifferentiated heavy lifting, 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+33 
+HealthOmics allows customers to generate deeper insights from their omics data, improve healthcare 
+outcomes, and advance scientific discoveries. 
+ 
+HealthOmics is comprised of three service components. Omics Storage efficiently ingests raw genomic 
+data into the Cloud, and it uses domain-specific compression to offer attractive storage prices to 
+customers. It also offers customers the ability to seamlessly access their data from various compute 
+environments. Omics Workflows runs bioinformatics workflows at scale in a fully-managed compute 
+environment. It supports three common bioinformatics domain-specific workflow languages. Omics 
+Analytics stores genomic variant and annotation data and allows customers to efficiently query and 
+analyze at scale. 
+ 
+[REPORT_SUBJECT] IAM Identity Center 
+[REPORT_SUBJECT] IAM Identity Center is the recommended [REPORT_SUBJECT] service for managing human user access to [REPORT_SUBJECT] 
+resources. It is a single place where you can assign your workforce users, also known as workforce 
+identities, consistent access to multiple [REPORT_SUBJECT] accounts and applications. IAM Identity Center is offered at 
+no additional charge. With IAM Identity Center, you can create or connect workforce users and centrally 
+manage their access across all their [REPORT_SUBJECT] accounts and applications. You can use multi-account 
+permissions to assign your workforce users access to [REPORT_SUBJECT] accounts. You can use application assignments 
+to assign your users access to [REPORT_SUBJECT] managed and customer managed applications. Learn more - 
+[URL_11] 
+ 
+[REPORT_SUBJECT] Identity and Access Management (IAM) 
+[REPORT_SUBJECT] Identity and Access Management is a web service that helps customers securely control access to 
+[REPORT_SUBJECT] resources for their users. Customers use IAM to control who can use their [REPORT_SUBJECT] resources 
+(authentication) and what resources they can use and in what ways (authorization). Customers can grant 
+other people permission to administer and use resources in their [REPORT_SUBJECT] account without having to share 
+their password or access key. Customers can grant different permissions to different people for different 
+resources. Customers can use IAM features to. securely give applications that run on EC2 instances the 
+credentials that they need in order to access other [REPORT_SUBJECT] resources, like S3 buckets and RDS or DynamoDB 
+databases. 
+ 
+[REPORT_SUBJECT] IoT Core 
+[REPORT_SUBJECT] IoT Core is a managed cloud service that lets connected devices easily and securely interact with 
+[REPORT_SUBJECT], cloud applications, and other devices. [REPORT_SUBJECT] IoT Core provides secure communication and data 
+processing across different kinds of connected devices and locations so that customers can easily build 
+IoT applications such as industrial solutions and connected home solutions. 
+ 
+[REPORT_SUBJECT] IoT Device Defender 
+[REPORT_SUBJECT] IoT Device Defender is a security service that allows customers to audit the configuration of their 
+devices, monitor connected devices to detect abnormal behavior, and mitigate security risks. It gives 
+customers the ability to enforce consistent security policies across their [REPORT_SUBJECT] IoT device fleet and respond 
+quickly when devices are compromised. [REPORT_SUBJECT] IoT Device Defender provides tools to identify security issues 
+and deviations from best practices. [REPORT_SUBJECT] IoT Device Defender can audit device fleets to ensure they adhere 
+to security best practices and detect abnormal behavior on devices. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+34 
+[REPORT_SUBJECT] IoT Device Management 
+[REPORT_SUBJECT] IoT Device Management provides customers with the ability to securely onboard, organize, and 
+remotely manage IoT devices at scale. With [REPORT_SUBJECT] IoT Device Management, customers can register their 
+connected devices individually or in bulk and manage permissions so that devices remain secure. 
+ 
+Customers can also organize their devices, monitor and troubleshoot device functionality, query the state 
+of any IoT device in the fleet, and send firmware updates over-the-air (OTA). [REPORT_SUBJECT] IoT Device Management 
+is agnostic to device type and OS, so customers can manage devices from constrained microcontrollers to 
+connected cars all with the same service. [REPORT_SUBJECT] IoT Device Management allows customers to scale their 
+fleets and reduce the cost and effort of managing large and diverse IoT device deployments. 
+ 
+[REPORT_SUBJECT] IoT Events 
+[REPORT_SUBJECT] IoT Events is a service that detects events across thousands of IoT sensors sending different 
+telemetry data, such as temperature from a freezer, humidity from respiratory equipment, and belt speed 
+on a motor. Customers can select the relevant data sources to ingest, define the logic for each event using 
+simple ‘if-then-else’ statements, and select the alert or custom action to trigger when an event occurs. 
+IoT Events continuously monitors data from multiple IoT sensors and applications, and it integrates with 
+other services, such as [REPORT_SUBJECT] IoT Core, to enable early detection and unique insights into events. IoT Events 
+automatically triggers alerts and actions in response to events based on the logic defined to resolve issues 
+quickly, reduce maintenance costs, and increase operational efficiency. 
+ 
+[REPORT_SUBJECT] IoT Greengrass 
+[REPORT_SUBJECT] IoT Greengrass seamlessly extends [REPORT_SUBJECT] to edge devices so they can act locally on the data they 
+generate, while still using the cloud for management, analytics, and durable storage. With [REPORT_SUBJECT] IoT 
+Greengrass, connected devices can run [REPORT_SUBJECT] Lambda functions, execute predictions based on machine 
+learning models, keep device data in sync, and communicate with other devices securely – even when not 
+connected to the Internet. 
+ 
+[REPORT_SUBJECT] IoT SiteWise 
+[REPORT_SUBJECT] IoT SiteWise is a service that enables industrial enterprises to collect, store, organize, and visualize 
+thousands of sensor data streams across multiple industrial facilities. [REPORT_SUBJECT] IoT SiteWise includes software 
+that runs on a gateway device that sits onsite in a facility, continuously collects the data from a historian 
+or a specialized industrial server and sends it to the [REPORT_SUBJECT] Cloud. With the service, customers can skip 
+months of developing undifferentiated data collection and cataloging solutions and focus on using their 
+data to detect and fix equipment issues, spot inefficiencies, and improve production output. 
+ 
+[REPORT_SUBJECT] IoT TwinMaker 
+[REPORT_SUBJECT] IoT TwinMaker makes it easier for developers to create digital twins of real-world systems such as 
+buildings, factories, industrial equipment, and production lines. [REPORT_SUBJECT] IoT TwinMaker provides the tools 
+customers need to build digital twins to help them optimize building operations, increase production 
+output, and improve equipment performance. With the ability to use existing data from multiple sources, 
+create virtual representations of any physical environment, and combine existing 3D models with real-
+world data, customers can now harness digital twins to create a holistic view of their operations faster 
+and with less effort. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+35 
+[REPORT_SUBJECT] Key Management Service (KMS) 
+[REPORT_SUBJECT] Key Management Service (KMS) allows users to create and manage cryptographic keys. One class of 
+keys, KMS keys, are designed to never be exposed in plaintext outside the service. KMS keys can be used 
+to encrypt data directly submitted to the service. KMS keys can also be used to protect other types of 
+keys, data keys which are created by the service and returned to the user’s application for local use. [REPORT_SUBJECT] 
+KMS only creates and returns data keys to users; the service does not store or manage data keys. 
+ 
+[REPORT_SUBJECT] KMS is integrated with several [REPORT_SUBJECT] services so that users can request that resources in those 
+services are encrypted with unique data keys provisioned by KMS that are protected by a KMS key the 
+user chooses at the time the resource is created. See in-scope services integrated with KMS at 
+[URL_10] Integrated services use the data keys from [REPORT_SUBJECT] KMS. Data keys 
+provisioned by [REPORT_SUBJECT] KMS are encrypted with a 256-bit key unique to the customer’s account under a 
+defined mode of AES – Advanced Encryption Standard. 
+ 
+When a customer requests [REPORT_SUBJECT] KMS to create a KMS key, the service creates a key ID for the KMS key 
+and key material, referred to as a backing key, which is tied to the key ID of the KMS key. The 256-bit 
+backing key can only be used for encrypt or decrypt operations by the service. KMS will generate an 
+associated key ID if a customer chooses to import their own key. If the customer chooses to enable key 
+rotation for a KMS key with a backing key that the service generated, [REPORT_SUBJECT] KMS will create a new version 
+of the backing key for each rotation event, but the key ID remains the same. All future encrypt operations 
+under the key ID will use the newest backing key, while all previous versions of backing keys are retained 
+to decrypt ciphertexts created under the previous version of the key. Backing keys and customer-imported 
+keys are encrypted under [REPORT_SUBJECT]-controlled keys when created/imported and they are only ever stored on 
+disk in encrypted form. 
+ 
+All requests to [REPORT_SUBJECT] KMS APIs are logged and available in the [REPORT_SUBJECT] CloudTrail of the requester and the 
+owner of the key. The logged requests provide information about who made the request, under which 
+KMS key, and describes information about the [REPORT_SUBJECT] resource that was protected through the use of the 
+KMS key. These log events are visible to the customer after turning on [REPORT_SUBJECT] CloudTrail in their account. 
+ 
+[REPORT_SUBJECT] KMS creates and manages multiple distributed replicas of KMS keys and key metadata automatically 
+to enable high availability and data durability. KMS keys themselves are regional objects; KMS keys can 
+only be used in the [REPORT_SUBJECT] region in which they were created. KMS keys are only stored on persistent disk 
+in encrypted form and in two separate storage systems to ensure durability. When a KMS key is needed 
+to fulfill an authorized customer request, it is retrieved from storage, decrypted on one of many [REPORT_SUBJECT] KMS 
+hardened security modules (HSMs) in the region, then used only in memory to execute the cryptographic 
+operation (e.g., encrypt or decrypt). Future requests to use the KMS key each require the decryption of 
+the KMS key in memory for another one-time use. 
+ 
+[REPORT_SUBJECT] KMS endpoints are only accessible via TLS using the following cipher suites that support forward 
+secrecy: 
+• TLS_AES_128_GCM_SHA256 
+• TLS_AES_256_GCM_SHA384 
+• TLS_CHACHA20_POLY1305_SHA256 
+• ECDHE-RSA-AES256-GCM-SHA384 
+• ECDHE-RSA-AES128-GCM-SHA256 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+36 
+• ECDHE-RSA-AES256-SHA384 
+• ECDHE-RSA-AES256-SHA 
+• ECDHE-RSA-AES128-SHA256 
+• DHE-RSA-AES256-SHA256 
+• DHE-RSA-AES128-SHA256 
+• DHE-RSA-AES256-SHA 
+• DHE-RSA-AES128-SHA 
+• PQ-TLS-1-2-2023-11-29 
+ 
+By design, no one can gain access to KMS key material. KMS keys are only ever present on hardened 
+security modules for the amount of time needed to perform cryptographic operations under them. [REPORT_SUBJECT] 
+employees have no tools to retrieve KMS keys from these hardened security modules. In addition, multi-
+party access controls are enforced for operations on these hardened security modules that involve 
+changing the software configuration or introducing new hardened security modules into the service. 
+These multi-party access controls minimize the possibility of an unauthorized change to the hardened 
+security modules, exposing key material outside the service, or allowing unauthorized use of customer 
+keys. Additionally, key material used for disaster recovery processes by KMS are physically secured such 
+that no [REPORT_SUBJECT] employee can gain access. Access attempts to recovery key materials are reviewed by 
+authorized operators on a periodic basis. Roles and responsibilities for those cryptographic custodians 
+with access to systems that store or use key material are formally documented and acknowledged. 
+ 
+[REPORT_SUBJECT] Lake Formation 
+[REPORT_SUBJECT] Lake Formation is an integrated data lake service that makes it easy for customers to ingest, clean, 
+catalog, transform, and secure their data and make it available for analysis and ML. [REPORT_SUBJECT] Lake Formation 
+gives customers a central console where they can discover data sources, set up transformation jobs to 
+move data to an [VENDOR_NAME] Simple Storage Service (S3) data lake, remove duplicates and match records, 
+catalog data for access by analytic tools, configure data access and security policies, and audit and control 
+access from [REPORT_SUBJECT] analytic and ML services. Lake Formation automatically manages access to the registered 
+data in [VENDOR_NAME] S3 through services including [REPORT_SUBJECT] Glue, [VENDOR_NAME] Athena, [VENDOR_NAME] Redshift, [VENDOR_NAME] 
+QuickSight, and [VENDOR_NAME] EMR to ensure compliance with customer defined policies. With [REPORT_SUBJECT] Lake 
+Formation, customers can configure and manage their data lake without manually integrating multiple 
+underlying [REPORT_SUBJECT] services. 
+ 
+[REPORT_SUBJECT] Lambda 
+[REPORT_SUBJECT] Lambda lets customers run code without provisioning or managing servers on their own. [REPORT_SUBJECT] 
+Lambda uses a compute fleet of [VENDOR_NAME] Elastic Compute Cloud ([VENDOR_NAME] EC2) instances across multiple 
+AZs in a region, which provides the high availability, security, performance, and scalability of the [REPORT_SUBJECT] 
+infrastructure. 
+ 
+[REPORT_SUBJECT] License Manager 
+[REPORT_SUBJECT] License Manager makes it easier to manage licenses in [REPORT_SUBJECT] and on-premises servers from software 
+vendors. [REPORT_SUBJECT] License Manager allows customer’s administrators to create customized licensing rules that 
+emulate the terms of their licensing agreements, and then enforces these rules when an instance of EC2 
+gets launched. Customer administrators can use these rules to limit licensing violations, such as using 
+more licenses than an agreement stipulates or reassigning licenses to different servers on a short-term 
+basis. The rules in [REPORT_SUBJECT] License Manager also enable customers to limit a licensing breach by stopping the 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+37 
+instance from launching or by notifying the customer administrators about the infringement. Customer 
+administrators gain control and visibility of all their licenses with the [REPORT_SUBJECT] License Manager dashboard 
+and reduce the risk of non-compliance, misreporting, and additional costs due to licensing overages. 
+ 
+[REPORT_SUBJECT] License Manager integrates with [REPORT_SUBJECT] services to simplify the management of licenses across 
+multiple [REPORT_SUBJECT] accounts, IT catalogs, and on-premises, through a single [REPORT_SUBJECT] account. 
+ 
+[REPORT_SUBJECT] Mainframe Modernization 
+[REPORT_SUBJECT] Mainframe Modernization is an elastic mainframe service and set of development tools for migrating 
+and modernizing mainframe and legacy workloads. Using Mainframe Modernization, system integrators 
+can help discover their mainframe and legacy workloads, assess and analyze migration readiness, and plan 
+migration and modernization projects. Once planning is complete, customers can use the Mainframe 
+Modernization built-in development tools to replatform or refactor their mainframe and legacy 
+workloads, test workload performance and functionality, and migrate their data to [REPORT_SUBJECT]. 
+ 
+[REPORT_SUBJECT] Managed Services 
+[REPORT_SUBJECT] Managed Services provides ongoing management of a customer’s [REPORT_SUBJECT] infrastructure. [REPORT_SUBJECT] 
+Managed Services automates common activities such as change requests, monitoring, patch 
+management, security, and backup services, and provides full-lifecycle services to provision, run, and 
+support a customer’s infrastructure. 
+ 
+[REPORT_SUBJECT] Network Firewall 
+[REPORT_SUBJECT] Network Firewall is a stateful, managed, network firewall and intrusion detection and prevention 
+service for customer virtual private cloud (VPC). With Network Firewall, customers can filter traffic at the 
+perimeter of customer VPC. This includes filtering traffic going to and coming from an internet gateway, 
+NAT gateway, or over VPN or [REPORT_SUBJECT] Direct Connect. 
+ 
+[REPORT_SUBJECT] OpsWorks (includes Chef Automate, Puppet Enterprise) (Deprecated May 26, 2025) 
+[REPORT_SUBJECT] OpsWorks for Chef Automate is a configuration management service that hosts Chef Automate, a 
+suite of automation tools from Chef for configuration management, compliance and security, and 
+continuous deployment. OpsWorks also maintains customers’ Chef server by automatically patching, 
+updating, and backing up customer servers. OpsWorks eliminates the need for customers to operate their 
+own configuration management systems or worry about maintaining its infrastructure. OpsWorks gives 
+customers access to all of the Chef Automate features, such as configuration and compliance 
+management, which customers manage through the Chef console or command line tools like Knife. It also 
+works seamlessly with customers’ existing Chef cookbooks. 
+ 
+[REPORT_SUBJECT] OpsWorks for Puppet Enterprise is a configuration management service that hosts Puppet 
+Enterprise, a set of automation tools from Puppet for infrastructure and application management. 
+OpsWorks also maintains customers’ Puppet master server by automatically patching, updating, and 
+backing up customers’ servers. OpsWorks eliminates the need for customers to operate their own 
+configuration management systems or worry about maintaining its infrastructure. OpsWorks gives 
+customers’ access to all of the Puppet Enterprise features, which customers manage through the Puppet 
+console. It also works seamlessly with customers’ existing Puppet code. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+38 
+[REPORT_SUBJECT] OpsWorks Stacks (Deprecated May 26, 2025) 
+[REPORT_SUBJECT] OpsWorks Stacks is an application and server management service. OpsWorks Stacks lets customers 
+manage applications and servers on [REPORT_SUBJECT] and on-premises. With OpsWorks Stacks, customers can model 
+their application as a stack containing different layers, such as load balancing, database, and application 
+server. They can deploy and configure [VENDOR_NAME] EC2 instances in each layer or connect other resources 
+such as [VENDOR_NAME] RDS databases. OpsWorks Stacks also lets customers set automatic scaling for their 
+servers based on preset schedules or in response to changing traffic levels, and it uses lifecycle hooks to 
+orchestrate changes as their environment scales. 
+ 
+[REPORT_SUBJECT] Organizations 
+[REPORT_SUBJECT] Organizations helps customers centrally govern their environment as customers grow and scale their 
+workloads on [REPORT_SUBJECT]. Whether customers are a growing startup or a large enterprise, Organizations helps 
+customers to centrally manage billing; control access, compliance, and security; and share resources 
+across customer [REPORT_SUBJECT] accounts. 
+ 
+Using [REPORT_SUBJECT] Organizations, customers can automate account creation, create groups of accounts to reflect 
+their business needs, and apply policies for these groups for governance. Customers can also simplify 
+billing by setting up a single payment method for all of their [REPORT_SUBJECT] accounts. Through integrations with 
+other [REPORT_SUBJECT] services, customers can use Organizations to define central configurations and resource 
+sharing across accounts in their organization. 
+ 
+[REPORT_SUBJECT] Outposts 
+[REPORT_SUBJECT] Outposts is a service that extends [REPORT_SUBJECT] infrastructure, [REPORT_SUBJECT] services, APIs and tools to any data 
+center, co-location space, or an on-premises facility for a consistent hybrid experience. [REPORT_SUBJECT] Outposts is 
+ideal for workloads that require low latency access to on-premises systems, local data processing or local 
+data storage. Outposts offer the same [REPORT_SUBJECT] hardware infrastructure, services, APIs and tools to build and 
+run applications on premises and in the cloud. [REPORT_SUBJECT] compute, storage, database and other services run 
+locally on Outposts and customers can access the full range of [REPORT_SUBJECT] services available in the Region to 
+build, manage and scale on-premises applications. Service Link is established between Outposts and the 
+[REPORT_SUBJECT] region by use of a secured VPN connection over the public internet or [REPORT_SUBJECT] Direct Connect. 
+ 
+[REPORT_SUBJECT] Outposts are configured with a Nitro Security Key (NSK) which is designed to encrypt customer 
+content and give customers the ability to mechanically remove content from the device. Customer 
+content is cryptographically shredded if a customer removes the NSK from an Outposts device. 
+ 
+Additional information about Security in [REPORT_SUBJECT] Outposts, including the shared responsibility model, can be 
+found in the [REPORT_SUBJECT] Outposts User Guide. 
+ 
+[REPORT_SUBJECT] Payment Cryptography 
+[REPORT_SUBJECT] Payment Cryptography is a managed service that can be used to replace the payments-specific 
+cryptography and key management functions that are usually provided by on-premises payment 
+hardware security modules (HSMs). This elastic, pay-as-you-go [REPORT_SUBJECT] API service allows credit, debit, and 
+payment processing applications to move to the cloud without the need for dedicated payment HSMs. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+39 
+[REPORT_SUBJECT] Private Certificate Authority 
+[REPORT_SUBJECT] Private Certificate Authority (CA) is a managed private CA service enables customers to easily and 
+securely manage the lifecycle of their private certificates. Private CA allows developers to be more agile 
+by providing them APIs to create and deploy private certificates programmatically. Customers also have 
+the flexibility to create private certificates for applications that require custom certificate lifetimes or 
+resource names. With Private CA, customers can create and manage private certificates for their 
+connected resources in one place with a secure, pay as you go, managed private CA service. 
+ 
+[REPORT_SUBJECT] Resilience Hub 
+[REPORT_SUBJECT] Resilience Hub helps customers improve the resiliency of their applications and reduce application-
+related outages by uncovering resiliency weaknesses through continuous resiliency assessment and 
+validation. [REPORT_SUBJECT] Resilience Hub can also provide Standard Operating Procedures (SOPs) to help recover 
+applications on [REPORT_SUBJECT] when experiencing unplanned disruptions caused by software, deployment, or 
+operational problems. The service is designed for cloud-native applications that use highly available, fault 
+tolerant [REPORT_SUBJECT] services as building blocks. 
+ 
+[REPORT_SUBJECT] Resource Access Manager (RAM) 
+[REPORT_SUBJECT] Resource Access Manager helps customers securely share their resources across [REPORT_SUBJECT] accounts, 
+within their organization or organizational units (OUs) in [REPORT_SUBJECT] Organizations, and with IAM roles and IAM 
+users for supported resource types. Customers are able to use [REPORT_SUBJECT] Resource Access Manager to share 
+transit gateways, subnets, [REPORT_SUBJECT] License Manager license configurations, [VENDOR_NAME] Route 53 Resolver rules, 
+and more resource types. 
+ 
+[REPORT_SUBJECT] Resource Explorer (Effective February 15, 2025) 
+[REPORT_SUBJECT] Resource Explorer quickly and easily searches and discovers [REPORT_SUBJECT] resources across [REPORT_SUBJECT] Regions and 
+accounts. Customers can start their search in Unified Search in the [REPORT_SUBJECT] Management Console, the [REPORT_SUBJECT] 
+Resource Explorer console, the [REPORT_SUBJECT] Command Line Interface ([REPORT_SUBJECT] CLI), or the SDK - and filter using tags, 
+services, and other metadata. 
+ 
+[REPORT_SUBJECT] Resource Groups 
+[REPORT_SUBJECT] Resource Groups is a service that helps customers organize [REPORT_SUBJECT] resources into logical groupings. 
+These groups can represent an application, a software component, or an environment. Resource groups 
+can include more than fifty additional resource types, bringing the overall number of supported resource 
+types to seventy-seven. Some of these new resource types include [VENDOR_NAME] DynamoDB tables, [REPORT_SUBJECT] 
+Lambda functions, [REPORT_SUBJECT] CloudTrail trails, and many more. Customers can now create resource groups that 
+accurately reflect their applications, and take action against those groups, rather than against individual 
+resources. 
+ 
+[REPORT_SUBJECT] RoboMaker 
+[REPORT_SUBJECT] RoboMaker is a service that makes it easy to develop, test, and deploy intelligent robotics 
+applications at scale. RoboMaker extends the most widely used open-source robotics software 
+framework, Robot Operating System (ROS), with connectivity to cloud services. This includes [REPORT_SUBJECT] 
+machine learning services, monitoring services, and analytics services that enable a robot to stream data, 
+navigate, communicate, comprehend, and learn. RoboMaker provides a robotics development 
+environment for application development, a robotics simulation service to accelerate application testing, 
+and a robotics fleet management service for remote application deployment, update, and management. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+40 
+[REPORT_SUBJECT] Secrets Manager 
+[REPORT_SUBJECT] Secrets Manager helps customers protect secrets needed to access their applications, services, and 
+IT resources. The service enables customers to easily rotate, manage, and retrieve database credentials, 
+API keys, and other secrets throughout their lifecycle. Users and applications retrieve secrets with a call 
+to Secrets Manager APIs, eliminating the need to hard-code sensitive information in plain text. Secrets 
+stored within Secrets Manager are protected by [REPORT_SUBJECT] Key Management Service (KMS) using either 
+customer-managed or [REPORT_SUBJECT]-managed encryption keys. Secrets Manager offers secret rotation and 
+managed secrets with built-in integration for a number of services including [VENDOR_NAME] RDS for MySQL, 
+PostgreSQL, [VENDOR_NAME] Aurora, [VENDOR_NAME] DocumentDB, [VENDOR_NAME] Redshift, and [VENDOR_NAME] ECS Service Connect. 
+[REPORT_SUBJECT] Secrets Manager also integrates with third party secrets management vendors such as Hashicorp 
+and CyberArk. In addition, Secrets Manager enables customers to control access to secrets (using the full 
+range of fine-grained policies available with [REPORT_SUBJECT] Identity & Access Management), enables auditing of 
+secret configurations centrally through [REPORT_SUBJECT] Config and [REPORT_SUBJECT] Security Hub CSPM for resources in the [REPORT_SUBJECT] 
+Cloud And provides support multi-cloud and on-premises consumption of Secrets via IAM Roles 
+Anywhere. 
+ 
+[REPORT_SUBJECT] Security Hub CSPM (formerly known as [REPORT_SUBJECT] Security Hub) 
+[REPORT_SUBJECT] Security Hub CSPM gives customers a comprehensive view of their high-priority security alerts and 
+compliance status across [REPORT_SUBJECT] accounts. There are a range of powerful security tools at customers’ 
+disposal, from firewalls and endpoint protection to vulnerability and compliance scanners. With Security 
+Hub, customers can now have a single place that aggregates, organizes, and prioritizes their security 
+alerts, or findings, from multiple [REPORT_SUBJECT] services, such as [VENDOR_NAME] GuardDuty, [VENDOR_NAME] Inspector Classic, and 
+[VENDOR_NAME] Macie, as well as from [REPORT_SUBJECT] Partner solutions. Findings are visually summarized on integrated 
+dashboards with actionable graphs and tables. 
+ 
+[REPORT_SUBJECT] Security Incident Response (Effective August 15, 2025) 
+[REPORT_SUBJECT] Security Incident Response combines the power of automated monitoring and investigation, 
+accelerated communication and coordination, and direct 24/7 access to the [REPORT_SUBJECT] Customer Incident 
+Response Team (CIRT) to quickly prepare for, respond to, and recover from security events. 
+ 
+[REPORT_SUBJECT] Serverless Application Repository 
+The [REPORT_SUBJECT] Serverless Application Repository is a managed repository for serverless applications. It enables 
+teams, organizations, and individual developers to store and share reusable applications, and easily 
+assemble and deploy serverless architectures in powerful new ways. Using the Serverless Application 
+Repository, customers do not need to clone, build, package, or publish source code to [REPORT_SUBJECT] before 
+deploying it. Instead, customers can use pre-built applications from the Serverless Application Repository 
+in their serverless architectures, helping customers reduce duplicated work, ensure organizational best 
+practices, and get to market faster. Integration with [REPORT_SUBJECT] Identity and Access Management (IAM) provides 
+resource-level control of each application, enabling customers to publicly share applications with 
+everyone or privately share them with specific [REPORT_SUBJECT] accounts. 
+ 
+[REPORT_SUBJECT] Service Catalog 
+[REPORT_SUBJECT] Service Catalog allows customers to create and manage catalogs of IT services that are approved for 
+use on [REPORT_SUBJECT]. These IT services can include everything from virtual machine images, servers, software, and 
+databases to complete multi-tier application architectures. [REPORT_SUBJECT] Service Catalog allows customers to 
+centrally manage commonly deployed IT services, and helps customers achieve consistent governance 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+41 
+and meet their compliance requirements, while enabling users to quickly deploy only the approved IT 
+services they need. 
+ 
+[REPORT_SUBJECT] Shield 
+[REPORT_SUBJECT] Shield is a managed Distributed Denial of Service (DDoS) protection service that safeguards web 
+applications running on [REPORT_SUBJECT]. [REPORT_SUBJECT] Shield provides always-on detection and automatic inline mitigations 
+that minimize application downtime and latency, so there is no need to engage [REPORT_SUBJECT] Support to benefit 
+from DDoS protection. 
+ 
+[REPORT_SUBJECT] Signer 
+[REPORT_SUBJECT] Signer is a managed code-signing service to ensure the trust and integrity of customer code. 
+Customers validate code against a digital signature to confirm that the code is unaltered and from a 
+trusted publisher. With [REPORT_SUBJECT] Signer, customer security administrators have a single place to define their 
+signing environment, including what [REPORT_SUBJECT] Identity and Access Management (IAM) role can sign code and 
+in what regions. [REPORT_SUBJECT] Signer manages the code-signing certificate public and private keys and enables 
+central management of the code-signing lifecycle. 
+ 
+[REPORT_SUBJECT] Snowball 
+Snowball is a petabyte-scale data transport solution that uses secure appliances to transfer large amounts 
+of data into and out of the [REPORT_SUBJECT] cloud. Using Snowball addresses common challenges with large-scale data 
+transfers including high network costs, long transfer times, and security concerns. Transferring data with 
+Snowball is simple and secure. 
+ 
+[REPORT_SUBJECT] Step Functions 
+[REPORT_SUBJECT] Step Functions is a web service that enables customers to coordinate the components of distributed 
+applications and microservices using visual workflows. Customers can build applications from individual 
+components that each perform a discrete function, or task, allowing them to scale and change applications 
+quickly. Step Functions provides a reliable way to coordinate components and step through the functions 
+of a customer’s application. Step Functions provides a graphical console to visualize the components of a 
+customer’s application as a series of steps. It automatically triggers and tracks each step, and retries when 
+there are errors, so the customer’s application executes in order and as expected, every time. Step 
+Functions logs the state of each step, so when things do go wrong, customers can diagnose and debug 
+problems quickly. 
+ 
+[REPORT_SUBJECT] Storage Gateway 
+The [REPORT_SUBJECT] Storage Gateway service connects customers’ off-cloud software appliances with cloud-based 
+storage. The service enables organizations to store data in [REPORT_SUBJECT]’ highly durable cloud storage services: 
+[VENDOR_NAME] S3 and [VENDOR_NAME] Glacier. 
+ 
+[REPORT_SUBJECT] Storage Gateway backs up data off-site to [VENDOR_NAME] S3 in the form of [VENDOR_NAME] EBS snapshots. [REPORT_SUBJECT] 
+Storage Gateway transfers data to [REPORT_SUBJECT] and stores this data in either [VENDOR_NAME] S3 or [VENDOR_NAME] Glacier, 
+depending on the use case and type of gateway used. There are three types of gateways: Tape, File, and 
+Volume Gateways. The Tape Gateway allows customers to store more frequently accessed data in [VENDOR_NAME] 
+S3 and less frequently accessed data in [VENDOR_NAME] Glacier. 
+ 
+The File Gateway allows customers to copy data to S3 and have those files appear as individual objects in 
+S3. Volume gateways store data directly in [VENDOR_NAME] S3 and allow customers to snapshot their data so that 
+they can access previous versions of their data. These snapshots are captured as [VENDOR_NAME] EBS Snapshots, 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+42 
+which are also stored in [VENDOR_NAME] S3. Both [VENDOR_NAME] S3 and [VENDOR_NAME] Glacier redundantly store these 
+snapshots on multiple devices across multiple facilities, detecting and repairing any lost redundancy. The 
+[VENDOR_NAME] EBS snapshot provides a point-in-time backup that can be restored off-cloud or on a gateway 
+running in [VENDOR_NAME] EC2 or used to instantiate new [VENDOR_NAME] EBS volumes. Data is stored within a single 
+region that customers specify. 
+ 
+[REPORT_SUBJECT] Systems Manager 
+[REPORT_SUBJECT] Systems Manager gives customers the visibility and control to their infrastructure on [REPORT_SUBJECT]. [REPORT_SUBJECT] 
+Systems Manager provides customers a unified user interface so that customers can view their 
+operational data from multiple [REPORT_SUBJECT] services, and it allows customers to automate operational tasks 
+across the [REPORT_SUBJECT] resources. 
+ 
+With [REPORT_SUBJECT] Systems manager, customers can group resources, like [VENDOR_NAME] EC2 instances, [VENDOR_NAME] S3 
+buckets, or [VENDOR_NAME] RDS instances, by application, view operational data for monitoring and 
+troubleshooting, and take action on groups of resources. 
+ 
+[REPORT_SUBJECT] Transfer Family 
+[REPORT_SUBJECT] Transfer Family enables the transfer of files directly into and out of [VENDOR_NAME] S3. With the support for 
+Secure File Transfer Protocol (SFTP) - also known as Secure Shell (SSH) File Transfer Protocol, the File 
+Transfer Protocol over SSL (FTPS) and the File Transfer Protocol (FTP), the [REPORT_SUBJECT] Transfer Family helps the 
+customers seamlessly migrate their file transfer workflows to [REPORT_SUBJECT] by integrating with existing 
+authentication systems and providing DNS routing with [VENDOR_NAME] Route 53. 
+ 
+[REPORT_SUBJECT] Transform (Effective August 15, 2025) 
+[REPORT_SUBJECT] Transform is an agentic AI service that accelerates and simplifies the transformation of 
+infrastructure, applications, and code using migration and modernization agents. 
+ 
+[REPORT_SUBJECT] User Notifications 
+[REPORT_SUBJECT] User Notifications enables users to centrally configure and view notifications from [REPORT_SUBJECT] services, 
+such as [REPORT_SUBJECT] Health events, [VENDOR_NAME] CloudWatch alarms, or EC2 Instance state changes, in a consistent, 
+human-friendly format. Users can view notifications across accounts, regions, and services in a Console 
+Notifications Center, and configure delivery channels, like email, chat, and push notifications to the [REPORT_SUBJECT] 
+Console mobile app, where they can receive these notifications. Notifications provide URLs to direct users 
+to resources on the Management Console, to enable further action and remediation. 
+ 
+[REPORT_SUBJECT] Verified Access 
+[REPORT_SUBJECT] Verified Access is a service that provides the ability to secure access to applications without requiring 
+the use of a virtual private network (VPN). Verified Access evaluates each application request and helps 
+ensure that users can access each application only when they meet the specified security requirements. 
+ 
+[REPORT_SUBJECT] WAF 
+[REPORT_SUBJECT] WAF is a web application firewall that helps protect customer web applications from common web 
+exploits that could affect application availability, compromise security, or consume excessive resources. 
+ 
+Customers can use [REPORT_SUBJECT] WAF to create custom rules that block common attack patterns, such as SQL 
+injection or cross-site scripting, and rules that are designed for their specific application. New rules can be 
+deployed within minutes, letting customers respond quickly to changing traffic patterns. Also, [REPORT_SUBJECT] WAF 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+43 
+includes a full-featured API that customers can use to automate the creation, deployment, and 
+maintenance of web security rules. 
+ 
+[REPORT_SUBJECT] Wickr 
+[REPORT_SUBJECT] Wickr is an end-to-end encrypted service that helps organizations collaborate securely through one-
+to-one and group messaging, voice and video calling, file sharing, screen sharing, and more. [REPORT_SUBJECT] Wickr 
+encrypts messages, calls, and files with a 256-bit end-to-end encryption protocol. Only the intended 
+recipients and the customer organization can decrypt these communications, reducing the risk of 
+adversary-in-the-middle attacks. 
+ 
+[REPORT_SUBJECT] X-Ray 
+[REPORT_SUBJECT] X-Ray helps developers analyze and debug production, distributed applications, such as those built 
+using a microservices architecture. With X-Ray, customers or developers can understand how their 
+application and its underlying services are performing to identify and troubleshoot the root cause of 
+performance issues and errors. X-Ray provides an end-to-end view of requests as they travel through the 
+customers’ application and shows a map of the application’s underlying components. Customers or 
+developers can use X-Ray to analyze both applications in development and in production. 
+ 
+EC2 Image Builder 
+EC2 Image Builder makes it easier to automate the creation, management, and deployment of 
+customized, secure, and up-to-date “golden” server images that are pre-installed and pre-configured with 
+software and settings to meet specific IT standards. 
+ 
+Elastic Load Balancing (ELB) 
+Elastic Load Balancing (ELB) provides customers with a load balancer that automatically distributes 
+incoming application traffic across multiple [VENDOR_NAME] EC2 instances in the cloud. It allows customers to 
+achieve greater levels of fault tolerance for their applications, seamlessly providing the required amount 
+of load balancing capacity needed to distribute application traffic. 
+ 
+FreeRTOS 
+FreeRTOS is an operating system for microcontrollers that makes small, low-power edge devices easy to 
+program, deploy, secure, connect, and manage. FreeRTOS extends the FreeRTOS kernel, a popular open-
+source operating system for microcontrollers, with software libraries that make it easy to securely connect 
+the small, low-power devices to [REPORT_SUBJECT] cloud services like [REPORT_SUBJECT] IoT Core or to more powerful edge devices 
+running [REPORT_SUBJECT] IoT Greengrass. 
+ 
+VM Import/Export 
+VM Import/Export is a service that enables customers to import virtual machine images from their existing 
+environment to [VENDOR_NAME] EC2 instances and export them back to their on premises environment. This 
+offering allows customers to leverage their existing investments in the virtual machines that customers 
+have built to meet their IT security, configuration management, and compliance requirements by bringing 
+those virtual machines into [VENDOR_NAME] EC2 as ready-to-use instances. Customers can also export imported 
+instances back to their off-cloud virtualization infrastructure, allowing them to deploy workloads across 
+their IT infrastructure. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+44 
+Service Commitments and System Requirements 
+Overview 
+ 
+[REPORT_SUBJECT] ([REPORT_SUBJECT]) designs its processes and procedures to meet its objectives for the [REPORT_SUBJECT] 
+System. Those objectives are based on the service commitments that [REPORT_SUBJECT] makes to user entities 
+(customers), the laws and regulations that govern the provision of the [REPORT_SUBJECT] System, and the financial, 
+operational and compliance requirements that [REPORT_SUBJECT] has established for the services. 
+ 
+The [REPORT_SUBJECT] services are subject to relevant regulations, as well as state privacy security laws and regulations 
+in the jurisdictions in which [REPORT_SUBJECT] operates. 
+ 
+Security, Availability and Confidentiality commitments to customers are documented and communicated 
+in Service Level Agreements (SLAs) and other customer agreements, as well as in the description of the 
+service offering provided on the [REPORT_SUBJECT] website. Security, Availability and Confidentiality commitments are 
+standardized and include, but are not limited to, the following: 
+ 
+• Security and confidentiality principles inherent to the fundamental design of the [REPORT_SUBJECT] System are 
+designed to appropriately restrict unauthorized internal and external access to data and customer 
+data is appropriately segregated from other customers. 
+• Security and confidentiality principles inherent to the fundamental design of the [REPORT_SUBJECT] System are 
+designed to safeguard data from within and outside of the boundaries of environments which 
+store a customer’s content to meet the service commitments. 
+• Availability principles inherent to the fundamental design of the [REPORT_SUBJECT] System are designed to 
+replicate critical system components across multiple Availability Zones and authoritative backups 
+are maintained and monitored to ensure successful replication to meet the service commitments. 
+• Privacy principles inherent to the fundamental design of the [REPORT_SUBJECT] System are designed to protect 
+the security and confidentiality of [REPORT_SUBJECT] customer content to meet the service commitments. 
+ 
+[REPORT_SUBJECT] establishes operational requirements that support the achievement of security, 
+availability and confidentiality commitments, relevant laws and regulations, and other system 
+requirements. Such requirements are communicated in [REPORT_SUBJECT]’ system policies and procedures, system 
+design documentation, and contracts with customers. Information security policies define an 
+organization-wide approach to how systems and data are protected. These include policies around how 
+the service is designed and developed, how the system is operated, how the internal business systems 
+and networks are managed, and how employees are hired and trained. In addition to these policies, 
+standard operating procedures have been documented on how to carry out specific manual and 
+automated processes required in the operation and development of the [REPORT_SUBJECT]. 
+ 
+As an Infrastructure as a Service (IaaS) System, the [REPORT_SUBJECT] System is designed based on a shared 
+responsibility model where both [REPORT_SUBJECT] and the customers are responsible for aspects of security, 
+availability and confidentiality. Details of the responsibilities of customers can be found on the [REPORT_SUBJECT] 
+website and in the Customer Agreement. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+45 
+People 
+ 
+[REPORT_SUBJECT]’ organizational structure provides a framework for planning, executing and 
+controlling business operations. Executive and senior leadership play important roles in establishing the 
+Company’s tone and core values. The organizational structure assigns roles and responsibilities to provide 
+for adequate staffing, security, efficiency of operations, and segregation of duties. Management has also 
+established points of authority and appropriate lines of reporting for key personnel. 
+ 
+The Company follows a structured on-boarding process to familiarize new employees with [VENDOR_NAME] tools, 
+processes, systems, security practices, policies and procedures. Employees are provided with the 
+Company’s Code of Business Conduct and Ethics and additionally complete annual Security & Awareness 
+training to educate them as to their responsibilities concerning information security. Compliance audits 
+are performed so that employees understand and follow established policies. 
+ 
+Data 
+ 
+[REPORT_SUBJECT] customers retain control and ownership of their own data. Customers are responsible for the 
+development, operation, maintenance, and use of their content. [REPORT_SUBJECT] prevent customers from accessing 
+physical hosts or instances not assigned to them by filtering through the virtualization software. 
+ 
+When a storage device has reached the end of its useful life, [REPORT_SUBJECT] procedures include a decommissioning 
+process that is designed to prevent unauthorized access to assets. [REPORT_SUBJECT] uses techniques detailed in NIST 
+800-88 (“Guidelines for Media Sanitization”) as part of the decommissioning process. All production media 
+is securely decommissioned in accordance with industry-standard practices. Production media is not 
+removed from [REPORT_SUBJECT] control until it has been securely decommissioned. 
+ 
+Security 
+ 
+[REPORT_SUBJECT] has an established information security organization that is managed by the [REPORT_SUBJECT] Security team and 
+is led by the [REPORT_SUBJECT] Chief Information Security Officer (CISO). [REPORT_SUBJECT] Security team responsibilities are defined 
+and allocated across the organization. The [REPORT_SUBJECT] Security team works with [REPORT_SUBJECT] service teams, other 
+internal security teams, and external parties striving to ensure that security risks are mitigated. [REPORT_SUBJECT] 
+Security establishes and maintains policies and procedures to delineate standards for logical access on 
+the [REPORT_SUBJECT] system and infrastructure hosts. 
+ 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+46 
+Availability 
+ 
+The [REPORT_SUBJECT] Resiliency Program encompasses the processes and procedures by which [REPORT_SUBJECT] identifies, 
+responds to, and recovers from a major availability event or incident within the [REPORT_SUBJECT] services 
+environment. This program builds upon the traditional approach of addressing contingency management 
+which incorporates elements of business continuity and disaster recovery plans and expands this to 
+consider critical elements of proactive risk mitigation strategies, such as engineering physically separate 
+Availability Zones (AZs) and continuous infrastructure capacity planning. 
+ 
+[REPORT_SUBJECT] contingency plans and incident response playbooks are maintained and updated to reflect emerging 
+risks and lessons learned from past incidents. Service team response plans are tested and updated 
+through the due course of business, and the [REPORT_SUBJECT] Resiliency Plan is tested, reviewed, and approved by 
+senior leadership annually. 
+ 
+[REPORT_SUBJECT] has identified critical system components required to maintain the availability of the system and 
+recover service in the event of outage. Critical system components (example: code bases) are backed up 
+across multiple, isolated locations known as Availability Zones. Each Availability Zone runs on its own 
+physically distinct, independent infrastructure, and is engineered to be highly reliable. Common points of 
+failure, like generators and cooling equipment, are not shared across Availability Zones. Additionally, 
+Availability Zones are physically separate, and designed such that even extremely uncommon disasters, 
+such as fires, tornados, or flooding should only affect a single Availability Zone. [REPORT_SUBJECT] replicates critical 
+system components across multiple Availability Zones, and authoritative backups are maintained and 
+monitored to ensure successful replication. 
+ 
+The [REPORT_SUBJECT] team responsible for capacity management continuously monitors service usage to project 
+infrastructure needs for availability commitments and requirements. [REPORT_SUBJECT] maintains a capacity planning 
+model to assess infrastructure usage and demands at least monthly, and usually more frequently (e.g., 
+weekly). In addition, the [REPORT_SUBJECT] capacity planning model supports the planning of future demands to acquire 
+and implement additional resources based upon current resources and forecasted requirements. 
+ 
+Confidentiality 
+[REPORT_SUBJECT] is committed to protecting the security and confidentiality of its customers’ content, defined as 
+“Your Content” at [URL_9] [REPORT_SUBJECT]’ systems and services are designed to 
+enable authenticated [REPORT_SUBJECT] customers to access and manage their content. [REPORT_SUBJECT] notifies customers of 
+third-party access to a customer’s content on the third-party access page located at 
+[URL_8] [REPORT_SUBJECT] may remove a customer’s content when 
+compelled to do so by a legal order, or where there is evidence of fraud or abuse as described in the 
+Customer Agreement ([URL_7] and Acceptable Use Policy 
+([URL_6] In executing the removal of a customer’s content due to the reasons 
+stated above, employees may render it inaccessible as the situation requires. For clarity, this capability to 
+render customer content inaccessible extends to encrypted content as well. 
+ 
+In the course of [REPORT_SUBJECT] system and software design, build, and test of product features, a customer’s 
+content is not used and remains in the production environment. A customer’s content is not required for 
+the [REPORT_SUBJECT] software development life cycle. When content is required for the development or test of a 
+service’s software, [REPORT_SUBJECT] service teams have tools to generate mock, random data. 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+47 
+[REPORT_SUBJECT] knows customers care about privacy and data security. That is why [REPORT_SUBJECT] gives customers ownership 
+and control over their content by design through tools that allow customers to determine where their 
+content is stored, secure their content in transit or at rest, and manage access to [REPORT_SUBJECT] services and 
+resources. [REPORT_SUBJECT] also implements technical and physical controls designed to prevent unauthorized access 
+to or disclosure of a customer’s content. As described in the Physical Security and Change Management 
+areas in Section III of this report, [REPORT_SUBJECT] employs a number of controls to safeguard data from within and 
+outside of the boundaries of environments which store a customer’s content. As a result of these 
+measures, access to a customer’s content is restricted to authorized parties. 
+ 
+[REPORT_SUBJECT] contingency plans and incident response playbooks have defined and tested tools and processes to 
+detect, mitigate, investigate, and assess security incidents. These plans and playbooks include guidelines 
+for responding to potential data breaches in accordance with contractual and regulatory requirements. 
+[REPORT_SUBJECT] security engineers follow a documented protocol when responding to potential data security 
+incidents. The protocol involves steps, which include validating the presence of customer content within 
+the [REPORT_SUBJECT] service (without actually viewing the data), determining the encryption status of a customer’s 
+content, and determining improper access to a customer’s content to the extent possible. 
+ 
+During the course of their response, the security engineers document relevant findings in internal tools 
+used to track the security issue. [REPORT_SUBJECT] Security Leadership is regularly apprised of all data security issue 
+investigations. In the event there are positive indicators that customer content was potentially accessed 
+by an unintended party, a security engineer engages [REPORT_SUBJECT] Security Leadership and the [REPORT_SUBJECT] Legal team to 
+review the findings. [REPORT_SUBJECT] Security Leadership and the Legal team review the findings and determine if a 
+notifiable data breach has occurred pursuant to contractual or regulatory obligations. If confirmed, 
+affected customers are notified in accordance with the applicable reporting requirement. 
+ 
+Vendors and third parties with restricted access, that engage in business with [VENDOR_NAME], are subject to 
+confidentiality commitments as part of their agreements with [VENDOR_NAME]. Confidentiality commitments are 
+included in agreements with vendors and third parties with restricted access and are reviewed by [REPORT_SUBJECT] 
+and the third-party at time of contract creation or execution. [REPORT_SUBJECT] monitors the performance of third 
+parties through periodic reviews on a risk-based approach, which evaluate performance against 
+contractual obligations. 
+ 
+Internally, confidentiality requirements are communicated to employees through training and policies. 
+Employees are required to attend [VENDOR_NAME] Security Awareness (ASA) training, which includes policies and 
+procedures related to protecting a customer’s content. Confidentiality requirements are included in the 
+Data Handling and Classification Policy. Policies are reviewed and updated at least annually. 
+ 
+[REPORT_SUBJECT] implements policies and controls to monitor access to resources that process or store customer 
+content. In addition, a Master Service Agreement (MSA) or Non-Disclosure Agreement (NDA) bind a 
+subcontractor to confidentiality in the unlikely event they are exposed to a customer’s content. The MSA 
+references both an NDA and a requirement to protect a customer’s content in the event they do not have 
+an NDA. [REPORT_SUBJECT] Legal maintains the most current MSA in a legal document portal. The portal serves as the 
+repository for contracts with the most current commitments, document owner, and date modified. A legal 
+review is also performed when the MSA is executed with a vendor. 
+ 
+Services and systems hosted by [REPORT_SUBJECT] are designed to retain and protect a customer’s content for the 
+duration of the customer agreement period, and in some cases, up to 30 days beyond termination. The 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+48 
+customer agreement, [URL_5] specifies the terms and conditions. [REPORT_SUBJECT] 
+services are designed to retain a customer’s content until the contractual obligation to retain a customer’s 
+content ends, or upon a customer-initiated action to remove or delete their content. 
+ 
+Once the contractual obligation to retain a customer’s content ends, or upon a customer-initiated action 
+to remove or delete their content, [REPORT_SUBJECT] services have processes and procedures to detect a deletion and 
+make the content inaccessible. After a delete event, automated actions act on deleted content to render 
+the content inaccessible. 
+ 
+Privacy 
+ 
+[REPORT_SUBJECT] classifies customer data into two categories: customer content and account information. [REPORT_SUBJECT] 
+defines customer content as software (including machine images), data, text, audio, video, or images that 
+a customer or any end user transfers to [REPORT_SUBJECT] for processing, storage, or hosting by [REPORT_SUBJECT] services in 
+connection with that customer's account, and any computational results that a customer or any end user 
+derives from the foregoing through their use of [REPORT_SUBJECT] services. For example, customer content includes 
+content that a customer or any end user stores in [VENDOR_NAME] Simple Storage Service (S3). The terms of the 
+[REPORT_SUBJECT] Customer Agreement ([URL_4] and [REPORT_SUBJECT] Service Terms 
+([URL_3] apply to customer content. 
+ 
+Account information is information about a customer that a customer provides to [REPORT_SUBJECT] in connection with 
+the creation or administration of a customer account. For example, account information includes names, 
+usernames, phone numbers, email addresses, and billing information associated with a customer account. 
+Any information submitted by the customer that [REPORT_SUBJECT] needs in order to provide services to the customer 
+or in connection with the administration of customer accounts, is not in-scope for this report. 
+ 
+The [REPORT_SUBJECT] Privacy Notice is available from the [REPORT_SUBJECT] website at [URL_2] The [REPORT_SUBJECT] 
+Privacy Notice is reviewed by the [REPORT_SUBJECT] Legal team and is updated as required to reflect [VENDOR_NAME]’s current 
+business practices and global regulatory requirements. The Privacy Notice describes how [REPORT_SUBJECT] collects 
+and uses a customer’s personal information in relation to [REPORT_SUBJECT] websites, applications, products, services, 
+events, and experiences. The Privacy Notice does not apply to customer content. 
+ 
+As part of the [REPORT_SUBJECT] account creation and activation process, [REPORT_SUBJECT] customers are informed of the [REPORT_SUBJECT] 
+Privacy Notice and are required to accept the Customer Agreement, including the terms and conditions 
+related to the collection, use, retention, disclosure, and disposal of their data. Customers are responsible 
+for determining what content to store within [REPORT_SUBJECT], which may include personal information. Without the 
+acceptance of the Customer Agreement, customers cannot sign up to use the [REPORT_SUBJECT] services. 
+ 
+The [REPORT_SUBJECT] Customer Agreement informs customers of the [REPORT_SUBJECT] data security and privacy commitments 
+prior to activating an [REPORT_SUBJECT] account and is made available to customers to review at any time on the [REPORT_SUBJECT] 
+website. 
+ 
+The customer determines what data is entered into [REPORT_SUBJECT] services and has the ability to configure the 
+appropriate security and privacy settings for the data, including who can access and use the data. Further, 
+the customer is able to choose not to provide certain data. Additionally, the customer manages 
+notification or consent requirements, and maintains the accuracy of the data. 
+ 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+49 
+Additionally, the [REPORT_SUBJECT] Customer Agreement notes how [REPORT_SUBJECT] shares, secures, and retains customer 
+content. [REPORT_SUBJECT] also informs customers of updates to the Customer Agreement by making it available on its 
+website and providing the last updated date. Customers should check the Customer Agreement website 
+frequently for any changes to the Customer Agreement. 
+ 
+[REPORT_SUBJECT] does not store any customer cardholder data obtained from customers. Rather, [REPORT_SUBJECT] passes the 
+customer cardholder data and sends it immediately to the [VENDOR_NAME] Payments Platform, the PCI-certified 
+platform that [VENDOR_NAME] uses for all payment processing. This platform returns a unique identifier that [REPORT_SUBJECT] 
+stores and uses for all future processing. The [VENDOR_NAME] Payments Platform sits completely outside of the 
+[REPORT_SUBJECT] boundary and is run by the larger [VENDOR_NAME] entity. It is not an [REPORT_SUBJECT] service, but it is utilized by the 
+larger [VENDOR_NAME] entity for payment processing. As such, the [VENDOR_NAME] payment platform is not in-scope for 
+this report. 
+ 
+[REPORT_SUBJECT] offers customers the ability to update their communication preferences through the [REPORT_SUBJECT] console 
+or via the [REPORT_SUBJECT] Email Preference Center. When customers update their communication preferences using 
+their email, their updated preferences are saved. Customers can unsubscribe from [REPORT_SUBJECT] marketing emails 
+within the [REPORT_SUBJECT] console. [REPORT_SUBJECT] Customers will still receive important account-related notifications from 
+[REPORT_SUBJECT], such as monthly billing statements, or if there are significant changes to a service that customers 
+use. 
+ 
+[REPORT_SUBJECT] provides authenticated customers the ability to access, update, and confirm their data. Denial of 
+access will be communicated using the [REPORT_SUBJECT] console. Customers can sign into to their [REPORT_SUBJECT] accounts 
+through the [REPORT_SUBJECT] console to view and update their data. 
+ 
+[REPORT_SUBJECT] (or [VENDOR_NAME]) does not disclose customer information in response to government demands unless 
+required to do so to comply with a legally valid and binding order. [REPORT_SUBJECT] Legal reviews and maintains 
+records of all the information requests, which lists information on the types and volume of information 
+requested. Unless [REPORT_SUBJECT] is prohibited from doing so or there is clear indication of illegal conduct in 
+connection with the use of [VENDOR_NAME] products or services, [REPORT_SUBJECT] notifies customers before disclosing 
+customer content so they can seek protection from disclosure. [REPORT_SUBJECT] shares customer content only as 
+described in the [REPORT_SUBJECT] Customer Agreement. 
+ 
+[REPORT_SUBJECT] may produce non-content and/or content information in response to valid and binding law 
+enforcement and governmental requests, such as subpoenas, court orders, and search warrants. “Non-
+content information” means customer information such as name, address, email address, billing 
+information, date of account creation, and service usage information. “Content information” includes the 
+content that a customer transfers for processing, storage, or hosting in connection with [REPORT_SUBJECT] services and 
+any computational results. [REPORT_SUBJECT] records customer information requests to maintain a complete, accurate, 
+and timely record of such requests. 
+ 
+If required, customers are responsible for providing notice to the individuals whose data the customer 
+collects and uses within [REPORT_SUBJECT]. [REPORT_SUBJECT] is not responsible for providing such notice to or obtaining consent 
+from these individuals and is only responsible for communicating its privacy commitments to [REPORT_SUBJECT] 
+customers, which is provided during the account creation and activation process. 
+ 
+[REPORT_SUBJECT] has documented an incident response policy and plan which outlines an organized approach for 
+responding to security breaches and incidents. The [REPORT_SUBJECT] Security team is responsible for monitoring 
+
+ 
+ 
+©2025 [VENDOR_NAME].com, Inc. or its affiliates 
+50 
+systems, tracking issues, and documenting findings of security-related events. Records are maintained for 
+security breaches and incidents, which include status information required for supporting forensic 
+activities, trend analysis, and evaluation of incident details. 
+ 
+As part of the process, potential breaches of customer content are investigated and escalated to [REPORT_SUBJECT] 
+Security and [REPORT_SUBJECT] Legal. Customers can subscribe to the [REPORT_SUBJECT] Security Bulletins page, which provides 
+information regarding identified security issues. [REPORT_SUBJECT] notifies affected customers and regulators of 
+breaches and incidents as legally required in accordance with team processes. 
+ 
+[REPORT_SUBJECT] retains and disposes of customer content in accordance with the Customer Agreement and the [REPORT_SUBJECT] 
+Data Classification and Handling Policy. When a customer terminates their account or contract with [REPORT_SUBJECT], 
+the account is put under isolation; after which within 90 days, customers can restore their accounts and 
+related content. [REPORT_SUBJECT] services hosting customer content are designed to retain customer content until 
+the contractual obligation to retain a customer’s content ends or a customer-initiated action to remove 
+or delete the content is taken. When a customer requests data to be deleted, [REPORT_SUBJECT] utilizes automated 
+processes to detect that request and make the content inaccessible. After the deletion is complete, 
+automated actions are taken on deleted content to render the content unreadable. 
+ 
+[REPORT_SUBJECT] maintains an externally posted list of third-party sub-processors that are currently engaged by [REPORT_SUBJECT] 
+to process customer data depending on the [REPORT_SUBJECT] region and [REPORT_SUBJECT] service the customer selects at 
+[URL_1] Before [REPORT_SUBJECT] authorizes and permits any new 
+third-party sub-processor to access any customer content, [REPORT_SUBJECT] will update the website to inform 
+customers. [REPORT_SUBJECT] maintains contracts with third-party sub-processors that define how access to customer 
+content is limited to the minimum levels necessary to provide the service described on the page and also 
+contain data protection, confidentiality commitments, and security requirements. [REPORT_SUBJECT] performs 
+application security reviews for each third-party sub-processor provider prior to integration with [REPORT_SUBJECT] to 
+ascertain and mitigate security risks. A typical security review considers privacy components, such as 
+retention period, use, and collection of data as applicable. The review starts with a system owner initiating 
+a review request to the dedicated [REPORT_SUBJECT] Vendor Security (AVS) team, and submitting detailed information 
+required for the review. 
+ 
+During this process, the AVS team determines the granularity of review required based on the type of 
+customer content that will be shared, design, threat model, and impact to [REPORT_SUBJECT]’ risk profile. They provide 
+security guidance, validate security assurance material, and meet with external parties to discuss their 
+penetration tests, Software Development Life Cycle, change management processes, and other operating 
+security controls. They work with the system owner to identify, prioritize, and remediate security findings. 
+The AVS team collaborates with [REPORT_SUBJECT] Legal as needed to validate that the content of the AVS reviews are 
+in-line with [REPORT_SUBJECT] privacy policies. The AVS team provides their final approval for the third-party system 
+after they have adequately assessed the risks and worked with the requester to implement security 
+controls to mitigate identified risks. These application security reviews are not only executed for new 
+third-party sub-processors, but also renewed on an annual basis with every third-party sub-processor.

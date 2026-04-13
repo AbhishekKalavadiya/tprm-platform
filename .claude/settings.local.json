@@ -32,7 +32,13 @@
       "Bash(node -e \"require\\('./src/modules/assessments/routes/assessment.routes'\\); console.log\\('OK'\\);\")",
       "Bash(node -e \"require\\('./src/modules/vendors/routes/vendor.routes'\\); console.log\\('OK'\\);\")",
       "Bash(npm install:*)",
-      "Bash(timeout 10 node server.js)"
+      "Bash(timeout 10 node server.js)",
+      "WebSearch",
+      "Bash(python -c \"import sys,json; deps=json.load\\(sys.stdin\\).get\\('dependencies',{}\\); [print\\(f'{k}: {v}'\\) for k,v in sorted\\(deps.items\\(\\)\\)]\")",
+      "Bash(node -e \"const p=require\\('./package.json'\\); Object.entries\\(p.dependencies||{}\\).sort\\(\\).forEach\\(\\([k,v]\\)=>console.log\\(k+': '+v\\)\\)\")",
+      "Bash(node -e \"const nlp = require\\('compromise'\\); console.log\\('compromise:', typeof nlp\\); const { OpenAI } = require\\('openai'\\); console.log\\('openai:', typeof OpenAI\\);\")",
+      "Bash(node -e \"const d = require\\('./src/modules/llm_validation/utils/socDictionary'\\); console.log\\('Auditor firms:', d.AUDITOR_FIRMS.length\\); console.log\\('Cloud providers:', d.CLOUD_PROVIDERS.length\\); console.log\\('Signatory titles:', d.SIGNATORY_TITLES.length\\);\")",
+      "Bash(node -e ':*)"
     ]
   }
 }

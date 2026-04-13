@@ -34,7 +34,10 @@ const patterns = {
     get ZIP() { return /\b\d{5}-\d{4}\b/g; },
 
     // Credit card candidates — must be Luhn-validated at match time
-    get CC_CANDIDATE() { return /\b(?:\d[ -]*?){13,19}\b/g; }
+    get CC_CANDIDATE() { return /\b(?:\d[ -]*?){13,19}\b/g; },
+
+    // Person names preceded by a title: "CEO John Smith", "Dr. Jane Doe"
+    get PERSON_TITLE() { return /\b(?:Dr|Mr|Mrs|Ms|Prof|Rev)\.?\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\b/g; }
 };
 
 /**

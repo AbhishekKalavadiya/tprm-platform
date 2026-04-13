@@ -27,11 +27,13 @@ class ValidationEngineService {
         this.Assessment = db.models.Assessment || require('../../assessments/models/Assessment')(db);
         this.Vendor = db.models.Vendor || require('../../vendors/models/Vendor')(db);
 
+        this.Detection = db.models.Detection || require('../models/Detection')(db);
+
         this.parser = new DocumentParserService();
         this.provider = null; // initialized lazily on first use
 
-        // Rate-limiting: default 4 RPM to stay safely under the 5 RPM free-tier cap
-        this._rpmLimit = Number(process.env.LLM_VALIDATION_RPM_LIMIT) || 4;
+        // Rate-limiting: default 15 RPM for z.ai (higher limits than Gemini free-tier)
+        this._rpmLimit = Number(process.env.LLM_VALIDATION_RPM_LIMIT) || 15;
         this._minDelayMs = Math.ceil(60000 / this._rpmLimit); // e.g. 15000ms for 4 RPM
         this._lastCallTime = 0;
     }
@@ -126,11 +128,9 @@ class ValidationEngineService {
             const fileBuffer = fs.readFileSync(file.path);
             const parsed = await this.parser.parse(fileBuffer, file.mimetype);
 
-            // Sanitize
-            let provider = null;
-            try { provider = this._getProvider(); } catch { /* NER pass will be skipped */ }
-            const sanitizer = new SanitizationService(provider);
-            const sanitized = await sanitizer.sanitize(parsed.text, vendor);
+            // Sanitize (fully local — no LLM calls, no external API)
+            const sanitizer = new SanitizationService();
+            const sanitized = await sanitizer.sanitize(parsed.text, vendor, { pageCount: parsed.pageCount });
 
             // Store sanitized text to disk
             const tenantId = this.db.name || 'default';
@@ -160,6 +160,17 @@ class ValidationEngineService {
                 statistics: sanitized.statistics,
                 expiresAt: new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000)
             });
+
+            // Store individual detection records for audit trail
+            if (sanitized.detections && sanitized.detections.length > 0) {
+                const detectionDocs = sanitized.detections.map(d => ({
+                    sanitizedDocumentId: sanitizedDoc._id,
+                    ...d
+                }));
+                await this.Detection.insertMany(detectionDocs).catch(err => {
+                    console.warn('[ValidationEngine] Detection record insert failed (non-fatal):', err.message);
+                });
+            }
 
             // Update job
             job.sanitizedDocumentId = sanitizedDoc._id;

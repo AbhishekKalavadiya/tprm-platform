@@ -1,0 +1,182 @@
+/**
+ * =============================================================================
+ * z.ai Provider (LLM Validation Module)
+ * =============================================================================
+ *
+ * z.ai (Zhipu AI / GLM models) implementation via OpenAI-compatible SDK.
+ * Used ONLY for validation (analyze). NER is handled locally — no text
+ * is sent to z.ai during sanitization.
+ *
+ * Supports:
+ *   - Structured JSON output via response_format
+ *   - Verbatim-quote hallucination guard with fuzzy matching
+ *   - Retry with exponential backoff for 429/503
+ *   - Per-call timeout
+ *
+ * NOTE: Currently designed for SOC reports. In future, this will support
+ * uploading any document type (ISO 27001, PCI DSS, custom policies, etc.)
+ */
+
+const { OpenAI } = require('openai');
+const { buildValidationPrompt } = require('../../utils/promptBuilder');
+const { countTokens } = require('../../utils/tokenCounter');
+
+class ZaiProvider {
+    constructor(options = {}) {
+        this.apiKey = options.apiKey || process.env.ZAI_API_KEY;
+        this.modelName = options.model || process.env.ZAI_MODEL || 'glm-4.7-flash';
+        this.temperature = options.temperature ?? Number(process.env.ZAI_TEMPERATURE ?? 0.2);
+        this.maxOutputTokens = options.maxOutputTokens || Number(process.env.ZAI_MAX_OUTPUT_TOKENS || 2048);
+        this.timeoutMs = options.timeoutMs || Number(process.env.LLM_VALIDATION_LLM_CALL_TIMEOUT_MS || 30000);
+
+        this._client = options.client || (this.apiKey
+            ? new OpenAI({
+                apiKey: this.apiKey,
+                baseURL: 'https://api.z.ai/api/paas/v4/'
+            })
+            : null);
+    }
+
+    getName() { return this.modelName; }
+
+    getPricing() {
+        // GLM model pricing (USD per 1M tokens)
+        const pricingMap = {
+            'glm-4.7-flash': { inputPerM: 0.06, outputPerM: 0.06 },
+            'glm-4.7': { inputPerM: 0.60, outputPerM: 0.60 },
+            'glm-5': { inputPerM: 1.00, outputPerM: 1.00 },
+            'glm-5-turbo': { inputPerM: 0.50, outputPerM: 0.50 }
+        };
+        return pricingMap[this.modelName] || { inputPerM: 0.10, outputPerM: 0.10 };
+    }
+
+    // =========================================================================
+    // analyze() — single-question validation
+    // =========================================================================
+
+    async analyze({ question, vendorAnswer, chunks, assessmentId, sanitizedText }) {
+        if (!this._client) throw new Error('z.ai client not initialized — check ZAI_API_KEY');
+
+        const { systemPrompt, userPrompt, responseSchema } = buildValidationPrompt({
+            question, vendorAnswer, chunks, assessmentId
+        });
+
+        const result = await this._callWithRetry(async () => {
+            const response = await this._client.chat.completions.create({
+                model: this.modelName,
+                temperature: this.temperature,
+                max_tokens: this.maxOutputTokens,
+                response_format: { type: 'json_object' },
+                messages: [
+                    { role: 'system', content: systemPrompt + '\n\nRespond with a JSON object matching this schema:\n' + JSON.stringify(responseSchema, null, 2) },
+                    { role: 'user', content: userPrompt }
+                ]
+            });
+            return response;
+        });
+
+        // Extract token usage
+        const usage = result.usage || {};
+        const inputTokens = usage.prompt_tokens || countTokens(userPrompt);
+        const outputTokens = usage.completion_tokens || 0;
+
+        // Parse the JSON response
+        const text = result.choices?.[0]?.message?.content;
+        if (!text) {
+            return { finding: null, inputTokens, outputTokens, error: 'empty_response' };
+        }
+
+        let parsed;
+        try {
+            parsed = JSON.parse(text);
+        } catch {
+            return { finding: null, inputTokens, outputTokens, error: 'json_parse_failed' };
+        }
+
+        // Hallucination guard: verify evidence_quote exists in sanitized text
+        if (parsed.relevance === 'relevant' && parsed.severity !== 'None' && parsed.evidence_quote) {
+            if (!this._verifyQuote(parsed.evidence_quote, sanitizedText)) {
+                return {
+                    finding: null,
+                    inputTokens,
+                    outputTokens,
+                    hallucinated: true,
+                    error: 'hallucinated_quote'
+                };
+            }
+        }
+
+        // Map to internal shape
+        const finding = (parsed.relevance === 'not_found' || parsed.severity === 'None' || parsed.finding_type === 'none')
+            ? null
+            : {
+                findingType: parsed.finding_type,
+                severity: parsed.severity,
+                description: parsed.description,
+                evidenceQuote: parsed.evidence_quote || null,
+                controlsMapped: parsed.controls_mapped || [],
+                confidence: parsed.confidence || null
+            };
+
+        return { finding, inputTokens, outputTokens };
+    }
+
+    // =========================================================================
+    // Retry with backoff
+    // =========================================================================
+
+    async _callWithRetry(fn, maxAttempts = 3) {
+        const delays = [1000, 3000, 9000];
+        let lastError;
+
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            try {
+                return await Promise.race([
+                    fn(),
+                    new Promise((_, reject) =>
+                        setTimeout(() => reject(new Error('LLM call timeout')), this.timeoutMs)
+                    )
+                ]);
+            } catch (err) {
+                lastError = err;
+                const status = err.status || err.httpStatusCode || 0;
+                const isRetryable = status === 429 || status === 503 ||
+                    err.message?.includes('timeout') ||
+                    err.message?.includes('ECONNRESET') ||
+                    err.message?.includes('fetch failed');
+
+                if (!isRetryable || attempt === maxAttempts - 1) throw err;
+
+                await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+            }
+        }
+        throw lastError;
+    }
+
+    // =========================================================================
+    // Hallucination guard (fuzzy matching)
+    // =========================================================================
+
+    _verifyQuote(quote, sourceText) {
+        if (!quote || !sourceText) return false;
+        const normalizedSource = sourceText.replace(/\s+/g, ' ').toLowerCase();
+        const normalizedQuote = quote.replace(/\s+/g, ' ').trim().toLowerCase();
+        if (!normalizedQuote || normalizedQuote.length < 10) return false;
+
+        // Exact match first
+        if (normalizedSource.includes(normalizedQuote)) return true;
+
+        // Fuzzy match: 80% of quote words (length > 2) must appear in source
+        const quoteWords = normalizedQuote.split(' ').filter(w => w.length > 2);
+        if (quoteWords.length < 3) return false;
+
+        const threshold = Math.ceil(quoteWords.length * 0.8);
+        let matched = 0;
+        for (const word of quoteWords) {
+            if (normalizedSource.includes(word)) matched++;
+        }
+        return matched >= threshold;
+    }
+}
+
+module.exports = ZaiProvider;

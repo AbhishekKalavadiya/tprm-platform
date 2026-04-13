@@ -18,6 +18,7 @@ class RiskService {
         this.RiskComment = db.models.RiskComment || require('../models/RiskComment')(db);
         this.RiskStatusHistory = db.models.RiskStatusHistory || require('../models/RiskStatusHistory')(db);
         this.Vendor = db.models.Vendor || require('../../vendors/models/Vendor')(db);
+        this.Assessment = db.models.Assessment || require('../../assessments/models/Assessment')(db);
     }
 
     // =========================================================================

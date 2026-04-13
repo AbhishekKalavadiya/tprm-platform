@@ -21,7 +21,7 @@ const MaskingEntrySchema = new mongoose.Schema({
     placeholder: { type: String, required: true },
     source: {
         type: String,
-        enum: ['deny_list', 'regex', 'gemini_ner', 'verification_sweep'],
+        enum: ['deny_list', 'regex', 'gemini_ner', 'compromise_ner', 'dictionary', 'verification_sweep'],
         required: true
     },
     positions: [Number]
