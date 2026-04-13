@@ -1,44 +1,14 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(grep:*)",
-      "Bash(npm ls:*)",
-      "Bash(npx tsc:*)",
-      "Bash(node -e \"require\\(''./src/modules/risk_engine/services/risk.service.js''\\); require\\(''./src/modules/shared/models/TenantConfig.js''\\); console.log\\(''OK''\\)\")",
-      "Bash(node -c src/modules/risk_engine/services/risk.service.js)",
-      "Bash(node -c src/modules/assessments/services/assessment.service.js)",
-      "Bash(node -c \"backend/src/modules/assessments/services/assessment.service.js\")",
-      "Bash(node -c backend/src/modules/vendors/services/vendor.service.js)",
-      "Bash(node -e \"const mongoose = require\\('mongoose'\\); const Risk = require\\('./src/modules/risks/models/Risk'\\)\\(mongoose.createConnection\\(\\)\\); const r = new Risk\\({ riskId: 'T2', title: 't', description: 'd', vendorId: new mongoose.Types.ObjectId\\(\\), riskTypeId: new mongoose.Types.ObjectId\\(\\), riskCategoryId: new mongoose.Types.ObjectId\\(\\), impact: 3, likelihood: 3, raisedBy: new mongoose.Types.ObjectId\\(\\), currentStatus: 'Escalated', remediationPlanSteps: [{ stepNumber: 1, title: 's', description: 'd' }], escalationHistory: [{ reason: 'overdue' }] }\\); const err = r.validateSync\\(\\); console.log\\(err ? 'FAIL: ' + err.message : 'PASS'\\); process.exit\\(0\\);\")",
-      "Bash(node -e \"const mongoose = require\\('mongoose'\\); const T = require\\('./src/modules/risks/models/RemediationTemplate'\\)\\(mongoose.createConnection\\(\\)\\); console.log\\(typeof T.generateTemplateId === 'function' ? 'PASS' : 'FAIL'\\); const t = new T\\({ templateId: 'RT-0001', name: 'n', createdBy: new mongoose.Types.ObjectId\\(\\), remediationSteps: [{ stepNumber: 1, title: 's', description: 'd' }], requiredEvidence: [{ type: 'document', description: 'd' }] }\\); const err = t.validateSync\\(\\); console.log\\(err ? 'SCHEMA FAIL: ' + err.message : 'SCHEMA PASS'\\);\")",
-      "Bash(node -e \"const mongoose = require\\('mongoose'\\); const E = require\\('./src/modules/risks/models/RemediationEvidence'\\)\\(mongoose.createConnection\\(\\)\\); console.log\\(typeof E.generateEvidenceId === 'function' ? 'STATIC PASS' : 'FAIL'\\); const e = new E\\({ evidenceId: 'EVD-2026-00001', riskId: new mongoose.Types.ObjectId\\(\\), evidenceType: 'document', fileName: 'f.pdf', fileUrl: '/u/f.pdf', fileSize: 1024, mimeType: 'application/pdf', uploadedBy: new mongoose.Types.ObjectId\\(\\) }\\); const err = e.validateSync\\(\\); console.log\\(err ? 'SCHEMA FAIL: ' + err.message : 'SCHEMA PASS'\\);\")",
-      "Bash(node -e \"const mongoose = require\\('mongoose'\\); const U = require\\('./src/modules/access_control/models/User'\\)\\(mongoose.createConnection\\(\\)\\); const u = new U\\({ name: 'BM', email: 'bm@t.com', password: 'xxxxxxxxxx', role: 'Business Manager' }\\); const err = u.validateSync\\(\\); console.log\\(err ? 'FAIL: ' + err.message : 'PASS'\\); console.log\\('pref default:', u.notificationPreferences.email.enabled\\);\")",
-      "Bash(node -e \"const mongoose = require\\('mongoose'\\); const T = require\\('./src/modules/shared/models/TenantConfig'\\)\\(mongoose.createConnection\\(\\)\\); const c = new T\\({ tenantId: 'acme' }\\); const err = c.validateSync\\(\\); console.log\\(err ? 'FAIL: ' + err.message : 'PASS'\\); console.log\\('default critical days:', c.remediationSLA.critical.responseDeadlineDays\\);\")",
-      "Bash(node -c src/security/middleware/AuthGuard.js)",
-      "Bash(node -c src/modules/risks/services/remediation.service.js)",
-      "Bash(node -c src/modules/risks/routes/remediation.routes.js)",
-      "Bash(node -c src/modules/risks/routes/risk.routes.js)",
-      "Bash(node -c src/modules/risks/services/evidence.service.js)",
-      "Bash(node -c middleware/evidenceAccessControl.js)",
-      "Bash(node -e \"console.log\\(require\\('multer'\\).version || 'ok'\\)\")",
-      "Bash(node -c src/modules/risks/routes/evidence.routes.js)",
-      "Bash(node -e \"console.log\\(require\\('node-cron'\\) ? 'ok' : 'missing'\\)\")",
-      "Bash(node -c src/modules/risks/jobs/remediationSLACheck.js)",
-      "Bash(node -c server.js)",
-      "Bash(node -c src/modules/risks/routes/slaConfig.routes.js)",
-      "Bash(node -c src/modules/risks/services/remediationTemplate.service.js)",
-      "Bash(node -c src/modules/risks/routes/remediationTemplate.routes.js)",
-      "Bash(node -e \"require\\('./src/modules/risks/services/findingPromotion.service'\\); require\\('./src/modules/assessments/services/assessment.service'\\); require\\('./src/modules/assessments/routes/assessment.routes'\\); console.log\\('OK'\\);\")",
-      "Bash(node -e \"require\\('./src/modules/assessments/routes/assessment.routes'\\); console.log\\('OK'\\);\")",
-      "Bash(node -e \"require\\('./src/modules/vendors/routes/vendor.routes'\\); console.log\\('OK'\\);\")",
-      "Bash(npm install:*)",
-      "Bash(timeout 10 node server.js)",
-      "WebSearch",
-      "Bash(python -c \"import sys,json; deps=json.load\\(sys.stdin\\).get\\('dependencies',{}\\); [print\\(f'{k}: {v}'\\) for k,v in sorted\\(deps.items\\(\\)\\)]\")",
-      "Bash(node -e \"const p=require\\('./package.json'\\); Object.entries\\(p.dependencies||{}\\).sort\\(\\).forEach\\(\\([k,v]\\)=>console.log\\(k+': '+v\\)\\)\")",
-      "Bash(node -e \"const nlp = require\\('compromise'\\); console.log\\('compromise:', typeof nlp\\); const { OpenAI } = require\\('openai'\\); console.log\\('openai:', typeof OpenAI\\);\")",
-      "Bash(node -e \"const d = require\\('./src/modules/llm_validation/utils/socDictionary'\\); console.log\\('Auditor firms:', d.AUDITOR_FIRMS.length\\); console.log\\('Cloud providers:', d.CLOUD_PROVIDERS.length\\); console.log\\('Signatory titles:', d.SIGNATORY_TITLES.length\\);\")",
-      "Bash(node -e ':*)"
-    ]
+  {
+    "permissions": {
+      "allow": [
+        "Bash(grep:*)",
+        "Bash(npm ls:*)",
+        "Bash(npx tsc:*)",
+        "Bash(node -e \"require\\(''./src/modules/risk_engine/services/risk.service.js''\\); require\\(''./src/modules/shared/models/TenantConfig.js''\\); console.log\\(''OK''\\)\")",
+        "Bash(node -c src/modules/risk_engine/services/risk.service.js)",
+        "Bash(node -c src/modules/assessments/services/assessment.service.js)",
+        "Bash(node -c \"backend/src/modules/assessments/services/assessment.service.js\")",
+        "Bash(node -c backend/src/modules/vendors/services/vendor.service.js)"
+      ]
+    }
   }
-}
