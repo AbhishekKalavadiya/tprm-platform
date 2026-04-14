@@ -651,7 +651,7 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                 </Container>
             )}
 
-            <Container className={embedded ? "p-0 h-full flex flex-col" : "pb-8 h-full flex flex-col"}>
+            <Container className={embedded ? "p-0 flex flex-col" : "pb-8 h-full flex flex-col"}>
                 {loading ? (
                     <div className="flex-1 flex items-center justify-center min-h-[200px] text-muted-foreground">
                         <Loader2 className="mr-2 h-6 w-6 animate-spin" /> Loading settings...
@@ -1252,7 +1252,7 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
     );
 
     return (
-        <div className={cn("flex flex-col", embedded ? "h-full min-h-[400px]" : "h-full overflow-y-auto")}>
+        <div className={cn("flex flex-col", embedded ? "" : "h-full overflow-y-auto")}>
             {MainContent}
             <ConfirmationModal
                 show={deleteConfirmation.show}

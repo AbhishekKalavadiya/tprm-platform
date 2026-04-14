@@ -135,7 +135,7 @@ class SanitizationService {
         const sanitizedText = this.segmenter.reassemble(blocks);
 
         // Pass E — verification sweep on full reassembled text
-        const e = this._passE_verify(sanitizedText, vendor);
+        const e = this._passE_verify(sanitizedText, vendor, reportSubjects);
         if (e.metadata) allMetadata.push(...e.metadata);
 
         // Add any verification sweep detections
@@ -269,12 +269,12 @@ class SanitizationService {
     // Pass E — Verification sweep + confidence scoring
     // =========================================================================
 
-    _passE_verify(text, vendor) {
+    _passE_verify(text, vendor, reportSubjects = []) {
         let out = text;
         const warnings = [];
         const metadata = [];
         const extraDetections = [];
-        let leakCounts = { email: 0, phone: 0, pii: 0, vendorName: 0, contactName: 0, vendorDomain: 0 };
+        let leakCounts = { email: 0, phone: 0, pii: 0, vendorName: 0, contactName: 0, vendorDomain: 0, reportSubject: 0 };
 
         // Re-run regex checks for leftover leaks
         const emailLeaks = (out.match(patterns.EMAIL) || []).filter(e => !e.startsWith('['));
@@ -355,12 +355,30 @@ class SanitizationService {
             }
         }
 
+        // Report-subject leak check (covers auto-extracted org names + variations)
+        for (const subject of reportSubjects) {
+            if (!subject.value || subject.value.length < 3) continue;
+            // Skip values that look like placeholders already
+            if (subject.value.startsWith('[')) continue;
+            const escaped = subject.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+            const matches = out.match(re) || [];
+            if (matches.length > 0) {
+                leakCounts.reportSubject += matches.length;
+                out = out.replace(re, '[ORG]');
+                metadata.push({ type: 'ORG', placeholder: '[ORG]', source: 'verification_sweep', positions: [] });
+                extraDetections.push({ blockIndex: null, entityType: 'ORG', detectedText: subject.value, tokenValue: '[ORG]', startIndex: null, endIndex: null, confidence: 0.95, detectorSource: 'verification_sweep' });
+                warnings.push(`Verification sweep caught ${matches.length} leaked report subject "${subject.value}"`);
+            }
+        }
+
         // Confidence math
         let confidence = 1.0;
         confidence -= leakCounts.pii * 0.10;
         confidence -= leakCounts.vendorName * 0.15;
         confidence -= leakCounts.contactName * 0.05;
-        if (leakCounts.vendorName > 0) confidence = Math.min(confidence, 0.85);
+        confidence -= leakCounts.reportSubject * 0.10;
+        if (leakCounts.vendorName > 0 || leakCounts.reportSubject > 0) confidence = Math.min(confidence, 0.85);
         if (leakCounts.pii >= 3) confidence = Math.min(confidence, 0.70);
         confidence = Math.max(0, Math.min(1, confidence));
 
@@ -448,7 +466,7 @@ class SanitizationService {
      * Scan the first portion of the document for SOC report subject patterns.
      */
     _extractReportSubject(text) {
-        const header = text.substring(0, 3000);
+        const header = text.substring(0, 5000);
         const subjects = new Set();
 
         const p1 = /Report\s+on\s+the\s+(.+?)\s+System/gi;
@@ -472,6 +490,20 @@ class SanitizationService {
 
         const p4 = /SOC\s*[123]\s*(?:Type\s*(?:I|II|1|2))?\s*Report\s+(?:for|on)\s+(.+?)(?:\s*-|\s*\n|\s*For\s+the)/gi;
         while ((m = p4.exec(header)) !== null) {
+            const name = m[1].trim();
+            if (name.length >= 3 && name.length <= 80) subjects.add(name);
+        }
+
+        // Copyright line: "Copyright © 2024, Oracle and/or its affiliates"
+        const p5 = /Copyright\s+(?:©|\(c\))?\s*\d{4},?\s*([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)*)(?:\s+and\/or|\s*\.\s|\s*All\s+Rights)/gi;
+        while ((m = p5.exec(header)) !== null) {
+            const name = m[1].trim();
+            if (name.length >= 3 && name.length <= 80) subjects.add(name);
+        }
+
+        // "Proprietary and Confidential — <Company>" or "<Company> Confidential"
+        const p6 = /(?:^|\n)\s*([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)*)\s+(?:Proprietary|Confidential)/gm;
+        while ((m = p6.exec(header)) !== null) {
             const name = m[1].trim();
             if (name.length >= 3 && name.length <= 80) subjects.add(name);
         }
@@ -520,6 +552,30 @@ class SanitizationService {
             const acronym = words.map(w => w[0]).join('').toUpperCase();
             if (acronym.length >= 2 && acronym.length <= 6) {
                 variations.add(acronym);
+            }
+
+            // Extract individual brand/company words from multi-word org names.
+            // Generic infrastructure words are skipped; the remaining capitalized
+            // words (e.g. "Oracle" from "Oracle Cloud Infrastructure") are added.
+            const genericWords = new Set([
+                'cloud', 'infrastructure', 'system', 'systems', 'services',
+                'solutions', 'technology', 'technologies', 'platform', 'platforms',
+                'group', 'global', 'international', 'digital', 'network', 'networks',
+                'software', 'computing', 'data', 'management', 'security', 'hosting',
+                'enterprise', 'operations', 'financial', 'health', 'healthcare',
+                'information', 'consulting', 'analytics', 'corporation', 'company'
+            ]);
+
+            for (const word of words) {
+                if (word.length >= 3 && !genericWords.has(word.toLowerCase())) {
+                    variations.add(word);
+                }
+            }
+
+            // Also add progressive sub-phrases from the start
+            // e.g. "Oracle Cloud Infrastructure" → "Oracle Cloud"
+            for (let i = 2; i < words.length; i++) {
+                variations.add(words.slice(0, i).join(' '));
             }
         }
 

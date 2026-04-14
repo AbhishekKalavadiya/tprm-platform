@@ -345,9 +345,13 @@ class ValidationEngineService {
             if (topChunks.length === 0) {
                 assessment.responses[i].llmSuggestion = {
                     jobId: job._id,
+                    socStatus: 'not_found',
                     findingType: 'none',
                     severity: 'None',
-                    description: 'No relevant sections found in the compliance document for this question.',
+                    description: 'No relevant sections found in the SOC report for this question.',
+                    evidenceQuote: null,
+                    socSection: null,
+                    conflictDetail: null,
                     status: 'pending',
                     createdAt: new Date()
                 };
@@ -387,52 +391,52 @@ class ValidationEngineService {
                     console.warn(`[ValidationEngine] Job ${job._id} cost warning: $${job.cost.estimatedUsd.toFixed(4)}`);
                 }
 
+                // Build the analysis from LLM result
+                const analysis = result.analysis || {};
+                const socStatus = analysis.socStatus || 'not_found';
+
                 if (result.hallucinated) {
                     job.suggestionsDropped++;
                     console.warn(`[ValidationEngine] Q ${resp.questionId}: finding dropped (hallucinated quote)`);
-                    assessment.responses[i].llmSuggestion = {
-                        jobId: job._id,
-                        findingType: 'none',
-                        severity: 'None',
-                        description: 'AI analysis did not produce a verifiable finding for this question.',
-                        status: 'pending',
-                        createdAt: new Date()
-                    };
-                } else if (result.finding) {
-                    console.log(`[ValidationEngine] Q ${resp.questionId}: FINDING created → ${result.finding.findingType} / ${result.finding.severity}: ${(result.finding.description || '').substring(0, 80)}`);
-                    assessment.responses[i].llmSuggestion = {
-                        jobId: job._id,
-                        findingType: result.finding.findingType,
-                        severity: result.finding.severity,
-                        description: result.finding.description,
-                        evidenceQuote: result.finding.evidenceQuote,
-                        controlsMapped: result.finding.controlsMapped || [],
-                        status: 'pending',
-                        createdAt: new Date()
-                    };
-                    job.suggestionsCreated++;
-                } else {
-                    // No finding (severity None or relevance not_found)
-                    console.log(`[ValidationEngine] Q ${resp.questionId}: no finding (error=${result.error || 'relevance not found'})`);
-                    assessment.responses[i].llmSuggestion = {
-                        jobId: job._id,
-                        findingType: 'none',
-                        severity: 'None',
-                        description: result.error === 'empty_response'
-                            ? 'Validation unavailable — please review manually.'
-                            : 'No issues found for this question.',
-                        status: 'pending',
-                        createdAt: new Date()
-                    };
                 }
+
+                if (result.finding) {
+                    job.suggestionsCreated++;
+                    console.log(`[ValidationEngine] Q ${resp.questionId}: FINDING → ${result.finding.findingType} / ${result.finding.severity}`);
+                }
+
+                console.log(`[ValidationEngine] Q ${resp.questionId}: socStatus=${socStatus}`);
+
+                assessment.responses[i].llmSuggestion = {
+                    jobId: job._id,
+                    // Core analysis fields (always present)
+                    socStatus,
+                    description: analysis.description || (result.error === 'empty_response'
+                        ? 'Validation unavailable — please review manually.'
+                        : 'No relevant information found in the SOC report for this question.'),
+                    evidenceQuote: analysis.evidenceQuote || null,
+                    socSection: analysis.socSection || null,
+                    conflictDetail: analysis.conflictDetail || null,
+                    // Finding fields (only when there's an issue)
+                    findingType: result.finding ? result.finding.findingType : 'none',
+                    severity: result.finding ? result.finding.severity : 'None',
+                    controlsMapped: analysis.controlsMapped || [],
+                    confidence: analysis.confidence || null,
+                    status: 'pending',
+                    createdAt: new Date()
+                };
             } catch (err) {
                 // Per-question error: record "unavailable" note (spec corner case #5)
                 console.error(`[ValidationEngine] LLM call failed for Q ${resp.questionId}:`, err.message);
                 assessment.responses[i].llmSuggestion = {
                     jobId: job._id,
+                    socStatus: 'not_found',
                     findingType: 'none',
                     severity: 'None',
                     description: 'Validation unavailable — please review manually.',
+                    evidenceQuote: null,
+                    socSection: null,
+                    conflictDetail: null,
                     status: 'pending',
                     createdAt: new Date()
                 };

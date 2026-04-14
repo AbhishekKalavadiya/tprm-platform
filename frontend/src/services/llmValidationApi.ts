@@ -9,11 +9,15 @@ import api from './api';
 // Types
 export interface LlmSuggestion {
     jobId: string;
+    socStatus: 'found_consistent' | 'found_conflicting' | 'not_found';
     findingType: 'contradiction' | 'evidence_insufficient' | 'control_missing' | 'none' | null;
     severity: 'Critical' | 'High' | 'Medium' | 'Low' | 'None' | null;
     description: string | null;
     evidenceQuote: string | null;
+    socSection: string | null;
+    conflictDetail: string | null;
     controlsMapped: string[];
+    confidence: number | null;
     status: 'pending' | 'accepted' | 'dismissed';
     dismissedReason?: string;
     createdAt: string | null;

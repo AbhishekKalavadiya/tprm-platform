@@ -76,10 +76,10 @@ const SIGNATORY_TITLES = [
  * infrastructure vendor names are often mentioned and should be masked.
  */
 const CLOUD_PROVIDERS = [
-    'Amazon Web Services', 'AWS',
-    'Microsoft Azure', 'Azure',
-    'Google Cloud Platform', 'Google Cloud', 'GCP',
-    'Oracle Cloud', 'Oracle Cloud Infrastructure', 'OCI',
+    'Amazon Web Services', 'Amazon', 'AWS',
+    'Microsoft Azure', 'Microsoft', 'Azure',
+    'Google Cloud Platform', 'Google Cloud', 'Google', 'GCP',
+    'Oracle Cloud Infrastructure', 'Oracle Cloud', 'Oracle', 'OCI',
     'IBM Cloud', 'IBM',
     'Alibaba Cloud',
     'DigitalOcean',

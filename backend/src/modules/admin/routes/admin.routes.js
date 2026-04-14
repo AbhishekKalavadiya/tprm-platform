@@ -230,13 +230,16 @@ router.delete('/tenants/:id', async (req, res) => {
         const tenantName = tenant.name;
         const tenantDbName = tenant.databaseName;
 
+        // Drop the tenant's database
+        try {
+            const tenantConn = await getTenantConnection(tenantDbName);
+            await tenantConn.dropDatabase();
+        } catch (dbErr) {
+            console.error(`[ADMIN] Failed to drop database ${tenantDbName}:`, dbErr.message);
+        }
+
         // Delete the tenant record from master
         await MasterTenant.findByIdAndDelete(id);
-
-        // Optional: Drop the tenant's database (uncomment if you want full cleanup)
-        // const mongoose = require('mongoose');
-        // const tenantConn = await getTenantConnection(tenantDbName);
-        // await tenantConn.dropDatabase();
 
         res.json({
             success: true,

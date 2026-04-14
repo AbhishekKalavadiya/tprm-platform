@@ -792,10 +792,10 @@ const AttributeManager: React.FC = () => {
                                 value="scoring" 
                                 forceMount 
                                 className={cn(
-                                    activeTab === 'scoring' ? "mt-4 h-full flex flex-col" : "hidden"
+                                    activeTab === 'scoring' ? "mt-4 flex-1 flex flex-col min-h-0" : "hidden"
                                 )}
                             >
-                                <div className="flex-1 overflow-auto">
+                                <div className="flex-1 overflow-y-auto">
                                     <ScoringSettings ref={scoringRef} embedded={true} />
                                 </div>
                             </TabsContent>

@@ -94,10 +94,17 @@ class ZaiProvider {
         }
 
         // Hallucination guard: verify evidence_quote exists in sanitized text
-        if (parsed.relevance === 'relevant' && parsed.severity !== 'None' && parsed.evidence_quote) {
+        if (parsed.evidence_quote && parsed.soc_status !== 'not_found') {
             if (!this._verifyQuote(parsed.evidence_quote, sanitizedText)) {
                 return {
                     finding: null,
+                    analysis: {
+                        socStatus: 'not_found',
+                        description: 'AI analysis could not be verified — evidence quote not found in document.',
+                        evidenceQuote: null,
+                        socSection: null,
+                        conflictDetail: null
+                    },
                     inputTokens,
                     outputTokens,
                     hallucinated: true,
@@ -106,19 +113,31 @@ class ZaiProvider {
             }
         }
 
-        // Map to internal shape
-        const finding = (parsed.relevance === 'not_found' || parsed.severity === 'None' || parsed.finding_type === 'none')
-            ? null
-            : {
-                findingType: parsed.finding_type,
+        // Always build a detailed analysis object for every question
+        const analysis = {
+            socStatus: parsed.soc_status || 'not_found',
+            description: parsed.description || '',
+            evidenceQuote: parsed.evidence_quote || null,
+            socSection: parsed.soc_section || null,
+            conflictDetail: parsed.conflict_detail || null,
+            controlsMapped: parsed.controls_mapped || [],
+            confidence: parsed.confidence || null
+        };
+
+        // Finding is non-null only when there's an actual issue
+        const finding = (parsed.soc_status === 'found_conflicting' && parsed.severity !== 'None')
+            ? {
+                findingType: parsed.finding_type || 'contradiction',
                 severity: parsed.severity,
                 description: parsed.description,
                 evidenceQuote: parsed.evidence_quote || null,
+                conflictDetail: parsed.conflict_detail || null,
                 controlsMapped: parsed.controls_mapped || [],
                 confidence: parsed.confidence || null
-            };
+            }
+            : null;
 
-        return { finding, inputTokens, outputTokens };
+        return { finding, analysis, inputTokens, outputTokens };
     }
 
     // =========================================================================

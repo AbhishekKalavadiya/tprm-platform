@@ -335,12 +335,19 @@ const AssessmentDetail: React.FC = () => {
                     try {
                         setSaving(true);
                         await handleSave(); // Save pending changes first
-                        await api.put(`/assessments/${id}/submit`);
-                        showToast('Assessment submitted successfully!', 'success');
-                        // Refresh data
-                        const res = await api.get(`/assessments/${id}`);
-                        setAssessment(res.data.data.assessment || res.data.data);
-                        window.scrollTo(0, 0);
+                        const aType = assessment?.assessmentType || 'Inherent';
+                        if (aType === 'Inherent') {
+                            await api.post(`/assessments/${id}/complete-inherent-risk`, {});
+                            showToast('Inherent risk completed. Vendor questionnaire triggered.', 'success');
+                            setTimeout(() => handleBack(), 2000);
+                        } else {
+                            await api.put(`/assessments/${id}/submit`);
+                            showToast('Assessment submitted successfully!', 'success');
+                            // Refresh data
+                            const res = await api.get(`/assessments/${id}`);
+                            setAssessment(res.data.data.assessment || res.data.data);
+                            window.scrollTo(0, 0);
+                        }
                     } catch (err) {
                         showToast('Failed to submit assessment', 'error');
                     } finally {

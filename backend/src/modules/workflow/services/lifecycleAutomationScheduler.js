@@ -6,8 +6,10 @@
  */
 
 const cron = require('node-cron');
-const mongoose = require('mongoose');
 
+const { getMasterConnection } = require('../../../../config/masterDb');
+const { getTenantConnection } = require('../../../../config/dbManager');
+const MasterTenantSchema = require('../../admin/models/MasterTenant');
 const VendorFactory = require('../../vendors/models/Vendor');
 const AssessmentFactory = require('../../assessments/models/Assessment');
 const AuditLogFactory = require('../../shared/models/AuditLog');
@@ -58,12 +60,13 @@ class LifecycleAutomationScheduler {
      */
     async runUserDefinedTriggers() {
         try {
-            const Tenant = mongoose.connection.useDb('masterdb').model('Tenant');
-            const tenants = await Tenant.find({ isActive: true });
+            const masterConn = await getMasterConnection();
+            const MasterTenant = masterConn.models.MasterTenant || masterConn.model('MasterTenant', MasterTenantSchema);
+            const tenants = await MasterTenant.find({ isActive: true });
 
             for (const tenant of tenants) {
                 try {
-                    await this.evaluateTriggersForTenant(tenant.dbName);
+                    await this.evaluateTriggersForTenant(tenant.databaseName);
                 } catch (error) {
                     console.error(`[UserTriggers] Error for tenant ${tenant.name}:`, error.message);
                 }
@@ -77,7 +80,7 @@ class LifecycleAutomationScheduler {
      * Evaluate time-based triggers for a single tenant DB.
      */
     async evaluateTriggersForTenant(tenantDbName) {
-        const tenantDb = mongoose.connection.useDb(`tenant_${tenantDbName}`);
+        const tenantDb = await getTenantConnection(tenantDbName);
         const Vendor = VendorFactory(tenantDb);
         const Assessment = AssessmentFactory(tenantDb);
         const dbName = tenantDb.name;
@@ -187,14 +190,15 @@ class LifecycleAutomationScheduler {
      */
     async runAutoReassessment() {
         try {
-            const Tenant = mongoose.connection.useDb('masterdb').model('Tenant');
-            const tenants = await Tenant.find({ isActive: true });
+            const masterConn = await getMasterConnection();
+            const MasterTenant = masterConn.models.MasterTenant || masterConn.model('MasterTenant', MasterTenantSchema);
+            const tenants = await MasterTenant.find({ isActive: true });
 
             console.log(`[Auto-Reassessment] Processing ${tenants.length} tenants`);
 
             for (const tenant of tenants) {
                 try {
-                    await this.reassessVendorsForTenant(tenant.dbName);
+                    await this.reassessVendorsForTenant(tenant.databaseName);
                 } catch (error) {
                     console.error(`[Auto-Reassessment] Error for tenant ${tenant.name}:`, error);
                 }
@@ -210,7 +214,7 @@ class LifecycleAutomationScheduler {
      * Check and create assessments for vendors needing reaassessment
      */
     async reassessVendorsForTenant(tenantDbName) {
-        const tenantDb = mongoose.connection.useDb(`tenant_${tenantDbName}`);
+        const tenantDb = await getTenantConnection(tenantDbName);
         const Vendor = VendorFactory(tenantDb);
         const Assessment = AssessmentFactory(tenantDb);
 
@@ -273,14 +277,15 @@ class LifecycleAutomationScheduler {
      */
     async runAutoArchive() {
         try {
-            const Tenant = mongoose.connection.useDb('masterdb').model('Tenant');
-            const tenants = await Tenant.find({ isActive: true });
+            const masterConn = await getMasterConnection();
+            const MasterTenant = masterConn.models.MasterTenant || masterConn.model('MasterTenant', MasterTenantSchema);
+            const tenants = await MasterTenant.find({ isActive: true });
 
             console.log(`[Auto-Archive] Processing ${tenants.length} tenants`);
 
             for (const tenant of tenants) {
                 try {
-                    await this.archiveInactiveVendors(tenant.dbName);
+                    await this.archiveInactiveVendors(tenant.databaseName);
                 } catch (error) {
                     console.error(`[Auto-Archive] Error for tenant ${tenant.name}:`, error);
                 }
@@ -296,7 +301,7 @@ class LifecycleAutomationScheduler {
      * Archive vendors that have been inactive for specified period
      */
     async archiveInactiveVendors(tenantDbName) {
-        const tenantDb = mongoose.connection.useDb(`tenant_${tenantDbName}`);
+        const tenantDb = await getTenantConnection(tenantDbName);
         const Vendor = VendorFactory(tenantDb);
         const AuditLog = AuditLogFactory(tenantDb);
 

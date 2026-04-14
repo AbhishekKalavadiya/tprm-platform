@@ -313,9 +313,10 @@ if (!process.env.VERCEL) {
 }
 
 // Start local server if not running in a serverless environment (like Vercel)
+let server;
 if (process.env.NODE_ENV !== 'production' || !process.env.VERCEL) {
     const port = process.env.PORT || 5002;
-    app.listen(port, () => {
+    server = app.listen(port, () => {
         console.log(`🚀 Server running on http://localhost:${port}`);
     });
 }
@@ -325,17 +326,17 @@ process.on('unhandledRejection', (err) => {
     console.error('Unhandled Promise Rejection:', err);
 });
 
-// Graceful shutdown
-process.on('SIGTERM', async () => {
-    console.log('SIGTERM received. Closing database connections...');
+// Graceful shutdown helper
+const gracefulShutdown = async (signal) => {
+    console.log(`${signal} received. Shutting down...`);
+    if (server) server.close();
     await closeAllTenantConnections();
     process.exit(0);
-});
+};
 
-process.on('SIGINT', async () => {
-    console.log('\nSIGINT received. Closing database connections...');
-    await closeAllTenantConnections();
-    process.exit(0);
-});
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+// Nodemon on Windows sends SIGHUP for restarts
+process.once('SIGHUP', () => gracefulShutdown('SIGHUP'));
 
 module.exports = app;

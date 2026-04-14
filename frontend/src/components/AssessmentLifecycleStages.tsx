@@ -337,6 +337,9 @@ export const AssessmentLifecycleStages: React.FC<AssessmentLifecycleStagesProps>
                                             setActiveThread={setActiveThread}
                                             hasRole={hasRole}
                                             existingFindingRisks={existingFindingRisks}
+                                            llmSuggestions={llmSuggestions}
+                                            onAcceptSuggestion={onAcceptSuggestion}
+                                            onDismissSuggestion={onDismissSuggestion}
                                         />
 
                                         {isAssessorReview && (
