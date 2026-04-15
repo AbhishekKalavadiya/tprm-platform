@@ -19,6 +19,7 @@
  */
 
 const { patterns, luhnCheck } = require('../utils/regexPatterns');
+const { CERTIFICATE_PATTERNS } = require('../utils/certificatePatterns');
 const { mergeSpans } = require('../utils/mergeSpans');
 const { fuzzyMatch } = require('../utils/fuzzyMatcher');
 const NerDetectorService = require('./nerDetector.service');
@@ -293,6 +294,26 @@ class SanitizationService {
                 });
             }
         }
+
+        // Certificate / report ID patterns
+        for (const { re, type } of CERTIFICATE_PATTERNS) {
+            const regex = new RegExp(re.source, re.flags);
+            let m;
+            while ((m = regex.exec(text)) !== null) {
+                const idValue = m[1] || m[0];
+                const idStart = m.index + m[0].indexOf(idValue);
+                const idEnd = idStart + idValue.length;
+                detections.push({
+                    entityType: type,
+                    value: idValue,
+                    start: idStart,
+                    end: idEnd,
+                    confidence: 0.90,
+                    source: 'regex'
+                });
+            }
+        }
+
         return detections;
     }
 
