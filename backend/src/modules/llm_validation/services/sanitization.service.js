@@ -3,13 +3,19 @@
  * Sanitization Service (LLM Validation Module)
  * =============================================================================
  *
- * 5-pass PII/PHI sanitization pipeline with block-level processing:
- *   Pass A   — Known deny-list masking (vendor name, contacts, aliases, report subjects)
- *   Pass B   — Regex PII masking (email, phone, SSN, CC, IP, URL, domain, address)
- *   Pass C   — Local NER detection (compromise.js + SOC dictionaries — NO external API)
+ * 7-layer PII/PHI sanitization pipeline with block-level processing:
+ *   Pre-processing — PDF metadata stripping (in documentParser)
+ *                   — Header/footer deduplication + line-break fragment rejoining
+ *   Pass A   — Known deny-list masking (vendor name, contacts, aliases, report subjects,
+ *              PDF metadata fields, header/footer terms)
+ *   Pass B   — Regex PII masking (email, phone, SSN, CC, IP, URL, domain, address,
+ *              certificate/report IDs, EIN, DUNS)
+ *   Pass C   — Local NER detection (compromise.js + SOC dictionaries + product/trademark
+ *              dictionary + contextual identity phrases — NO external API)
  *   Pass C.5 — Fuzzy/OCR-error matching (Levenshtein near-miss on deny-list terms)
  *   Pass D   — Span merging + unified masking of all detections from A/B/C/C.5
- *   Pass E   — Verification sweep + confidence scoring on reassembled text
+ *   Pass E   — Verification sweep (URL fragments, report subjects, vendor names) +
+ *              confidence scoring on reassembled text
  *
  * SECURITY: Zero text is sent to any external LLM during sanitization.
  * All detection happens locally in Node.js.
