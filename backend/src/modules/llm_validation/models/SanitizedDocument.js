@@ -21,7 +21,7 @@ const MaskingEntrySchema = new mongoose.Schema({
     placeholder: { type: String, required: true },
     source: {
         type: String,
-        enum: ['deny_list', 'regex', 'gemini_ner', 'compromise_ner', 'dictionary', 'verification_sweep'],
+        enum: ['deny_list', 'regex', 'gemini_ner', 'compromise_ner', 'dictionary', 'fuzzy_match', 'verification_sweep'],
         required: true
     },
     positions: [Number]
@@ -42,7 +42,8 @@ const SanitizedDocumentSchema = new mongoose.Schema({
     originalFileName: { type: String, required: true },
     originalMimeType: { type: String, required: true },
     originalSizeBytes: { type: Number, required: true },
-    sanitizedTextPath: { type: String, required: true },
+    sanitizedTextPath: { type: String, required: false },
+    sanitizedTextContent: { type: String, required: false },
     maskingMetadata: [MaskingEntrySchema],
     statistics: {
         totalEntities: { type: Number, default: 0 },

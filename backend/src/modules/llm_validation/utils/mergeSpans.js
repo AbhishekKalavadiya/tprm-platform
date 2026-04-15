@@ -7,11 +7,12 @@
  * text spans, this utility resolves conflicts.
  *
  * Priority order (highest -> lowest):
- *   1. deny_list       (known vendor info — always correct)
- *   2. regex            (deterministic PII patterns — high precision)
- *   3. dictionary       (curated SOC dictionaries — high precision)
- *   4. compromise_ner   (ML-based NER — lower precision)
- *   5. verification_sweep (catch-all re-check)
+ *   1. deny_list         (known vendor info — always correct)
+ *   2. regex              (deterministic PII patterns — high precision)
+ *   3. dictionary         (curated SOC dictionaries — high precision)
+ *   4. compromise_ner     (ML-based NER — lower precision)
+ *   5. fuzzy_match        (Levenshtein near-miss for OCR artifacts)
+ *   6. verification_sweep (catch-all re-check)
  *
  * For overlapping spans of equal priority, the longer span wins.
  */
@@ -21,7 +22,8 @@ const SOURCE_PRIORITY = {
     'regex': 2,
     'dictionary': 3,
     'compromise_ner': 4,
-    'verification_sweep': 5
+    'fuzzy_match': 5,
+    'verification_sweep': 6
 };
 
 /**

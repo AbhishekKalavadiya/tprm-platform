@@ -4,11 +4,12 @@
  * =============================================================================
  *
  * 5-pass PII/PHI sanitization pipeline with block-level processing:
- *   Pass A — Known deny-list masking (vendor name, contacts, aliases, report subjects)
- *   Pass B — Regex PII masking (email, phone, SSN, CC, IP, URL, domain, address)
- *   Pass C — Local NER detection (compromise.js + SOC dictionaries — NO external API)
- *   Pass D — Span merging + unified masking of all detections from A/B/C
- *   Pass E — Verification sweep + confidence scoring on reassembled text
+ *   Pass A   — Known deny-list masking (vendor name, contacts, aliases, report subjects)
+ *   Pass B   — Regex PII masking (email, phone, SSN, CC, IP, URL, domain, address)
+ *   Pass C   — Local NER detection (compromise.js + SOC dictionaries — NO external API)
+ *   Pass C.5 — Fuzzy/OCR-error matching (Levenshtein near-miss on deny-list terms)
+ *   Pass D   — Span merging + unified masking of all detections from A/B/C/C.5
+ *   Pass E   — Verification sweep + confidence scoring on reassembled text
  *
  * SECURITY: Zero text is sent to any external LLM during sanitization.
  * All detection happens locally in Node.js.
@@ -19,6 +20,7 @@
 
 const { patterns, luhnCheck } = require('../utils/regexPatterns');
 const { mergeSpans } = require('../utils/mergeSpans');
+const { fuzzyMatch } = require('../utils/fuzzyMatcher');
 const NerDetectorService = require('./nerDetector.service');
 const BlockSegmenterService = require('./blockSegmenter.service');
 const HeaderFooterDedupService = require('./headerFooterDedup.service');
@@ -104,6 +106,10 @@ class SanitizationService {
             // Pass C — local NER (compromise + dictionaries) — NO external API
             const nerResult = this.nerDetector.detect(block.text);
             blockDetections.push(...nerResult.entities);
+
+            // Pass C.5 — fuzzy match for OCR-corrupted deny-list terms
+            const fuzzyDetections = fuzzyMatch(block.text, denyTerms, { maxDistance: 2, minTermLength: 4 });
+            blockDetections.push(...fuzzyDetections);
 
             // Pass D — merge overlapping spans
             const merged = mergeSpans(blockDetections);

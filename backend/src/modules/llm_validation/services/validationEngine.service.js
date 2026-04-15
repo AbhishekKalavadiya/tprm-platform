@@ -12,6 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { DocumentParserService, DocumentParseError } = require('./documentParser.service');
 const SanitizationService = require('./sanitization.service');
 const RetrievalService = require('./retrieval.service');
@@ -139,7 +140,7 @@ class ValidationEngineService {
             // Store sanitized text to disk
             const tenantId = this.db.name || 'default';
             const docDir = path.join(
-                process.cwd(), 'uploads', 'llm-validation', tenantId, assessment._id.toString()
+                os.tmpdir(), 'uploads', 'llm-validation', tenantId, assessment._id.toString()
             );
             fs.mkdirSync(docDir, { recursive: true });
             const docId = job._id.toString();
@@ -160,6 +161,7 @@ class ValidationEngineService {
                 originalMimeType: file.mimetype,
                 originalSizeBytes: file.size,
                 sanitizedTextPath: txtPath,
+                sanitizedTextContent: sanitized.text,
                 maskingMetadata: sanitized.metadata,
                 statistics: sanitized.statistics,
                 expiresAt: new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000)
@@ -243,9 +245,9 @@ class ValidationEngineService {
         // Read sanitized text
         let sanitizedText;
         try {
-            sanitizedText = fs.readFileSync(sanitizedDoc.sanitizedTextPath, 'utf-8');
+            sanitizedText = sanitizedDoc.sanitizedTextContent || fs.readFileSync(sanitizedDoc.sanitizedTextPath, 'utf-8');
         } catch {
-            throw new Error('Sanitized text file not found on disk');
+            throw new Error('Sanitized text file not found or not accessible');
         }
 
         // Load assessment fresh
@@ -556,11 +558,13 @@ class ValidationEngineService {
         const doc = await this.SanitizedDocument.findById(docId).lean();
         if (!doc) return null;
 
-        // Read sanitized text from disk
-        let sanitizedText = null;
-        try {
-            sanitizedText = fs.readFileSync(doc.sanitizedTextPath, 'utf-8');
-        } catch { /* file may have expired */ }
+        // Read sanitized text
+        let sanitizedText = doc.sanitizedTextContent;
+        if (!sanitizedText && doc.sanitizedTextPath) {
+            try {
+                sanitizedText = fs.readFileSync(doc.sanitizedTextPath, 'utf-8');
+            } catch { /* file may have expired */ }
+        }
 
         return { ...doc, sanitizedText };
     }
@@ -570,7 +574,7 @@ class ValidationEngineService {
         if (!doc) throw new Error('Document not found');
 
         // Delete file from disk
-        try { fs.unlinkSync(doc.sanitizedTextPath); } catch { /* ok if already gone */ }
+        try { if (doc.sanitizedTextPath) fs.unlinkSync(doc.sanitizedTextPath); } catch { /* ok if already gone */ }
 
         await this.SanitizedDocument.deleteOne({ _id: docId });
         return true;

@@ -10,6 +10,7 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 const ALLOWED_MIMES = {
     'application/pdf': 'pdf',
@@ -24,7 +25,7 @@ function createUploadMiddleware() {
         destination: (req, file, cb) => {
             const tenantId = req.db?.name || 'default';
             const assessmentId = req.params.id;
-            const dir = path.join(process.cwd(), 'uploads', 'llm-validation', tenantId, assessmentId);
+            const dir = path.join(os.tmpdir(), 'uploads', 'llm-validation', tenantId, assessmentId);
             fs.mkdirSync(dir, { recursive: true });
             cb(null, dir);
         },

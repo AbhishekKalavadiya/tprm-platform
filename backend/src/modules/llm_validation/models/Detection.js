@@ -32,7 +32,7 @@ const DetectionSchema = new mongoose.Schema({
     confidence: { type: Number, default: 1.0, min: 0, max: 1 },
     detectorSource: {
         type: String,
-        enum: ['deny_list', 'regex', 'dictionary', 'compromise_ner', 'verification_sweep'],
+        enum: ['deny_list', 'regex', 'dictionary', 'compromise_ner', 'fuzzy_match', 'verification_sweep'],
         required: true
     },
     status: {

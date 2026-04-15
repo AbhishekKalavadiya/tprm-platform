@@ -9,11 +9,12 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const TenantResolver = require('../../../security/middleware/TenantResolver');
 const { AuthGuard } = require('../../../security/middleware/AuthGuard');
 
 // --- Multer Config ---
-const uploadDir = path.join(__dirname, '../../../../uploads'); // Assuming backend/uploads
+const uploadDir = path.join(os.tmpdir(), 'uploads'); 
 if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
 }
