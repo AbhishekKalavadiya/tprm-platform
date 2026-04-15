@@ -386,6 +386,35 @@ class SanitizationService {
             }
         }
 
+        // URL fragment leak check — catch org names inside partial/broken URLs
+        // e.g. "oracle.com", "docs.oracle.com/en/cloud"
+        const allOrgValues = [
+            ...(vendor.name ? [vendor.name] : []),
+            ...(Array.isArray(vendor.aliases) ? vendor.aliases : []),
+            ...reportSubjects.map(s => s.value)
+        ].filter(v => v && v.length >= 3 && !v.startsWith('['));
+        const seenFragments = new Set();
+        for (const orgName of allOrgValues) {
+            const escaped = orgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const domainRe = new RegExp(
+                `(?:[a-z0-9.-]*\\.)?${escaped.toLowerCase()}\\.(?:com|org|net|io|co|cloud|dev|ai)(?:\\/[^\\s]*)?`,
+                'gi'
+            );
+            const domainMatches = out.match(domainRe) || [];
+            for (const frag of domainMatches) {
+                if (seenFragments.has(frag.toLowerCase())) continue;
+                seenFragments.add(frag.toLowerCase());
+                out = out.replace(new RegExp(frag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '[VENDOR_DOMAIN]');
+                metadata.push({ type: 'DOMAIN', placeholder: '[VENDOR_DOMAIN]', source: 'verification_sweep', positions: [] });
+                extraDetections.push({ blockIndex: null, entityType: 'DOMAIN', detectedText: frag, tokenValue: '[VENDOR_DOMAIN]', startIndex: null, endIndex: null, confidence: 0.90, detectorSource: 'verification_sweep' });
+            }
+            if (domainMatches.length > 0) {
+                leakCounts.vendorDomain += domainMatches.length;
+                leakCounts.pii += domainMatches.length;
+                warnings.push(`Verification sweep caught ${domainMatches.length} URL fragment(s) containing "${orgName}"`);
+            }
+        }
+
         // Report-subject leak check (covers auto-extracted org names + variations)
         for (const subject of reportSubjects) {
             if (!subject.value || subject.value.length < 3) continue;
