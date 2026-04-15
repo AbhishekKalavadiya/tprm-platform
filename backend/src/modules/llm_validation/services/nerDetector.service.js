@@ -22,6 +22,7 @@ const {
     CLOUD_PROVIDERS,
     SIGNATORY_CONTEXT_PATTERNS
 } = require('../utils/socDictionary');
+const { SORTED_PRODUCTS } = require('../utils/productDictionary');
 const { patterns } = require('../utils/regexPatterns');
 
 class NerDetectorService {
@@ -29,6 +30,7 @@ class NerDetectorService {
         // Build sorted arrays for longest-first matching
         this._auditorList = [...AUDITOR_FIRMS].sort((a, b) => b.length - a.length);
         this._cloudList = [...CLOUD_PROVIDERS].sort((a, b) => b.length - a.length);
+        this._productList = SORTED_PRODUCTS;
     }
 
     /**
@@ -47,6 +49,9 @@ class NerDetectorService {
 
         // Layer 2: Dictionary matching (auditor firms, cloud providers)
         entities.push(...this._dictionaryMatch(text));
+
+        // Layer 2b: Product/trademark matching
+        entities.push(...this._productMatch(text));
 
         // Layer 3: Signatory context patterns
         entities.push(...this._signatoryContextDetect(text));
@@ -150,6 +155,34 @@ class NerDetectorService {
                 if (this._isPlaceholder(match[0])) continue;
                 entities.push({
                     entityType: 'ORG',
+                    value: match[0],
+                    start: match.index,
+                    end: match.index + match[0].length,
+                    confidence: 0.95,
+                    source: 'dictionary'
+                });
+            }
+        }
+
+        return entities;
+    }
+
+    // =========================================================================
+    // Layer 2b: Product / trademark matching
+    // =========================================================================
+
+    _productMatch(text) {
+        const entities = [];
+
+        // Products are sorted longest-first to prevent sub-string shadowing
+        for (const { product } of this._productList) {
+            const escaped = product.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+            let match;
+            while ((match = re.exec(text)) !== null) {
+                if (this._isPlaceholder(match[0])) continue;
+                entities.push({
+                    entityType: 'PRODUCT',
                     value: match[0],
                     start: match.index,
                     end: match.index + match[0].length,

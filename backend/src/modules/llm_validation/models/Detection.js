@@ -23,7 +23,7 @@ const DetectionSchema = new mongoose.Schema({
         type: String,
         required: true
         // VENDOR_NAME, PERSON, EMAIL, PHONE, SSN, CREDIT_CARD, IP, URL,
-        // DOMAIN, ORG, ADDRESS, AUDITOR, LOCATION, REPORT_SUBJECT, DATE
+        // DOMAIN, ORG, ADDRESS, AUDITOR, LOCATION, REPORT_SUBJECT, DATE, PRODUCT, CERTIFICATE_ID, CONTEXTUAL
     },
     detectedText: { type: String, required: true },
     tokenValue: { type: String, required: true },  // e.g. [PERSON_1]
