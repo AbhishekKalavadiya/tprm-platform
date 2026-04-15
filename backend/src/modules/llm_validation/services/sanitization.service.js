@@ -21,6 +21,7 @@ const { patterns, luhnCheck } = require('../utils/regexPatterns');
 const { mergeSpans } = require('../utils/mergeSpans');
 const NerDetectorService = require('./nerDetector.service');
 const BlockSegmenterService = require('./blockSegmenter.service');
+const HeaderFooterDedupService = require('./headerFooterDedup.service');
 
 class SanitizationService {
     /**
@@ -33,6 +34,7 @@ class SanitizationService {
         };
         this.nerDetector = new NerDetectorService();
         this.segmenter = new BlockSegmenterService();
+        this.headerFooterDedup = new HeaderFooterDedupService();
     }
 
     // =========================================================================
@@ -50,23 +52,31 @@ class SanitizationService {
         // Pre-clean: fix common PDF encoding artifacts (mojibake)
         const cleanedText = this._cleanPdfText(text);
 
+        // Detect repeated header/footer lines, extract deny-list terms, and
+        // rejoin hyphen-fragmented / soft-wrapped lines introduced by PDF extraction
+        const pageCount = options.pageCount || 1;
+        const { dedupedText, headerFooterTerms } = this.headerFooterDedup.process(cleanedText, pageCount);
+        if (headerFooterTerms.length > 0) {
+            console.log(`[Sanitization] Header/footer terms detected: ${headerFooterTerms.map(t => t.value).join(', ')}`);
+        }
+
         // Auto-extract report subject company from document header
-        const reportSubjects = this._extractReportSubject(cleanedText);
+        const reportSubjects = this._extractReportSubject(dedupedText);
         if (reportSubjects.length > 0) {
             console.log(`[Sanitization] Auto-detected report subject(s): ${reportSubjects.map(s => s.value).join(', ')}`);
         }
 
         // Segment into blocks
-        const blocks = this.segmenter.segment(cleanedText, options);
+        const blocks = this.segmenter.segment(dedupedText, options);
 
         // If segmentation produced no blocks (very short text), treat entire text as one block
         if (blocks.length === 0) {
             blocks.push({
                 blockIndex: 0,
                 blockType: 'paragraph',
-                text: cleanedText,
+                text: dedupedText,
                 startOffset: 0,
-                endOffset: cleanedText.length,
+                endOffset: dedupedText.length,
                 sectionLabel: '',
                 pageHint: 1
             });
@@ -76,7 +86,7 @@ class SanitizationService {
         const allMetadata = [];   // Masking entries for SanitizedDocument
 
         // Build deny-list terms once (shared across blocks)
-        const denyTerms = this._buildDenyList(vendor, reportSubjects, options.pdfMetadataTerms || []);
+        const denyTerms = this._buildDenyList(vendor, reportSubjects, options.pdfMetadataTerms || [], headerFooterTerms);
 
         // Process each block through Passes A, B, C, D
         for (let i = 0; i < blocks.length; i++) {
@@ -185,7 +195,7 @@ class SanitizationService {
         return detections;
     }
 
-    _buildDenyList(vendor, reportSubjects = [], pdfMetadataTerms = []) {
+    _buildDenyList(vendor, reportSubjects = [], pdfMetadataTerms = [], headerFooterTerms = []) {
         const terms = [];
         if (vendor.name) {
             terms.push({ value: vendor.name, type: 'VENDOR_NAME' });
@@ -228,6 +238,12 @@ class SanitizationService {
         // that any identity-bearing value embedded in the file's metadata is also
         // masked in the extracted text.
         for (const term of pdfMetadataTerms) {
+            if (term && term.value) terms.push(term);
+        }
+
+        // Header/footer terms extracted from repeated lines across pages
+        // (company names, confidentiality notices appearing in every page header/footer)
+        for (const term of headerFooterTerms) {
             if (term && term.value) terms.push(term);
         }
 
