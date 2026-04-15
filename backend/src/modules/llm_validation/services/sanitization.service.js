@@ -76,7 +76,7 @@ class SanitizationService {
         const allMetadata = [];   // Masking entries for SanitizedDocument
 
         // Build deny-list terms once (shared across blocks)
-        const denyTerms = this._buildDenyList(vendor, reportSubjects);
+        const denyTerms = this._buildDenyList(vendor, reportSubjects, options.pdfMetadataTerms || []);
 
         // Process each block through Passes A, B, C, D
         for (let i = 0; i < blocks.length; i++) {
@@ -185,7 +185,7 @@ class SanitizationService {
         return detections;
     }
 
-    _buildDenyList(vendor, reportSubjects = []) {
+    _buildDenyList(vendor, reportSubjects = [], pdfMetadataTerms = []) {
         const terms = [];
         if (vendor.name) {
             terms.push({ value: vendor.name, type: 'VENDOR_NAME' });
@@ -222,6 +222,15 @@ class SanitizationService {
                 terms.push({ value: host, type: 'DOMAIN' });
             } catch { /* ignore invalid URL */ }
         }
+
+        // PDF metadata terms (Author, Title, Subject, Creator, Producer, Keywords)
+        // These are stripped by PdfMetadataStripperService and forwarded here so
+        // that any identity-bearing value embedded in the file's metadata is also
+        // masked in the extracted text.
+        for (const term of pdfMetadataTerms) {
+            if (term && term.value) terms.push(term);
+        }
+
         // Sort longest-first to prevent sub-string masking collisions
         return terms.sort((a, b) => (b.value || '').length - (a.value || '').length);
     }

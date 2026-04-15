@@ -129,8 +129,12 @@ class ValidationEngineService {
             const parsed = await this.parser.parse(fileBuffer, file.mimetype);
 
             // Sanitize (fully local — no LLM calls, no external API)
+            // Pass PDF metadata terms so author/title/keywords are added to deny-list
             const sanitizer = new SanitizationService();
-            const sanitized = await sanitizer.sanitize(parsed.text, vendor, { pageCount: parsed.pageCount });
+            const sanitized = await sanitizer.sanitize(parsed.text, vendor, {
+                pageCount: parsed.pageCount,
+                pdfMetadataTerms: parsed.pdfMetadataTerms || []
+            });
 
             // Store sanitized text to disk
             const tenantId = this.db.name || 'default';
