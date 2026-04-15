@@ -20,7 +20,8 @@ const nlp = require('compromise');
 const {
     AUDITOR_FIRMS,
     CLOUD_PROVIDERS,
-    SIGNATORY_CONTEXT_PATTERNS
+    SIGNATORY_CONTEXT_PATTERNS,
+    CONTEXTUAL_IDENTITY_PHRASES
 } = require('../utils/socDictionary');
 const { SORTED_PRODUCTS } = require('../utils/productDictionary');
 const { patterns } = require('../utils/regexPatterns');
@@ -31,6 +32,7 @@ class NerDetectorService {
         this._auditorList = [...AUDITOR_FIRMS].sort((a, b) => b.length - a.length);
         this._cloudList = [...CLOUD_PROVIDERS].sort((a, b) => b.length - a.length);
         this._productList = SORTED_PRODUCTS;
+        this._contextualPhrases = [...CONTEXTUAL_IDENTITY_PHRASES].sort((a, b) => b.phrase.length - a.phrase.length);
     }
 
     /**
@@ -58,6 +60,9 @@ class NerDetectorService {
 
         // Layer 4: Title-prefixed person names (regex)
         entities.push(...this._titlePrefixedNames(text));
+
+        // Layer 5: Contextual identity phrases (HQ addresses, stock tickers, taglines)
+        entities.push(...this._contextualPhraseMatch(text));
 
         return { entities };
     }
@@ -254,6 +259,34 @@ class NerDetectorService {
                 confidence: 0.90,
                 source: 'compromise_ner'
             });
+        }
+
+        return entities;
+    }
+
+    // =========================================================================
+    // Layer 5: Contextual identity phrase matching
+    // =========================================================================
+
+    _contextualPhraseMatch(text) {
+        const entities = [];
+
+        // Phrases are sorted longest-first to prevent sub-string shadowing
+        for (const entry of this._contextualPhrases) {
+            const escaped = entry.phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+            let match;
+            while ((match = re.exec(text)) !== null) {
+                if (this._isPlaceholder(match[0])) continue;
+                entities.push({
+                    entityType: entry.type,
+                    value: match[0],
+                    start: match.index,
+                    end: match.index + match[0].length,
+                    confidence: 0.90,
+                    source: 'dictionary'
+                });
+            }
         }
 
         return entities;

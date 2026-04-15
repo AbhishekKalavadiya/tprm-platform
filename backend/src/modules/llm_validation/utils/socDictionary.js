@@ -130,10 +130,73 @@ const SIGNATORY_CONTEXT_PATTERNS = [
     /(?:Auditor|Examiner|Reviewer)\s*:?\s*(.+?)(?:\n|,|\.|$)/gi
 ];
 
+/**
+ * Contextual identity phrases that can reveal a company even when its name is masked.
+ * Covers famous headquarters addresses, stock ticker symbols, and well-known taglines /
+ * product names that are uniquely associated with a single vendor.
+ *
+ * Each entry is { phrase: string, type: string } where `type` maps to a sanitization
+ * entity category (ADDRESS, ORG, PRODUCT, CONTEXTUAL).
+ *
+ * Sorted longest-first at runtime (nerDetector.service.js constructor) to prevent
+ * shorter sub-strings from shadowing longer matches.
+ */
+const CONTEXTUAL_IDENTITY_PHRASES = [
+    // -------------------------------------------------------------------------
+    // Famous headquarters addresses
+    // -------------------------------------------------------------------------
+    { phrase: '500 Oracle Parkway',          type: 'ADDRESS' },
+    { phrase: 'Oracle Parkway',              type: 'ADDRESS' },
+    { phrase: 'One Microsoft Way',           type: 'ADDRESS' },
+    { phrase: '1600 Amphitheatre Parkway',   type: 'ADDRESS' },
+    { phrase: '2788 San Tomas Expressway',   type: 'ADDRESS' },
+    { phrase: '410 Terry Avenue',            type: 'ADDRESS' },
+    { phrase: '1 Hacker Way',               type: 'ADDRESS' },
+    { phrase: '1 Apple Park Way',           type: 'ADDRESS' },
+    { phrase: 'Redwood Shores',              type: 'ADDRESS' },
+    { phrase: 'Redwood City',               type: 'ADDRESS' },
+    { phrase: 'Mountain View, CA',           type: 'ADDRESS' },
+    { phrase: 'Menlo Park, CA',             type: 'ADDRESS' },
+    { phrase: 'Cupertino, CA',              type: 'ADDRESS' },
+    { phrase: 'Armonk, NY',                 type: 'ADDRESS' },
+    { phrase: 'Salesforce Tower',            type: 'ORG' },
+    { phrase: 'Dreamforce',                 type: 'ORG' },
+
+    // -------------------------------------------------------------------------
+    // Stock ticker symbols
+    // -------------------------------------------------------------------------
+    { phrase: 'NYSE: ORCL',    type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: MSFT',  type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: AMZN',  type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: GOOGL', type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: META',  type: 'CONTEXTUAL' },
+    { phrase: 'NYSE: IBM',     type: 'CONTEXTUAL' },
+    { phrase: 'NYSE: CRM',     type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: AAPL',  type: 'CONTEXTUAL' },
+    { phrase: 'NYSE: NOW',     type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: OKTA',  type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: SNOW',  type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: CRWD',  type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: ZS',    type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: PANW',  type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: DDOG',  type: 'CONTEXTUAL' },
+    { phrase: 'NASDAQ: SPLK',  type: 'CONTEXTUAL' },
+    { phrase: 'ticker symbol ORCL', type: 'CONTEXTUAL' },
+    { phrase: 'ticker: ORCL',       type: 'CONTEXTUAL' },
+
+    // -------------------------------------------------------------------------
+    // Well-known taglines / product identifiers
+    // -------------------------------------------------------------------------
+    { phrase: 'autonomous database', type: 'PRODUCT' },
+    { phrase: 'Think Different',     type: 'CONTEXTUAL' },
+    { phrase: "Don't Be Evil",       type: 'CONTEXTUAL' }
+];
+
 module.exports = {
     AUDITOR_FIRMS,
     SIGNATORY_TITLES,
     CLOUD_PROVIDERS,
     SOC_SECTION_PATTERNS,
-    SIGNATORY_CONTEXT_PATTERNS
+    SIGNATORY_CONTEXT_PATTERNS,
+    CONTEXTUAL_IDENTITY_PHRASES
 };
