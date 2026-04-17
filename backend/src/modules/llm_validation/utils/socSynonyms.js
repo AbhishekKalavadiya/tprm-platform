@@ -107,10 +107,17 @@ function expandQueryWithSynonyms(query, options = {}) {
     if (!enabled || !query) return query;
 
     const lowerQuery = query.toLowerCase();
+    const queryWords = lowerQuery.split(/\s+/);
     const additions = new Set();
 
     for (const [term, synonyms] of Object.entries(SOC_SYNONYMS)) {
-        if (lowerQuery.includes(term)) {
+        // Match if: query contains the term, OR any query word shares a root with the term,
+        // OR a longer synonym (>=6 chars) appears as a whole word in the query
+        // (reverse lookup — e.g. "cryptographic" triggers "encryption" synonyms)
+        const termMatches = lowerQuery.includes(term) ||
+            queryWords.some(w => w.length >= 4 && (term.includes(w) || w.includes(term.split(' ')[0]))) ||
+            synonyms.some(syn => syn.length >= 6 && queryWords.some(w => w === syn.toLowerCase()));
+        if (termMatches) {
             for (const syn of synonyms) {
                 if (!lowerQuery.includes(syn.toLowerCase())) {
                     additions.add(syn);

@@ -3,16 +3,21 @@
  * Retrieval Service (LLM Validation Module)
  * =============================================================================
  *
- * BM25-based text retrieval. No embeddings, no vector DB.
+ * BM25-based text retrieval with SOC-domain enhancements:
+ *   - Synonym query expansion (socSynonyms.js)
+ *   - Section-aware score boosting (socControlMapping.js)
+ *   - Section-diversity enforcement
  *
  * Pipeline:
  *  1. chunk(sanitizedText) — split by section headers into overlapping chunks
- *  2. buildIndex(chunks)   — create BM25 index
- *  3. retrieveTopK(query)  — score + return best chunks
+ *  2. buildIndex(chunks)   — create TF-IDF index
+ *  3. retrieveTopK(query, options) — expand, score, boost, diversify, return
  */
 
 const natural = require('natural');
 const { countTokens } = require('../utils/tokenCounter');
+const { expandQueryWithSynonyms } = require('../utils/socSynonyms');
+const { getControlFamilies, inferControlsFromText } = require('../utils/socControlMapping');
 
 // Section-header patterns (SOC 2 control IDs, ISO Annex, markdown headers, ALL-CAPS headings)
 const HEADER_RE = /^(?:\s*(?:CC|A)\d+(?:\.\d+)*|#{1,4}\s+.+|Section\s+\d+.*|[A-Z][A-Z ]{3,})\s*$/;
@@ -20,15 +25,17 @@ const HEADER_RE = /^(?:\s*(?:CC|A)\d+(?:\.\d+)*|#{1,4}\s+.+|Section\s+\d+.*|[A-Z
 class RetrievalService {
     constructor(config = {}) {
         this.chunkSizeTokens = config.chunkSizeTokens || Number(process.env.LLM_VALIDATION_CHUNK_SIZE_TOKENS) || 700;
-        this.overlapTokens = config.overlapTokens || Number(process.env.LLM_VALIDATION_CHUNK_OVERLAP_TOKENS) || 100;
-        this.topK = config.topK || Number(process.env.LLM_VALIDATION_TOP_K_CHUNKS) || 5;
-        this.minScore = config.minScore || Number(process.env.LLM_VALIDATION_BM25_MIN_SCORE) || 2.0;
+        this.overlapTokens = config.overlapTokens || Number(process.env.LLM_VALIDATION_CHUNK_OVERLAP_TOKENS) || 150;
+        this.topK = config.topK || Number(process.env.LLM_VALIDATION_TOP_K_CHUNKS) || 10;
+        this.minScore = config.minScore || Number(process.env.LLM_VALIDATION_BM25_MIN_SCORE) || 1.5;
+        this.sectionBoost = config.sectionBoost || Number(process.env.LLM_VALIDATION_SECTION_BOOST) || 1.5;
+        this.maxChunksPerSection = config.maxChunksPerSection || Number(process.env.LLM_VALIDATION_MAX_CHUNKS_PER_SECTION) || 4;
         this._tfidf = null;
         this._chunks = [];
     }
 
     // =========================================================================
-    // Chunking
+    // Chunking (unchanged from v2)
     // =========================================================================
 
     /**
@@ -39,14 +46,12 @@ class RetrievalService {
     chunk(text) {
         if (!text || !text.trim()) return [];
 
-        // Step 1: Split by section-header heuristics
         const lines = text.split('\n');
         const rawSections = [];
         let currentSection = { label: '', lines: [] };
 
         for (const line of lines) {
             if (HEADER_RE.test(line.trim()) && line.trim().length > 0) {
-                // Start a new section
                 if (currentSection.lines.length > 0) {
                     rawSections.push({ ...currentSection });
                 }
@@ -59,41 +64,34 @@ class RetrievalService {
             rawSections.push(currentSection);
         }
 
-        // If no headers found, fall back to paragraph-based splitting
         if (rawSections.length === 0) {
             rawSections.push({ label: '', lines: text.split('\n') });
         }
 
-        // Step 2: Convert sections to text blocks
         const blocks = rawSections.map(s => ({
             label: s.label,
             text: s.lines.join('\n').trim()
         })).filter(b => b.text.length > 0);
 
-        // Step 3: Merge tiny blocks, split large blocks
         const targetMax = this.chunkSizeTokens;
-        const targetMin = 200; // tokens
+        const targetMin = 200;
         const chunks = [];
-
         let mergeBuffer = { label: '', text: '' };
 
         for (const block of blocks) {
             const blockTokens = countTokens(block.text);
 
             if (blockTokens > targetMax) {
-                // Flush merge buffer first
                 if (mergeBuffer.text) {
                     chunks.push(mergeBuffer);
                     mergeBuffer = { label: '', text: '' };
                 }
-                // Split large block by sentences
                 const sentences = block.text.split(/(?<=[.!?])\s+/);
                 let chunk = { label: block.label, text: '' };
                 for (const sent of sentences) {
                     const candidateTokens = countTokens(chunk.text + ' ' + sent);
                     if (candidateTokens > targetMax && chunk.text) {
                         chunks.push(chunk);
-                        // Overlap: keep last ~overlapTokens chars from previous chunk
                         const overlapChars = this.overlapTokens * 4;
                         const overlap = chunk.text.slice(-overlapChars);
                         chunk = { label: block.label, text: overlap + ' ' + sent };
@@ -103,7 +101,6 @@ class RetrievalService {
                 }
                 if (chunk.text) chunks.push(chunk);
             } else if (countTokens(mergeBuffer.text + ' ' + block.text) < targetMin) {
-                // Merge small blocks
                 mergeBuffer.text = mergeBuffer.text ? mergeBuffer.text + '\n' + block.text : block.text;
                 if (!mergeBuffer.label) mergeBuffer.label = block.label;
             } else {
@@ -115,7 +112,6 @@ class RetrievalService {
         }
         if (mergeBuffer.text) chunks.push(mergeBuffer);
 
-        // Step 4: Add overlap between consecutive chunks
         for (let i = 1; i < chunks.length; i++) {
             const prevText = chunks[i - 1].text;
             const overlapChars = this.overlapTokens * 4;
@@ -145,47 +141,103 @@ class RetrievalService {
     }
 
     // =========================================================================
-    // Retrieval
+    // Query Expansion
     // =========================================================================
 
     /**
-     * Retrieve top-K chunks for a given query.
-     * Always includes chunk[0] (document intro) as context anchor if not already in results.
-     * Returns [] if all scores below threshold.
+     * Expand a query with SOC domain synonyms.
+     * @param {string} query
+     * @returns {string} Expanded query
+     */
+    expandQuery(query) {
+        return expandQueryWithSynonyms(query);
+    }
+
+    // =========================================================================
+    // Retrieval (enhanced in v3)
+    // =========================================================================
+
+    /**
+     * Retrieve top-K chunks for a given query with SOC-domain enhancements.
+     *
+     * Enhancements over v2:
+     *   1. Synonym query expansion before BM25 scoring
+     *   2. Section-aware score boosting when questionCategory is provided
+     *   3. Section-diversity enforcement (max N chunks per section)
+     *   4. Always includes chunk[0] as context anchor
      *
      * @param {string} query - Question text + vendor answer
-     * @param {number} [k] - Override topK
+     * @param {object} [options] - { k, questionCategory, maxChunksPerSection }
      * @returns {{ text: string, sectionLabel: string, score: number }[]}
      */
-    retrieveTopK(query, k = null) {
+    retrieveTopK(query, options = {}) {
         if (!this._tfidf || this._chunks.length === 0) return [];
 
-        const topK = k || this.topK;
-        const scores = [];
+        const topK = options.k || this.topK;
+        const maxPerSection = options.maxChunksPerSection || this.maxChunksPerSection;
 
-        this._tfidf.tfidfs(query, (i, measure) => {
+        // Step 1: Expand query with synonyms
+        const expandedQuery = this.expandQuery(query);
+
+        // Step 2: Score all chunks with TF-IDF
+        const scores = [];
+        this._tfidf.tfidfs(expandedQuery, (i, measure) => {
             scores.push({ index: i, score: measure });
         });
 
-        // Sort descending by score
+        // Step 3: Apply section boost if questionCategory is provided
+        const questionCategory = options.questionCategory;
+        let controlFamilies = [];
+        if (questionCategory && questionCategory !== 'General') {
+            controlFamilies = getControlFamilies(questionCategory);
+        }
+        // Fallback: infer controls from query text if no category match
+        if (controlFamilies.length === 0) {
+            controlFamilies = inferControlsFromText(query);
+        }
+
+        if (controlFamilies.length > 0) {
+            for (const entry of scores) {
+                const label = (this._chunks[entry.index].sectionLabel || '').toUpperCase();
+                const matches = controlFamilies.some(cf => label.includes(cf.toUpperCase()));
+                if (matches) {
+                    entry.score *= this.sectionBoost;
+                }
+            }
+        }
+
+        // Step 4: Sort descending by score
         scores.sort((a, b) => b.score - a.score);
 
-        // Filter by minimum score
+        // Step 5: Filter by minimum score
         const aboveThreshold = scores.filter(s => s.score >= this.minScore);
         if (aboveThreshold.length === 0) return [];
 
-        // Take top-K
-        const topResults = aboveThreshold.slice(0, topK);
+        // Step 6: Apply section-diversity enforcement
+        const selected = [];
+        const sectionCounts = {};
 
-        // Ensure chunk[0] is included as context anchor
-        const resultIndices = new Set(topResults.map(r => r.index));
+        for (const entry of aboveThreshold) {
+            if (selected.length >= topK) break;
+
+            const label = this._chunks[entry.index].sectionLabel || '(none)';
+            const count = sectionCounts[label] || 0;
+
+            if (count < maxPerSection) {
+                selected.push(entry);
+                sectionCounts[label] = count + 1;
+            }
+        }
+
+        // Step 7: Ensure chunk[0] is included as context anchor
+        const resultIndices = new Set(selected.map(r => r.index));
         if (!resultIndices.has(0) && this._chunks.length > 0) {
-            topResults.push({ index: 0, score: scores.find(s => s.index === 0)?.score || 0 });
+            selected.push({ index: 0, score: scores.find(s => s.index === 0)?.score || 0 });
         }
 
         // Deduplicate and map to output
         const seen = new Set();
-        return topResults
+        return selected
             .filter(r => {
                 if (seen.has(r.index)) return false;
                 seen.add(r.index);
