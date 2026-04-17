@@ -587,7 +587,7 @@ class ValidationEngineService {
      * Estimate total tokens in top-K chunks for budget pre-check.
      */
     topKChunkTokens(chunks) {
-        const k = Number(process.env.LLM_VALIDATION_TOP_K_CHUNKS) || 5;
+        const k = Number(process.env.LLM_VALIDATION_TOP_K_CHUNKS) || 10;
         return chunks.slice(0, k).reduce((sum, c) => sum + (c.tokens || countTokens(c.text)), 0);
     }
 
