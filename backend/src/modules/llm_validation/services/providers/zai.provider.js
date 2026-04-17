@@ -18,7 +18,7 @@
  */
 
 const { OpenAI } = require('openai');
-const { buildValidationPrompt } = require('../../utils/promptBuilder');
+const { buildValidationPrompt, buildVerificationPrompt } = require('../../utils/promptBuilder');
 const { countTokens } = require('../../utils/tokenCounter');
 
 class ZaiProvider {
@@ -138,6 +138,72 @@ class ZaiProvider {
             : null;
 
         return { finding, analysis, inputTokens, outputTokens };
+    }
+
+    // =========================================================================
+    // verify() — Pass 2 verification of a Pass 1 result
+    // =========================================================================
+
+    async verify({ question, vendorAnswer, chunks, pass1Result, sanitizedText }) {
+        if (!this._client) throw new Error('z.ai client not initialized — check ZAI_API_KEY');
+
+        const { systemPrompt, userPrompt, responseSchema } = buildVerificationPrompt({
+            question, vendorAnswer, chunks, pass1Result
+        });
+
+        const result = await this._callWithRetry(async () => {
+            const response = await this._client.chat.completions.create({
+                model: this.modelName,
+                temperature: this.temperature,
+                max_tokens: this.maxOutputTokens,
+                response_format: { type: 'json_object' },
+                messages: [
+                    { role: 'system', content: systemPrompt + '\n\nRespond with a JSON object matching this schema:\n' + JSON.stringify(responseSchema, null, 2) },
+                    { role: 'user', content: userPrompt }
+                ]
+            });
+            return response;
+        });
+
+        const usage = result.usage || {};
+        const inputTokens = usage.prompt_tokens || countTokens(userPrompt);
+        const outputTokens = usage.completion_tokens || 0;
+
+        const text = result.choices?.[0]?.message?.content;
+        if (!text) {
+            return { verification: null, inputTokens, outputTokens, error: 'empty_response' };
+        }
+
+        let parsed;
+        try {
+            parsed = JSON.parse(text);
+        } catch {
+            return { verification: null, inputTokens, outputTokens, error: 'json_parse_failed' };
+        }
+
+        // Hallucination guard on revised quote
+        if (parsed.revised_evidence_quote && parsed.revised_soc_status !== 'not_found') {
+            if (!this._verifyQuote(parsed.revised_evidence_quote, sanitizedText)) {
+                return {
+                    verification: {
+                        verified: false,
+                        revised_soc_status: 'not_found',
+                        revised_severity: 'None',
+                        revised_description: 'Verification could not confirm evidence — quote not found in document.',
+                        revised_evidence_quote: null,
+                        revised_soc_section: null,
+                        revised_conflict_detail: null,
+                        revision_reason: 'Revised evidence quote failed hallucination check.'
+                    },
+                    inputTokens,
+                    outputTokens,
+                    hallucinated: true,
+                    error: 'hallucinated_quote'
+                };
+            }
+        }
+
+        return { verification: parsed, inputTokens, outputTokens };
     }
 
     // =========================================================================
