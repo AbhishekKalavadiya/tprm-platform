@@ -211,7 +211,17 @@ class RetrievalService {
 
         // Step 5: Filter by minimum score
         const aboveThreshold = scores.filter(s => s.score >= this.minScore);
-        if (aboveThreshold.length === 0) return [];
+        if (aboveThreshold.length === 0) {
+            // Still include chunk[0] as context anchor even when no chunks pass threshold
+            if (this._chunks.length > 0) {
+                return [{
+                    text: this._chunks[0].text,
+                    sectionLabel: this._chunks[0].sectionLabel,
+                    score: scores.find(s => s.index === 0)?.score || 0
+                }];
+            }
+            return [];
+        }
 
         // Step 6: Apply section-diversity enforcement
         const selected = [];

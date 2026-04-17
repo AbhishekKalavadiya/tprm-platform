@@ -35,7 +35,7 @@ class ValidationEngineService {
 
         // Rate-limiting: default 15 RPM for z.ai (higher limits than Gemini free-tier)
         this._rpmLimit = Number(process.env.LLM_VALIDATION_RPM_LIMIT) || 15;
-        this._minDelayMs = Math.ceil(60000 / this._rpmLimit); // e.g. 15000ms for 4 RPM
+        this._minDelayMs = Math.ceil(60000 / this._rpmLimit); // e.g. 4000ms for 15 RPM
         this._lastCallTime = 0;
         this._pass2Enabled = process.env.LLM_VALIDATION_PASS2_ENABLED !== 'false';
     }
@@ -416,7 +416,7 @@ class ValidationEngineService {
                 const shouldRunPass2 = this._pass2Enabled
                     && !pass1Result.error
                     && pass1Result.analysis
-                    && provider.verify;
+                    && typeof provider.verify === 'function';
 
                 if (shouldRunPass2) {
                     // Budget check for Pass 2
