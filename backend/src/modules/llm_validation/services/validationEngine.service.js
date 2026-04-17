@@ -432,8 +432,18 @@ class ValidationEngineService {
                     createdAt: new Date()
                 };
             } catch (err) {
-                // Per-question error: record "unavailable" note (spec corner case #5)
                 console.error(`[ValidationEngine] LLM call failed for Q ${resp.questionId}:`, err.message);
+                
+                // Abort validation if provider is persistently failing (e.g. rate limit after max retries)
+                const msg = (err.message || '').toLowerCase();
+                if (msg.includes('429') || msg.includes('rate limit') || msg.includes('too many') || msg.includes('503') || msg.includes('unavailable') || msg.includes('timeout') || msg.includes('fetch failed')) {
+                    job.status = 'failed';
+                    job.error = `Validation stopped: zai provider is not working (${err.message}). Please wait or check your provider API limits.`;
+                    aborted = true;
+                    break;
+                }
+
+                // Per-question error: record "unavailable" note (spec corner case #5)
                 assessment.responses[i].llmSuggestion = {
                     jobId: job._id,
                     socStatus: 'not_found',

@@ -176,16 +176,25 @@ router.get('/assessment/:assessmentId', RequirePermission('risks_view'), async (
 
 /**
  * POST /api/risks
- * Create a new risk (Draft state)
+ * Create a new risk (Draft state). If submitForApproval flag is true,
+ * automatically submit for admin review.
  */
 router.post('/', RequirePermission('risks_manage'), async (req, res) => {
     try {
         const service = new RiskService(req.db);
-        const risk = await service.createRisk(req.body, req.user._id);
+        let risk = await service.createRisk(req.body, req.user._id);
+
+        // If the user chose "Submit for Approval" from the form, transition
+        // the risk from Draft → Pending Admin Review in the same request.
+        if (req.body.submitForApproval) {
+            risk = await service.submitForApproval(risk._id, req.user._id);
+        }
 
         res.status(201).json({
             success: true,
-            message: 'Risk created successfully',
+            message: req.body.submitForApproval
+                ? 'Risk created and submitted for approval'
+                : 'Risk created as draft',
             data: { risk }
         });
     } catch (error) {
@@ -216,16 +225,30 @@ router.post('/:id/comments', RequirePermission('risks_view'), async (req, res) =
 
 /**
  * PUT /api/risks/:id
- * Update a risk
+ * Update a risk. If submitForApproval flag is true and risk is in Draft/Rejected,
+ * also submit for approval.
  */
 router.put('/:id', RequirePermission('risks_manage'), async (req, res) => {
     try {
         const service = new RiskService(req.db);
-        const risk = await service.updateRisk(req.params.id, req.body, req.user._id);
+        let risk = await service.updateRisk(req.params.id, req.body, req.user._id);
+
+        // Re-submit for approval if the risk was in Draft/Rejected and user
+        // clicked "Submit for Approval"
+        if (req.body.submitForApproval && ['Draft', 'Rejected'].includes(risk.adminApprovalStatus)) {
+            // Reset to Draft first if it was Rejected, so submitForApproval works
+            if (risk.adminApprovalStatus === 'Rejected') {
+                risk.adminApprovalStatus = 'Draft';
+                await risk.save();
+            }
+            risk = await service.submitForApproval(risk._id, req.user._id);
+        }
 
         res.status(200).json({
             success: true,
-            message: 'Risk updated successfully',
+            message: req.body.submitForApproval
+                ? 'Risk updated and submitted for approval'
+                : 'Risk updated successfully',
             data: { risk }
         });
     } catch (error) {
