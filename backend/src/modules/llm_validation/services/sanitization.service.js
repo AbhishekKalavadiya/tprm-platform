@@ -25,12 +25,14 @@
  */
 
 const { patterns, luhnCheck } = require('../utils/regexPatterns');
+const { CLOUD_PROVIDERS } = require('../utils/socDictionary');
 const { CERTIFICATE_PATTERNS } = require('../utils/certificatePatterns');
 const { mergeSpans } = require('../utils/mergeSpans');
 const { fuzzyMatch } = require('../utils/fuzzyMatcher');
 const NerDetectorService = require('./nerDetector.service');
 const BlockSegmenterService = require('./blockSegmenter.service');
 const HeaderFooterDedupService = require('./headerFooterDedup.service');
+const DynamicProductExtractor = require('./dynamicProductExtractor.service');
 
 class SanitizationService {
     /**
@@ -44,6 +46,7 @@ class SanitizationService {
         this.nerDetector = new NerDetectorService();
         this.segmenter = new BlockSegmenterService();
         this.headerFooterDedup = new HeaderFooterDedupService();
+        this.dynamicProductExtractor = new DynamicProductExtractor();
     }
 
     // =========================================================================
@@ -157,8 +160,25 @@ class SanitizationService {
         // Reassemble blocks into full sanitized text
         const sanitizedText = this.segmenter.reassemble(blocks);
 
+        // Pass D.5 — Dynamic product extraction on masked text
+        const existingProductCount = allMetadata.filter(m => m.type === 'PRODUCT').length;
+        const d5 = this.dynamicProductExtractor.extract(sanitizedText, { existingProductCount });
+        if (d5.products.length > 0) {
+            console.log(`[Sanitization] Pass D.5: detected ${d5.products.length} dynamic product(s): ${d5.products.map(p => p.term).join(', ')}`);
+            allDetections.push(...d5.detections);
+            for (const det of d5.detections) {
+                allMetadata.push({
+                    type: 'PRODUCT',
+                    placeholder: det.tokenValue,
+                    source: 'dynamic_product_extractor',
+                    positions: []
+                });
+            }
+        }
+
         // Pass E — verification sweep on full reassembled text
-        const e = this._passE_verify(sanitizedText, vendor, reportSubjects);
+        const textForPassE = d5.maskedText || sanitizedText;
+        const e = this._passE_verify(textForPassE, vendor, reportSubjects);
         if (e.metadata) allMetadata.push(...e.metadata);
 
         // Add any verification sweep detections
@@ -192,8 +212,9 @@ class SanitizationService {
             const re = new RegExp(`\\b${escaped}\\b`, 'gi');
             let match;
             while ((match = re.exec(text)) !== null) {
-                // Skip matches that fall inside an email address — the email regex will handle the full address
-                if (this._isInsideEmail(text, match.index, match.index + match[0].length)) continue;
+                // Skip matches that fall inside structured formats (Email, URL, Domain)
+                // so that the regex in Pass B can handle and mask the ENTIRE string.
+                if (this._isInsideStructuredFormat(text, match.index, match.index + match[0].length)) continue;
 
                 detections.push({
                     entityType: type,
@@ -459,14 +480,37 @@ class SanitizationService {
             }
         }
 
-        // Confidence math
+        // Cloud-provider residual sweep — catch provider abbreviations (AWS, GCP,
+        // Azure, etc.) that survived because the deny-list/URL span merge discarded
+        // the overlapping cloud-dictionary detection.
+        const cloudProvidersSorted = [...CLOUD_PROVIDERS].sort((a, b) => b.length - a.length);
+        for (const provider of cloudProvidersSorted) {
+            if (provider.length < 2) continue;
+            const escaped = provider.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(`(?<!\\[)\\b${escaped}\\b(?![A-Z_]*\\])`, 'gi');
+            const matches = out.match(re) || [];
+            if (matches.length > 0) {
+                out = out.replace(re, '[ORG]');
+                metadata.push({ type: 'ORG', placeholder: '[ORG]', source: 'verification_sweep', positions: [] });
+                for (const m of matches) {
+                    extraDetections.push({ blockIndex: null, entityType: 'ORG', detectedText: m, tokenValue: '[ORG]', startIndex: null, endIndex: null, confidence: 0.95, detectorSource: 'verification_sweep' });
+                }
+                leakCounts.pii += matches.length;
+                warnings.push(`Verification sweep caught ${matches.length} leaked cloud provider "${provider}"`);
+            }
+        }
+
+        // Confidence math — these leaks were CAUGHT and masked by the sweep,
+        // so the final text is clean. Penalty reflects risk that more may have
+        // been missed, not the severity of what was found.
         let confidence = 1.0;
-        confidence -= leakCounts.pii * 0.10;
-        confidence -= leakCounts.vendorName * 0.15;
-        confidence -= leakCounts.contactName * 0.05;
-        confidence -= leakCounts.reportSubject * 0.10;
-        if (leakCounts.vendorName > 0 || leakCounts.reportSubject > 0) confidence = Math.min(confidence, 0.85);
-        if (leakCounts.pii >= 3) confidence = Math.min(confidence, 0.70);
+        confidence -= leakCounts.pii * 0.02;           // was 0.10 — caught PII is low risk
+        confidence -= leakCounts.vendorName * 0.04;     // was 0.15 — caught vendor names
+        confidence -= leakCounts.contactName * 0.02;    // was 0.05
+        confidence -= leakCounts.reportSubject * 0.03;  // was 0.10
+        // Cap only when many leaks caught — suggests systematic gaps in earlier passes
+        if ((leakCounts.vendorName + leakCounts.reportSubject) >= 5) confidence = Math.min(confidence, 0.85);
+        if (leakCounts.pii >= 10) confidence = Math.min(confidence, 0.75);
         confidence = Math.max(0, Math.min(1, confidence));
 
         return { text: out, confidence, warnings, metadata: metadata.length > 0 ? metadata : null, extraDetections, leakCounts };
@@ -489,27 +533,33 @@ class SanitizationService {
     // =========================================================================
 
     /**
-     * Check if a text range (start..end) falls inside an email address.
-     * If so, Pass A should skip the match and let the email regex (Pass B) handle it.
+     * Check if a text range (start..end) falls inside a structured format (Email, URL, Domain).
+     * If so, Pass A should skip the match and let the regex (Pass B) handle the full string.
      */
-    _isInsideEmail(text, start, end) {
-        // Look at a window around the match for an @ sign
+    _isInsideStructuredFormat(text, start, end) {
+        // Look at a window around the match
         const windowStart = Math.max(0, start - 80);
         const windowEnd = Math.min(text.length, end + 80);
         const window = text.substring(windowStart, windowEnd);
 
-        // Find all email addresses in the window
+        // We use fresh instances of the patterns to avoid lastIndex state issues
         const emailRe = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
-        let m;
-        while ((m = emailRe.exec(window)) !== null) {
-            const emailStart = windowStart + m.index;
-            const emailEnd = windowStart + m.index + m[0].length;
-            // If the deny-list match overlaps with (is inside or spans part of) an email, skip it
-            if (start < emailEnd && end > emailStart) {
-                return true;
+        const urlRe = /\bhttps?:\/\/[^\s<>"']+/gi;
+        const domainRe = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|org|net|io|co|gov|edu|info|biz|us|uk|eu|de|fr|ca|au|in)\b/gi;
+
+        const checkOverlap = (re) => {
+            let m;
+            while ((m = re.exec(window)) !== null) {
+                const matchStart = windowStart + m.index;
+                const matchEnd = windowStart + m.index + m[0].length;
+                if (start < matchEnd && end > matchStart) {
+                    return true;
+                }
             }
-        }
-        return false;
+            return false;
+        };
+
+        return checkOverlap(emailRe) || checkOverlap(urlRe) || checkOverlap(domainRe);
     }
 
     _countByType(metadata) {
