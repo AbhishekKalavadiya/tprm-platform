@@ -1,5 +1,5 @@
 import React from 'react';
-import { Twitter, Linkedin, Github, Lock } from 'lucide-react';
+import { Shield, Twitter, Linkedin, Github, Lock } from 'lucide-react';
 
 const Footer = () => {
   const footerLinks = {
