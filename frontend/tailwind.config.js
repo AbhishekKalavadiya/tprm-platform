@@ -26,10 +26,31 @@ module.exports = {
                 primary: {
                     DEFAULT: "hsl(var(--primary))",
                     foreground: "hsl(var(--primary-foreground))",
+                    50: '#EEF2FF',
+                    100: '#E0E7FF',
+                    200: '#C7D2FE',
+                    300: '#A5B4FC',
+                    400: '#818CF8',
+                    500: '#6366F1',
+                    600: '#4F46E5',
+                    700: '#4338CA',
+                    800: '#3730A3',
+                    900: '#312E81',
                 },
                 secondary: {
                     DEFAULT: "hsl(var(--secondary))",
                     foreground: "hsl(var(--secondary-foreground))",
+                    500: '#3B82F6',
+                    600: '#2563EB',
+                },
+                success: {
+                    500: '#10B981',
+                },
+                warning: {
+                    500: '#F59E0B',
+                },
+                danger: {
+                    500: '#EF4444',
                 },
                 destructive: {
                     DEFAULT: "hsl(var(--destructive))",
@@ -72,6 +93,14 @@ module.exports = {
                 lg: "var(--radius)",
                 md: "calc(var(--radius) - 2px)",
                 sm: "calc(var(--radius) - 4px)",
+            },
+            fontFamily: {
+                sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            },
+            boxShadow: {
+                'card': '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                'card-hover': '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                'dashboard': '0 25px 50px -12px rgba(0, 0, 0, 0.15)',
             },
             keyframes: {
                 "accordion-down": {
