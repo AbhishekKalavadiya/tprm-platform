@@ -67,18 +67,18 @@
 
 ## Quick Wins
 
-### 9. UX Polish 🔄
-- [ ] Dark mode toggle
-- [ ] Keyboard shortcuts for power users
-- [ ] Global search across vendors, risks, assessments
-- [ ] Recent activity feed on dashboard
-- [ ] Inline editing for risk fields
+### 9. UX Polish ✅
+- [x] Dark mode — global CSS overrides + Layout/Dashboard/PageHeader fixes + Chart.js theme sync
+- [x] Keyboard shortcuts — G+D dashboard, G+V vendors, G+R risks, G+A assessments, G+Q questionnaires, G+S settings, G+U users
+- [x] Global search (Cmd+K) — command palette searching vendors, risks, assessments + page navigation
+- [x] Recent activity feed on dashboard — shows latest platform actions with links
+- [ ] Inline editing for risk fields (deferred)
 
-### 10. Data Quality & Integrity 🔄
-- [ ] Super admin auth — fix security gap at `admin.routes.js:25`
-- [ ] CM Feature Gate — implement middleware at `monitoring.routes.js:21`
-- [ ] Input validation hardening — consistent Joi/Zod validation across all routes
-- [ ] Rate limiting on auth endpoints (brute force protection)
+### 10. Data Quality & Integrity ✅
+- [x] Super admin auth — removed dead stub, using proper `superAdmin` middleware
+- [x] CM Feature Gate — new `CMFeatureGate.js` middleware blocks CM routes for non-CM tenants
+- [x] Rate limiting on auth endpoints — 10 logins/15min, 5 registrations/hour per IP
+- [ ] Input validation hardening — consistent Joi/Zod across all routes (deferred)
 
 ---
 
@@ -86,8 +86,8 @@
 
 | Priority | Item | Status |
 |----------|------|--------|
-| 1 | #9 UX Polish | 🔄 In Progress |
-| 2 | #10 Data Quality & Integrity | ⏳ Next |
+| 1 | #9 UX Polish | ✅ Done |
+| 2 | #10 Data Quality & Integrity | ✅ Done |
 | 3 | #1 Reporting & Analytics | ⏳ Planned |
 | 4 | #2 Multi-Document LLM | ⏳ Planned |
 | 5 | #3 Vendor Portal | ⏳ Planned |
