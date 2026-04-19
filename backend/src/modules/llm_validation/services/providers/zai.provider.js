@@ -18,14 +18,14 @@
  */
 
 const { OpenAI } = require('openai');
-const { buildValidationPrompt, buildVerificationPrompt } = require('../../utils/promptBuilder');
+const { buildValidationPrompt, buildBatchValidationPrompt, buildVerificationPrompt } = require('../../utils/promptBuilder');
 const { countTokens } = require('../../utils/tokenCounter');
 
 class ZaiProvider {
     constructor(options = {}) {
         this.apiKey = options.apiKey || process.env.ZAI_API_KEY;
         this.modelName = options.model || process.env.ZAI_MODEL || 'glm-4.7-flash';
-        this.temperature = options.temperature ?? Number(process.env.ZAI_TEMPERATURE ?? 0.2);
+        this.temperature = options.temperature ?? Number(process.env.ZAI_TEMPERATURE ?? 0.1);
         this.maxOutputTokens = options.maxOutputTokens || Number(process.env.ZAI_MAX_OUTPUT_TOKENS || 2048);
         this.timeoutMs = options.timeoutMs || Number(process.env.LLM_VALIDATION_LLM_CALL_TIMEOUT_MS || 30000);
 
@@ -138,6 +138,101 @@ class ZaiProvider {
             : null;
 
         return { finding, analysis, inputTokens, outputTokens };
+    }
+
+    // =========================================================================
+    // analyzeBatch() — multiple questions in one LLM call
+    // =========================================================================
+
+    async analyzeBatch({ questions, chunks, assessmentId, sanitizedText }) {
+        if (!this._client) throw new Error('z.ai client not initialized — check ZAI_API_KEY');
+
+        const { systemPrompt, userPrompt, responseSchema } = buildBatchValidationPrompt({
+            questions, chunks, assessmentId
+        });
+
+        const result = await this._callWithRetry(async () => {
+            const response = await this._client.chat.completions.create({
+                model: this.modelName,
+                temperature: this.temperature,
+                max_tokens: this.maxOutputTokens * Math.min(questions.length, 4),
+                response_format: { type: 'json_object' },
+                messages: [
+                    { role: 'system', content: systemPrompt + '\n\nRespond with a JSON object matching this schema:\n' + JSON.stringify(responseSchema, null, 2) },
+                    { role: 'user', content: userPrompt }
+                ]
+            });
+            return response;
+        });
+
+        const usage = result.usage || {};
+        const inputTokens = usage.prompt_tokens || countTokens(userPrompt);
+        const outputTokens = usage.completion_tokens || 0;
+
+        const text = result.choices?.[0]?.message?.content;
+        if (!text) {
+            return { results: null, inputTokens, outputTokens, error: 'empty_response' };
+        }
+
+        let parsed;
+        try {
+            parsed = JSON.parse(text);
+        } catch {
+            return { results: null, inputTokens, outputTokens, error: 'json_parse_failed' };
+        }
+
+        // Normalize: accept both { results: [...] } and bare array
+        const rawResults = Array.isArray(parsed) ? parsed : (parsed.results || []);
+
+        // Process each result — apply hallucination guard, build analysis/finding
+        const processedResults = {};
+        for (const r of rawResults) {
+            const qId = r.question_id;
+            if (!qId) continue;
+
+            // Hallucination guard
+            if (r.evidence_quote && r.soc_status !== 'not_found') {
+                if (!this._verifyQuote(r.evidence_quote, sanitizedText)) {
+                    processedResults[qId] = {
+                        finding: null,
+                        analysis: {
+                            socStatus: 'not_found',
+                            description: 'AI analysis could not be verified — evidence quote not found in document.',
+                            evidenceQuote: null, socSection: null, conflictDetail: null
+                        },
+                        hallucinated: true,
+                        error: 'hallucinated_quote'
+                    };
+                    continue;
+                }
+            }
+
+            const analysis = {
+                socStatus: r.soc_status || 'not_found',
+                description: r.description || '',
+                evidenceQuote: r.evidence_quote || null,
+                socSection: r.soc_section || null,
+                conflictDetail: r.conflict_detail || null,
+                controlsMapped: r.controls_mapped || [],
+                confidence: r.confidence || null
+            };
+
+            const finding = (r.soc_status === 'found_conflicting' && r.severity !== 'None')
+                ? {
+                    findingType: r.finding_type || 'contradiction',
+                    severity: r.severity,
+                    description: r.description,
+                    evidenceQuote: r.evidence_quote || null,
+                    conflictDetail: r.conflict_detail || null,
+                    controlsMapped: r.controls_mapped || [],
+                    confidence: r.confidence || null
+                }
+                : null;
+
+            processedResults[qId] = { finding, analysis };
+        }
+
+        return { results: processedResults, inputTokens, outputTokens };
     }
 
     // =========================================================================

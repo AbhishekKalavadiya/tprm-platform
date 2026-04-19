@@ -138,11 +138,30 @@ describe('ValidationEngineService — Two-Pass Flow', () => {
                     socSection: 'CC6.1',
                     conflictDetail: null,
                     controlsMapped: ['CC6.1'],
-                    confidence: 0.85
+                    confidence: 0.80  // Below 0.85 threshold so Pass 2 runs
                 },
                 inputTokens: 500,
                 outputTokens: 100
             })),
+            analyzeBatch: jest.fn(async ({ questions }) => {
+                // Return results keyed by question ID
+                const results = {};
+                for (const q of questions) {
+                    results[q.id] = {
+                        finding: null,
+                        analysis: {
+                            socStatus: 'found_consistent',
+                            description: 'CC6.1 confirms AES-256 encryption.',
+                            evidenceQuote: '[VENDOR_NAME] uses AES-256 encryption for data at rest.',
+                            socSection: 'CC6.1',
+                            conflictDetail: null,
+                            controlsMapped: ['CC6.1'],
+                            confidence: 0.80
+                        }
+                    };
+                }
+                return { results, inputTokens: 500, outputTokens: 100 };
+            }),
             verify: jest.fn(async () => ({
                 verification: {
                     verified: true,
@@ -214,7 +233,7 @@ describe('ValidationEngineService — Two-Pass Flow', () => {
         // Should fall back to Pass 1 result
         expect(suggestion).not.toBeNull();
         expect(suggestion.description).toContain('CC6.1 confirms AES-256');
-        expect(suggestion.confidence).toBe(0.85);
+        expect(suggestion.confidence).toBe(0.80);
     });
 
     test('tracks tokens from both passes in cost accounting', async () => {
@@ -246,10 +265,68 @@ describe('ValidationEngineService — Two-Pass Flow', () => {
         expect(job.status).toBe('completed');
     });
 
+    test('skips Pass 2 for high-confidence consistent results', async () => {
+        // Override analyze to return high confidence (>= 0.85)
+        engine.provider.analyze = jest.fn(async () => ({
+            finding: null,
+            analysis: {
+                socStatus: 'found_consistent',
+                description: 'CC6.1 confirms AES-256 encryption.',
+                evidenceQuote: '[VENDOR_NAME] uses AES-256 encryption for data at rest.',
+                socSection: 'CC6.1',
+                conflictDetail: null,
+                controlsMapped: ['CC6.1'],
+                confidence: 0.92
+            },
+            inputTokens: 500,
+            outputTokens: 100
+        }));
+        engine.provider.analyzeBatch = jest.fn(async ({ questions }) => {
+            const results = {};
+            for (const q of questions) {
+                results[q.id] = {
+                    finding: null,
+                    analysis: {
+                        socStatus: 'found_consistent',
+                        description: 'CC6.1 confirms AES-256 encryption.',
+                        evidenceQuote: '[VENDOR_NAME] uses AES-256 encryption for data at rest.',
+                        socSection: 'CC6.1',
+                        conflictDetail: null,
+                        controlsMapped: ['CC6.1'],
+                        confidence: 0.92
+                    }
+                };
+            }
+            return { results, inputTokens: 500, outputTokens: 100 };
+        });
+
+        const job = await mockDb.ValidationJob.create({
+            assessmentId: 'assess_1',
+            vendorId: 'vendor_1',
+            sanitizedDocumentId: 'sdoc_1',
+            status: 'awaiting_approval'
+        });
+
+        await engine.runValidation(job._id);
+
+        // Pass 2 should be skipped for high-confidence consistent
+        expect(engine.provider.verify).not.toHaveBeenCalled();
+        // Should still save Pass 1 result
+        const suggestion = mockDb.assessmentObj.responses[0].llmSuggestion;
+        expect(suggestion).not.toBeNull();
+        expect(suggestion.confidence).toBe(0.92);
+    });
+
     test('skips Pass 2 when Pass 1 returns an error', async () => {
         engine.provider.analyze = jest.fn(async () => ({
             finding: null,
             analysis: null,
+            inputTokens: 100,
+            outputTokens: 0,
+            error: 'empty_response'
+        }));
+        engine.provider.analyzeBatch = jest.fn(async () => ({
+            results: null,
             inputTokens: 100,
             outputTokens: 0,
             error: 'empty_response'
