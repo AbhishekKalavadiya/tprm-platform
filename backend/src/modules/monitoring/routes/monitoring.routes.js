@@ -14,12 +14,12 @@ const RequirePermission = AuthGuardModule.RequirePermission;
 const CMVendorFactory = require('../models/CMVendor');
 const CMNotificationFactory = require('../models/CMNotification');
 
+const CMFeatureGate = require('../../../security/middleware/CMFeatureGate');
+
 // Middleware
 router.use(TenantResolver);
 router.use(AuthGuard);
-
-// TODO: Implement CM Feature Gate in new Middleware location
-// router.use(CMFeatureGate);
+router.use(CMFeatureGate);
 
 // Note: For this migration, we are accessing legacy models dynamically via req.db
 // Ideally these should be moved to Factory Pattern in this module.

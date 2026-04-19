@@ -50,9 +50,9 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                             variant="ghost"
                             size="sm"
                             onClick={() => navigate(-1)}
-                            className="h-6 w-6 p-0 hover:bg-slate-100 rounded-full"
+                            className="h-6 w-6 p-0 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full"
                         >
-                            <ArrowLeft className="h-4 w-4 text-slate-500" />
+                            <ArrowLeft className="h-4 w-4 text-slate-500 dark:text-slate-400" />
                         </Button>
                     )}
 
@@ -61,7 +61,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                             <React.Fragment key={index}>
                                 {index > 0 && <ChevronRight className="h-3 w-3 mx-1" />}
                                 {item.href ? (
-                                    <Link to={item.href} className="hover:text-slate-900 transition-colors">
+                                    <Link to={item.href} className="hover:text-slate-900 dark:hover:text-slate-100 transition-colors">
                                         {item.label}
                                     </Link>
                                 ) : (
@@ -74,7 +74,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
 
                 {/* Title and Badges */}
                 <div className="flex items-center gap-2">
-                    <h1 className="text-xl font-bold text-slate-900 tracking-tight">{title}</h1>
+                    <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{title}</h1>
                     {children}
                 </div>
 

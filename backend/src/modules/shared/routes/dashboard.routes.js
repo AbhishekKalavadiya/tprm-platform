@@ -421,4 +421,42 @@ router.get('/', async (req, res) => {
     }
 });
 
+// GET /api/dashboard/activity — recent activity feed
+router.get('/activity', async (req, res) => {
+    try {
+        const AuditLog = require('../models/AuditLog')(req.db);
+        const limit = Math.min(parseInt(req.query.limit) || 15, 50);
+
+        const logs = await AuditLog.find({
+            action: {
+                $in: [
+                    'VENDOR_CREATE', 'VENDOR_STATUS_CHANGE', 'VENDOR_OFFBOARDED',
+                    'ASSESSMENT_CREATE', 'ASSESSMENT_SUBMIT', 'ASSESSMENT_APPROVE', 'ASSESSMENT_REJECT',
+                    'RISK_CREATE', 'RISK_APPROVE', 'RISK_REJECT', 'RISK_VALIDATION',
+                    'USER_CREATE', 'USER_INVITE'
+                ]
+            }
+        })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .lean();
+
+        res.json({
+            success: true,
+            data: logs.map(l => ({
+                _id: l._id,
+                action: l.action,
+                description: l.description || '',
+                userEmail: l.userEmail,
+                userName: l.userName || l.userEmail,
+                resourceType: l.resourceType,
+                resourceId: l.resourceId,
+                createdAt: l.createdAt
+            }))
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 module.exports = router;

@@ -12,7 +12,7 @@ import {
     DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
-import { LogOut, User, Settings, ChevronDown, Sun, Moon, Laptop, Check } from 'lucide-react';
+import { LogOut, User, Settings, ChevronDown, Sun, Moon, Laptop, Check, Search, Command } from 'lucide-react';
 import { useTheme } from "./ThemeProvider";
 
 interface NavbarProps {
@@ -45,6 +45,18 @@ const Navbar: React.FC<NavbarProps> = ({ mobileMenuTrigger }) => {
 
             {/* Right Side - Actions */}
             <div className="flex items-center gap-4">
+                {/* Search trigger */}
+                <button
+                    onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))}
+                    className="hidden sm:flex items-center gap-2 px-3 py-1.5 text-sm text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer"
+                >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>Search...</span>
+                    <kbd className="flex items-center gap-0.5 ml-2 text-[10px] font-medium">
+                        <Command className="w-3 h-3" />K
+                    </kbd>
+                </button>
+
                 <NotificationBell />
 
                 <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-1" />

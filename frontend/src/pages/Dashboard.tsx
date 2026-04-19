@@ -69,6 +69,18 @@ ChartJS.register(
     Filler
 );
 
+// Dark mode aware chart defaults
+const isDark = () => document.documentElement.classList.contains('dark');
+ChartJS.defaults.color = isDark() ? '#a0a0a0' : '#666';
+ChartJS.defaults.borderColor = isDark() ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)';
+
+// Update chart colors when theme changes
+const observer = new MutationObserver(() => {
+    ChartJS.defaults.color = isDark() ? '#a0a0a0' : '#666';
+    ChartJS.defaults.borderColor = isDark() ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)';
+});
+observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
 // Stat Card Component
 interface StatCardProps {
     icon: React.ReactNode;
@@ -136,6 +148,7 @@ const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
 import ExecutiveSummary from '../components/ExecutiveSummary';
 import RiskHeatMap from '../components/RiskHeatMap';
 import { ActionableAssessmentsWidget } from '../components/dashboard/ActionableAssessmentsWidget';
+import ActivityFeed from '../components/dashboard/ActivityFeed';
 
 const Dashboard: React.FC = () => {
     const { user } = useAuth();
@@ -211,7 +224,7 @@ const Dashboard: React.FC = () => {
                     breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]}
                 />
                 {actions && (
-                    <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
                         {actions}
                     </div>
                 )}
@@ -535,21 +548,21 @@ const Dashboard: React.FC = () => {
                                         icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />}
                                         value={data?.liveVendorSummary?.activeVendorCount || 0}
                                         label="Active Vendors"
-                                        iconClassName="bg-emerald-50"
+                                        iconClassName="bg-emerald-50 dark:bg-emerald-950/50"
                                         link="/active-vendors"
                                     />
                                     <StatCard
                                         icon={<ShieldAlert className="w-6 h-6 text-orange-600" />}
                                         value={data?.liveVendorSummary?.openRisksForActive || 0}
                                         label="Open Risks (Active)"
-                                        iconClassName="bg-orange-50"
+                                        iconClassName="bg-orange-50 dark:bg-orange-950/50"
                                         link="/risks"
                                     />
                                     <StatCard
                                         icon={<Clock className="w-6 h-6 text-amber-600" />}
                                         value={data?.liveVendorSummary?.pendingRemediationCount || 0}
                                         label="Pending Remediation"
-                                        iconClassName="bg-amber-50"
+                                        iconClassName="bg-amber-50 dark:bg-amber-950/50"
                                     />
                                 </Grid>
 
@@ -592,28 +605,28 @@ const Dashboard: React.FC = () => {
                                             <CardDescription>Approval workflow performance</CardDescription>
                                         </CardHeader>
                                         <CardContent className="space-y-6 pt-2">
-                                            <div className="flex items-center justify-between p-4 rounded-lg bg-blue-50/60 border border-blue-100">
+                                            <div className="flex items-center justify-between p-4 rounded-lg bg-blue-50/60 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900">
                                                 <div>
-                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-blue-600">Avg. Approval Time</TypographyMuted>
-                                                    <TypographyLarge className="text-2xl font-bold text-blue-700 mt-1">
+                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-blue-600 dark:text-blue-400">Avg. Approval Time</TypographyMuted>
+                                                    <TypographyLarge className="text-2xl font-bold text-blue-700 dark:text-blue-300 mt-1">
                                                         {data?.approvalMetrics?.avgApprovalTimeDays || 0} <span className="text-sm font-normal">days</span>
                                                     </TypographyLarge>
                                                 </div>
                                                 <Clock className="w-8 h-8 text-blue-400" />
                                             </div>
-                                            <div className="flex items-center justify-between p-4 rounded-lg bg-emerald-50/60 border border-emerald-100">
+                                            <div className="flex items-center justify-between p-4 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900">
                                                 <div>
-                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-emerald-600">Approval Rate</TypographyMuted>
-                                                    <TypographyLarge className="text-2xl font-bold text-emerald-700 mt-1">
+                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Approval Rate</TypographyMuted>
+                                                    <TypographyLarge className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">
                                                         {data?.approvalMetrics?.approvalRate || 0}%
                                                     </TypographyLarge>
                                                 </div>
                                                 <CheckCircle2 className="w-8 h-8 text-emerald-400" />
                                             </div>
-                                            <div className="flex items-center justify-between p-4 rounded-lg bg-amber-50/60 border border-amber-100">
+                                            <div className="flex items-center justify-between p-4 rounded-lg bg-amber-50/60 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-900">
                                                 <div>
-                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-amber-600">Approved w/ Conditions</TypographyMuted>
-                                                    <TypographyLarge className="text-2xl font-bold text-amber-700 mt-1">
+                                                    <TypographyMuted className="text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">Approved w/ Conditions</TypographyMuted>
+                                                    <TypographyLarge className="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">
                                                         {data?.approvalMetrics?.conditionalCount || 0}
                                                     </TypographyLarge>
                                                 </div>
@@ -637,26 +650,26 @@ const Dashboard: React.FC = () => {
                                                 icon={<ShieldAlert className="w-6 h-6 text-orange-600" />}
                                                 value={data.risks.totalRisks || 0}
                                                 label="Total Risks"
-                                                iconClassName="bg-orange-50"
+                                                iconClassName="bg-orange-50 dark:bg-orange-950/50"
                                                 link="/risks"
                                             />
                                             <StatCard
                                                 icon={<AlertTriangle className="w-6 h-6 text-red-600" />}
                                                 value={data.risks.openRisks || 0}
                                                 label="Open Risks"
-                                                iconClassName="bg-red-50"
+                                                iconClassName="bg-red-50 dark:bg-red-950/50"
                                             />
                                             <StatCard
                                                 icon={<Clock className="w-6 h-6 text-amber-600" />}
                                                 value={data.risks.overdueCount || 0}
                                                 label="Overdue"
-                                                iconClassName="bg-amber-50"
+                                                iconClassName="bg-amber-50 dark:bg-amber-950/50"
                                             />
                                             <StatCard
                                                 icon={<Activity className="w-6 h-6 text-blue-600" />}
                                                 value={data.risks.avgRiskScore || 0}
                                                 label="Avg Risk Score"
-                                                iconClassName="bg-blue-50"
+                                                iconClassName="bg-blue-50 dark:bg-blue-950/50"
                                             />
                                         </Grid>
 
@@ -773,6 +786,10 @@ const Dashboard: React.FC = () => {
                                         )}
                                     </>
                                 )}
+
+                                {/* Recent Activity Feed */}
+                                <Separator />
+                                <ActivityFeed />
                             </VStack>
                         )}
                     </Container>
@@ -843,10 +860,10 @@ const Dashboard: React.FC = () => {
                             )}
 
                             <Grid cols={4} gap={4}>
-                                <StatCard icon={<UserCheck className="w-6 h-6 text-blue-600" />} value={data?.vendors?.total || 0} label="Total Vendors" iconClassName="bg-blue-50" link="/vendors" />
+                                <StatCard icon={<UserCheck className="w-6 h-6 text-blue-600" />} value={data?.vendors?.total || 0} label="Total Vendors" iconClassName="bg-blue-50 dark:bg-blue-950/50" link="/vendors" />
                                 <StatCard icon={<ClipboardList className="w-6 h-6 text-indigo-600" />} value={data?.assessments?.total || 0} label="Total Assessments" iconClassName="bg-indigo-50" link="/assessments" />
-                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.assessments?.pendingReviews || 0} label="Pending Reviews" iconClassName="bg-amber-50" />
-                                <StatCard icon={<FileText className="w-6 h-6 text-emerald-600" />} value={data?.assessments?.myAssessments || 0} label="My Assessments" iconClassName="bg-emerald-50" />
+                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.assessments?.pendingReviews || 0} label="Pending Reviews" iconClassName="bg-amber-50 dark:bg-amber-950/50" />
+                                <StatCard icon={<FileText className="w-6 h-6 text-emerald-600" />} value={data?.assessments?.myAssessments || 0} label="My Assessments" iconClassName="bg-emerald-50 dark:bg-emerald-950/50" />
                             </Grid>
 
                             <Grid cols={2} gap={6}>
@@ -926,9 +943,9 @@ const Dashboard: React.FC = () => {
                     <Container className="pb-8">
                         <VStack gap={6}>
                             <Grid cols={3} gap={4}>
-                                <StatCard icon={<ClipboardList className="w-6 h-6 text-blue-600" />} value={data?.assessments?.total || 0} label="Total Assessments" iconClassName="bg-blue-50" />
-                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.assessments?.pending || 0} label="Pending" iconClassName="bg-amber-50" />
-                                <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={data?.assessments?.completed || 0} label="Completed" iconClassName="bg-emerald-50" />
+                                <StatCard icon={<ClipboardList className="w-6 h-6 text-blue-600" />} value={data?.assessments?.total || 0} label="Total Assessments" iconClassName="bg-blue-50 dark:bg-blue-950/50" />
+                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.assessments?.pending || 0} label="Pending" iconClassName="bg-amber-50 dark:bg-amber-950/50" />
+                                <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={data?.assessments?.completed || 0} label="Completed" iconClassName="bg-emerald-50 dark:bg-emerald-950/50" />
                             </Grid>
 
                             <Card>
@@ -1094,9 +1111,9 @@ const Dashboard: React.FC = () => {
                             )}
 
                             <Grid cols={3} gap={4}>
-                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.myPendingTasks?.length || 0} label="Pending My Action" iconClassName="bg-amber-50" />
-                                <StatCard icon={<Activity className="w-6 h-6 text-blue-600" />} value={data?.myAwaitingVendor?.length || 0} label="Awaiting Vendor" iconClassName="bg-blue-50" />
-                                <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={data?.myCompletedTasks || 0} label="Completed" iconClassName="bg-emerald-50" />
+                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.myPendingTasks?.length || 0} label="Pending My Action" iconClassName="bg-amber-50 dark:bg-amber-950/50" />
+                                <StatCard icon={<Activity className="w-6 h-6 text-blue-600" />} value={data?.myAwaitingVendor?.length || 0} label="Awaiting Vendor" iconClassName="bg-blue-50 dark:bg-blue-950/50" />
+                                <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={data?.myCompletedTasks || 0} label="Completed" iconClassName="bg-emerald-50 dark:bg-emerald-950/50" />
                             </Grid>
                         </VStack>
                     </Container>
@@ -1210,9 +1227,9 @@ const Dashboard: React.FC = () => {
                             )}
 
                             <Grid cols={3} gap={4}>
-                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.myPendingCount || 0} label="Pending Reviews" iconClassName="bg-amber-50" />
-                                <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={data?.reviewedByMeCount || 0} label="Completed Reviews" iconClassName="bg-emerald-50" />
-                                <StatCard icon={<Users className="w-6 h-6 text-blue-600" />} value={data?.assignedVendors || 0} label="Assigned Vendors" iconClassName="bg-blue-50" />
+                                <StatCard icon={<Clock className="w-6 h-6 text-amber-600" />} value={data?.myPendingCount || 0} label="Pending Reviews" iconClassName="bg-amber-50 dark:bg-amber-950/50" />
+                                <StatCard icon={<CheckCircle2 className="w-6 h-6 text-emerald-600" />} value={data?.reviewedByMeCount || 0} label="Completed Reviews" iconClassName="bg-emerald-50 dark:bg-emerald-950/50" />
+                                <StatCard icon={<Users className="w-6 h-6 text-blue-600" />} value={data?.assignedVendors || 0} label="Assigned Vendors" iconClassName="bg-blue-50 dark:bg-blue-950/50" />
                             </Grid>
 
                             <Grid cols={2} gap={6}>

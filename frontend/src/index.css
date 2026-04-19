@@ -121,3 +121,86 @@ body::-webkit-scrollbar,
 *::-webkit-scrollbar {
     display: none;
 }
+
+/* =========================================================================
+   Dark Mode Global Overrides
+   =========================================================================
+   Covers hardcoded slate/white colors used across pages so dark mode
+   works without editing every file individually.
+   ========================================================================= */
+
+/* Text colors */
+.dark .text-slate-900 { color: hsl(0 0% 88%) !important; }
+.dark .text-slate-800 { color: hsl(0 0% 82%) !important; }
+.dark .text-slate-700 { color: hsl(0 0% 76%) !important; }
+.dark .text-slate-600 { color: hsl(0 0% 63%) !important; }
+
+/* Background colors — light surfaces → dark surfaces */
+.dark .bg-slate-50\/50,
+.dark .bg-slate-50 { background-color: hsl(0 0% 7.1%) !important; }
+.dark .bg-slate-100 { background-color: hsl(0 0% 15%) !important; }
+.dark .bg-white { background-color: hsl(0 0% 12%) !important; }
+
+/* Borders */
+.dark .border-slate-200 { border-color: hsl(0 0% 25%) !important; }
+.dark .border-slate-100 { border-color: hsl(0 0% 20%) !important; }
+
+/* Badge dark mode — keep colored badges readable */
+.dark .bg-green-100 { background-color: rgba(16, 185, 129, 0.15) !important; }
+.dark .text-green-800 { color: #6ee7b7 !important; }
+.dark .border-green-200 { border-color: rgba(16, 185, 129, 0.3) !important; }
+
+.dark .bg-blue-100 { background-color: rgba(59, 130, 246, 0.15) !important; }
+.dark .text-blue-800 { color: #93c5fd !important; }
+.dark .border-blue-200 { border-color: rgba(59, 130, 246, 0.3) !important; }
+
+.dark .bg-orange-100 { background-color: rgba(249, 115, 22, 0.15) !important; }
+.dark .text-orange-800 { color: #fdba74 !important; }
+.dark .border-orange-200 { border-color: rgba(249, 115, 22, 0.3) !important; }
+
+.dark .bg-red-100 { background-color: rgba(239, 68, 68, 0.15) !important; }
+.dark .text-red-800 { color: #fca5a5 !important; }
+.dark .border-red-200 { border-color: rgba(239, 68, 68, 0.3) !important; }
+
+/* Status badges — light tinted backgrounds → dark tinted */
+.dark .bg-blue-50 { background-color: rgba(59, 130, 246, 0.1) !important; }
+.dark .text-blue-700 { color: #93c5fd !important; }
+
+.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.1) !important; }
+.dark .text-amber-700 { color: #fcd34d !important; }
+
+.dark .bg-indigo-50 { background-color: rgba(99, 102, 241, 0.1) !important; }
+.dark .text-indigo-700 { color: #a5b4fc !important; }
+
+.dark .bg-purple-50 { background-color: rgba(139, 92, 246, 0.1) !important; }
+.dark .text-purple-700 { color: #c4b5fd !important; }
+
+.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.1) !important; }
+.dark .text-emerald-700 { color: #6ee7b7 !important; }
+
+.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.1) !important; }
+.dark .text-rose-700 { color: #fda4af !important; }
+
+/* Chart.js dark mode — legend and axis text */
+.dark canvas {
+    filter: none;
+}
+
+/* Table header in dark mode */
+.dark th {
+    color: hsl(0 0% 70%);
+}
+
+/* Input/Select elements */
+.dark input,
+.dark select,
+.dark textarea {
+    background-color: hsl(0 0% 15%);
+    color: hsl(0 0% 88%);
+    border-color: hsl(0 0% 25%);
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+    color: hsl(0 0% 45%);
+}

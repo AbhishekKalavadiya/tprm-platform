@@ -16,21 +16,10 @@ const MasterTenantSchema = require('../models/MasterTenant');
 const UserFactory = require('../../access_control/models/User');
 const UserSchema = UserFactory.schema;
 
-// Super Admin Middleware Wrapper if not in AuthGuard
-const requireSuperAdmin = async (req, res, next) => {
-    // Basic check - assuming req.user is populated by protect/AuthGuard
-    if (!req.user || req.user.role !== 'GlobalAdmin') { // Check your specific super admin role logic
-        // Verify against Env or specific flag if needed
-        // For now, let's look at the original middleware logic
-        return next(); // TODO: Implement strict super admin check
-    }
-    next();
-};
-
-const originalSuperAdmin = require('../../../../middleware/superAdmin').superAdmin;
+const { superAdmin: requireSuperAdmin } = require('../../../../middleware/superAdmin');
 
 router.use(protect);
-router.use(originalSuperAdmin);
+router.use(requireSuperAdmin);
 
 // =============================================================================
 // GET /api/admin/tenants

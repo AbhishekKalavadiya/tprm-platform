@@ -7,10 +7,28 @@
 const express = require('express');
 const router = express.Router();
 const Joi = require('joi');
+const rateLimit = require('express-rate-limit');
 const AuthService = require('../services/auth.service');
 const TenantResolver = require('../../../security/middleware/TenantResolver');
 const { AuthGuard } = require('../../../security/middleware/AuthGuard');
 const validateRequest = require('../../../security/middleware/ValidationMiddleware');
+
+// Rate limiters for public auth endpoints
+const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 10,                   // 10 attempts per window
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many login attempts. Please try again in 15 minutes.' }
+});
+
+const registerLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000, // 1 hour
+    max: 5,                    // 5 registrations per hour per IP
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many registration attempts. Please try again later.' }
+});
 
 // =============================================================================
 // Validation Schemas
@@ -36,7 +54,7 @@ const loginSchema = Joi.object({
 /**
  * Register new Tenant & User
  */
-router.post('/register', validateRequest(registerSchema), async (req, res) => {
+router.post('/register', registerLimiter, validateRequest(registerSchema), async (req, res) => {
     try {
         const result = await AuthService.register(req.body);
         res.status(201).json({
@@ -53,7 +71,7 @@ router.post('/register', validateRequest(registerSchema), async (req, res) => {
  * Login
  * NOTE: We check for x-tenant-id to optimize, but it is not strictly required strictly for login (global search fallback).
  */
-router.post('/login', validateRequest(loginSchema), async (req, res) => {
+router.post('/login', loginLimiter, validateRequest(loginSchema), async (req, res) => {
     try {
         // Manual Tenant Resolution for Login Optimization
         let tenantContext = null;
