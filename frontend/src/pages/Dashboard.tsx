@@ -86,8 +86,8 @@ const StatCard: React.FC<StatCardProps> = ({ icon, value, label, className, icon
                 {icon}
             </div>
             <div>
-                <TypographyLarge className="text-2xl font-bold tracking-tight text-slate-900">{value}</TypographyLarge>
-                <TypographyMuted className="text-sm font-medium text-slate-500 mt-0">{label}</TypographyMuted>
+                <TypographyLarge className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{value}</TypographyLarge>
+                <TypographyMuted className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-0">{label}</TypographyMuted>
             </div>
         </CardContent>
         {link && (

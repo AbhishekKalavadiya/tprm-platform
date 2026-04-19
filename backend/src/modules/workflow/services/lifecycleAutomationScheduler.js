@@ -218,58 +218,95 @@ class LifecycleAutomationScheduler {
         const Vendor = VendorFactory(tenantDb);
         const Assessment = AssessmentFactory(tenantDb);
 
-        // Get config for reassessment interval (default: 12 months)
-        const reassessmentMonths = 12;
-        const cutoffDate = new Date();
-        cutoffDate.setMonth(cutoffDate.getMonth() - reassessmentMonths);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
 
-        // Find active vendors that need reassessment
-        const vendors = await Vendor.find({
+        // ---- Path 1: Vendors with an explicit next_reassessment_due date ----
+        // This is the primary path — the admin/assessor picked a specific date
+        // during assessment approval or via the vendor reassess UI.
+        const dueDateVendors = await Vendor.find({
             isActive: true,
-            status: { $in: ['Active', 'Under Review'] }
+            vendor_status: 'Approved - Active',
+            next_reassessment_due: { $lte: today }
         });
 
-        let reassessmentsCreated = 0;
+        // ---- Path 2: Fallback — vendors WITHOUT an explicit due date ----
+        // Use their reassessment_frequency (default 12 months) against the
+        // last completed assessment date.
+        const noDateVendors = await Vendor.find({
+            isActive: true,
+            vendor_status: 'Approved - Active',
+            $or: [
+                { next_reassessment_due: null },
+                { next_reassessment_due: { $exists: false } }
+            ]
+        });
 
-        for (const vendor of vendors) {
-            // Get latest completed assessment
+        const frequencyDueVendors = [];
+        for (const vendor of noDateVendors) {
+            const frequencyMonths = vendor.reassessment_frequency || 12;
+            const cutoffDate = new Date();
+            cutoffDate.setMonth(cutoffDate.getMonth() - frequencyMonths);
+
             const latestAssessment = await Assessment.findOne({
                 vendorId: vendor._id,
                 status: { $in: ['Completed', 'Approved'] }
             }).sort({ completedDate: -1 });
 
-            // Check if vendor needs reassessment
-            const needsReassessment = !latestAssessment ||
-                (latestAssessment.completedDate && latestAssessment.completedDate < cutoffDate);
-
-            if (needsReassessment) {
-                // Check if assessment already exists
-                const existingAssessment = await Assessment.findOne({
-                    vendorId: vendor._id,
-                    status: { $in: ['Not Started', 'In Progress', 'Under Review'] }
-                });
-
-                if (!existingAssessment) {
-                    // Create new assessment
-                    const newAssessment = new Assessment({
-                        vendorId: vendor._id,
-                        type: 'Periodic Security Assessment',
-                        status: 'Not Started',
-                        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
-                        assignedTo: vendor.assessorId,
-                        isAutomated: true,
-                        automationReason: 'Auto-reassessment (12-month cycle)'
-                    });
-
-                    await newAssessment.save();
-                    reassessmentsCreated++;
-
-                    console.log(`[Auto-Reassessment] Created assessment for vendor: ${vendor.name}`);
-                }
+            if (latestAssessment && latestAssessment.completedDate && latestAssessment.completedDate < cutoffDate) {
+                frequencyDueVendors.push(vendor);
             }
         }
 
-        console.log(`[Auto-Reassessment] Tenant ${tenantDbName}: Created ${reassessmentsCreated} reassessments`);
+        // Combine both paths (dedupe by _id)
+        const allDueMap = new Map();
+        [...dueDateVendors, ...frequencyDueVendors].forEach(v => allDueMap.set(v._id.toString(), v));
+        const allDueVendors = Array.from(allDueMap.values());
+
+        if (allDueVendors.length === 0) {
+            console.log(`[Auto-Reassessment] Tenant ${tenantDbName}: No vendors due for reassessment.`);
+            return;
+        }
+
+        console.log(`[Auto-Reassessment] Tenant ${tenantDbName}: Found ${allDueVendors.length} vendor(s) due (${dueDateVendors.length} by date, ${frequencyDueVendors.length} by frequency).`);
+
+        const ReassessmentService = require('../../assessments/services/reassessment.service');
+        const reassessmentService = new ReassessmentService(tenantDb);
+        let reassessmentsCreated = 0;
+
+        for (const vendor of allDueVendors) {
+            try {
+                // Skip if an in-progress assessment already exists
+                const existingAssessment = await Assessment.findOne({
+                    vendorId: vendor._id,
+                    status: { $nin: ['Completed', 'Approved', 'Rejected', 'Closed', 'Cancelled'] }
+                });
+
+                if (existingAssessment) {
+                    console.log(`[Auto-Reassessment] Skipping ${vendor.name}: already has an active assessment (${existingAssessment.status}).`);
+                    continue;
+                }
+
+                const triggeredBy = vendor.internalOwner || vendor.businessOwnerId;
+                if (!triggeredBy) {
+                    console.warn(`[Auto-Reassessment] Vendor ${vendor.name} has no owner assigned, skipping.`);
+                    continue;
+                }
+
+                await reassessmentService.triggerReassessment(
+                    vendor._id,
+                    triggeredBy,
+                    { immediate: true }
+                );
+
+                reassessmentsCreated++;
+                console.log(`[Auto-Reassessment] Triggered reassessment for vendor: ${vendor.name}`);
+            } catch (err) {
+                console.error(`[Auto-Reassessment] Failed for ${vendor.name}:`, err.message);
+            }
+        }
+
+        console.log(`[Auto-Reassessment] Tenant ${tenantDbName}: Created ${reassessmentsCreated} reassessments.`);
     }
 
     /**

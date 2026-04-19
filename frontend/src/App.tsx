@@ -12,6 +12,8 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 
 // Pages
+import Landing from './pages/Landing';
+import FeaturePage from './pages/FeaturePage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import SetupAccount from './pages/SetupAccount';
@@ -49,13 +51,14 @@ const App: React.FC = () => {
             <ToastProvider>
                 <Routes>
                     {/* Public Routes */}
+                    <Route path="/" element={<Landing />} />
+                    <Route path="/features/:featureId" element={<FeaturePage />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
                     <Route path="/setup-account" element={<SetupAccount />} />
 
                     {/* Protected Routes */}
                     <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-                        <Route path="/" element={<Navigate to="/dashboard" replace />} />
                         <Route path="/dashboard" element={<Dashboard />} />
                         <Route path="/super-admin" element={<SuperAdminDashboard />} />
 

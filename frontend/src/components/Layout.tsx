@@ -16,7 +16,7 @@ const Layout: React.FC = () => {
     };
 
     return (
-        <div className="h-screen overflow-hidden bg-slate-50/50 flex flex-col">
+        <div className="h-screen overflow-hidden bg-slate-50/50 dark:bg-background flex flex-col">
             {/* Desktop Sidebar */}
             <Sidebar isExpanded={isSidebarExpanded} toggleSidebar={toggleSidebar} />
 

@@ -15,7 +15,17 @@
       "Bash(taskkill:*)",
       "Bash(node -e \"const { distance } = require\\('fastest-levenshtein'\\); console.log\\('distance\\(0racle, Oracle\\)=', distance\\('0racle','Oracle'\\)\\); console.log\\('distance\\(Orac1e, Oracle\\)=', distance\\('Orac1e','Oracle'\\)\\);\")",
       "Bash(node _test_sanitize.js)",
-      "Bash(rm:*)"
+      "Bash(rm:*)",
+      "Bash(npm install:*)",
+      "Bash(mkdir -p \"C:\\\\Users\\\\amkal\\\\OneDrive\\\\Desktop\\\\TPRM TOOL\\\\backend\\\\tests\\\\llm_validation\")",
+      "Bash(npx jest:*)",
+      "Bash(node -e \"require\\('./backend/src/modules/llm_validation/services/validationEngine.service.js'\\); console.log\\('validationEngine compiles OK'\\)\")",
+      "Bash(node -e \"require\\('./backend/src/modules/llm_validation/services/providers/zai.provider.js'\\); console.log\\('zai.provider compiles OK'\\)\")",
+      "Bash(node -e \"require\\('./backend/src/modules/llm_validation/utils/promptBuilder.js'\\); console.log\\('promptBuilder compiles OK'\\)\")",
+      "Bash(ls jest.config.* package.json)",
+      "Bash(node -e \"const p=require\\('fs'\\).readFileSync\\('/dev/stdin','utf8'\\); const j=JSON.parse\\(p\\); console.log\\('test script:', j.scripts?.test\\); console.log\\('jest config:', j.jest ? 'in package.json' : 'no'\\)\")",
+      "Bash(node -e \"const j=require\\('./package.json'\\); console.log\\('test script:', j.scripts?.test\\)\")",
+      "Bash(ls -1 *.tsx)"
     ]
   }
 }

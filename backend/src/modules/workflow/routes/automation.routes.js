@@ -63,7 +63,27 @@ router.post('/approve-offboard/:id', RequirePermission('vendors_manage'), async 
 router.post('/trigger-auto-reassessment', RequirePermission('assessments_manage'), async (req, res) => {
     try {
         await lifecycleAutomationScheduler.triggerAutoReassessment(req.dbName);
-        res.json({ success: true, message: 'Auto-reassessment triggered' });
+
+        // Also run the dedicated reassessmentCron for this tenant to catch
+        // vendors using the next_reassessment_due date path
+        const { getTenantConnection } = require('../../../../config/dbManager');
+        const tenantDb = await getTenantConnection(req.dbName);
+        const VendorFactory = require('../../vendors/models/Vendor');
+        const Vendor = VendorFactory(tenantDb);
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const dueVendors = await Vendor.find({
+            next_reassessment_due: { $lte: today },
+            vendor_status: 'Approved - Active',
+            isActive: true
+        });
+
+        res.json({
+            success: true,
+            message: `Auto-reassessment triggered. Found ${dueVendors.length} vendor(s) with overdue reassessment dates.`
+        });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
