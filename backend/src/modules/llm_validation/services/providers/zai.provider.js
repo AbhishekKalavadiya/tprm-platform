@@ -26,8 +26,10 @@ class ZaiProvider {
         this.apiKey = options.apiKey || process.env.ZAI_API_KEY;
         this.modelName = options.model || process.env.ZAI_MODEL || 'glm-4.7-flash';
         this.temperature = options.temperature ?? Number(process.env.ZAI_TEMPERATURE ?? 0.1);
-        this.maxOutputTokens = options.maxOutputTokens || Number(process.env.ZAI_MAX_OUTPUT_TOKENS || 2048);
-        this.timeoutMs = options.timeoutMs || Number(process.env.LLM_VALIDATION_LLM_CALL_TIMEOUT_MS || 30000);
+        this.maxOutputTokens = options.maxOutputTokens || Number(process.env.ZAI_MAX_OUTPUT_TOKENS || 8192);
+        this.timeoutMs = options.timeoutMs || Number(process.env.LLM_VALIDATION_LLM_CALL_TIMEOUT_MS || 60000);
+        // glm-4.7-flash is a reasoning model — reasoning_content consumes tokens from max_tokens
+        // budget. We need high max_tokens so reasoning doesn't exhaust the budget before content.
 
         this._client = options.client || (this.apiKey
             ? new OpenAI({
@@ -42,10 +44,14 @@ class ZaiProvider {
     getPricing() {
         // GLM model pricing (USD per 1M tokens)
         const pricingMap = {
-            'glm-4.7-flash': { inputPerM: 0.06, outputPerM: 0.06 },
+            'glm-4.5': { inputPerM: 0.10, outputPerM: 0.10 },
+            'glm-4.5-air': { inputPerM: 0.06, outputPerM: 0.06 },
+            'glm-4.6': { inputPerM: 0.20, outputPerM: 0.20 },
             'glm-4.7': { inputPerM: 0.60, outputPerM: 0.60 },
+            'glm-4.7-flash': { inputPerM: 0.06, outputPerM: 0.06 },
             'glm-5': { inputPerM: 1.00, outputPerM: 1.00 },
-            'glm-5-turbo': { inputPerM: 0.50, outputPerM: 0.50 }
+            'glm-5-turbo': { inputPerM: 0.50, outputPerM: 0.50 },
+            'glm-5.1': { inputPerM: 1.00, outputPerM: 1.00 }
         };
         return pricingMap[this.modelName] || { inputPerM: 0.10, outputPerM: 0.10 };
     }
@@ -155,7 +161,7 @@ class ZaiProvider {
             const response = await this._client.chat.completions.create({
                 model: this.modelName,
                 temperature: this.temperature,
-                max_tokens: this.maxOutputTokens * Math.min(questions.length, 4),
+                max_tokens: Math.min(this.maxOutputTokens + (1024 * Math.min(questions.length, 4)), 16384),
                 response_format: { type: 'json_object' },
                 messages: [
                     { role: 'system', content: systemPrompt + '\n\nRespond with a JSON object matching this schema:\n' + JSON.stringify(responseSchema, null, 2) },
@@ -305,8 +311,8 @@ class ZaiProvider {
     // Retry with backoff
     // =========================================================================
 
-    async _callWithRetry(fn, maxAttempts = 3) {
-        const delays = [1000, 3000, 9000];
+    async _callWithRetry(fn, maxAttempts = 4) {
+        const delays = [5000, 15000, 30000, 60000];
         let lastError;
 
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -327,7 +333,14 @@ class ZaiProvider {
 
                 if (!isRetryable || attempt === maxAttempts - 1) throw err;
 
-                await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+                // Use Retry-After header if available
+                const retryAfter = err.headers?.['retry-after'];
+                const delay = retryAfter
+                    ? Math.ceil(parseFloat(retryAfter) * 1000) + 2000
+                    : delays[attempt];
+
+                console.warn(`[ZaiProvider] 429/503 retry ${attempt + 1}/${maxAttempts}, waiting ${(delay / 1000).toFixed(0)}s`);
+                await new Promise(resolve => setTimeout(resolve, delay));
             }
         }
         throw lastError;

@@ -82,9 +82,9 @@ const FeaturePage = () => {
                 <div className="max-w-7xl mx-auto px-6 lg:px-12 flex justify-between items-center">
                     <Link to="/" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
                         <div className="h-9 w-9 rounded-xl overflow-hidden flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                            <img src="/logo-crystal-dark.png" alt="Kyber Logo" className="w-full h-full object-cover" />
+                            <img src="/igris-logo-dark.png" alt="Igris Logo" className="w-full h-full object-cover" />
                         </div>
-                        <span className="text-2xl font-bold tracking-tight text-white">Kyber Security</span>
+                        <span className="text-2xl font-bold tracking-tight text-white">Igris TPRM</span>
                     </Link>
                     <Link to="/register" className="text-sm font-medium bg-white text-black px-5 py-2.5 rounded-full hover:bg-gray-200 transition-transform hover:scale-105 active:scale-95">
                         Start Free Trial
@@ -113,11 +113,11 @@ const FeaturePage = () => {
                     <p>{feature.content}</p>
                     
                     <h3 className="text-2xl font-bold text-white mt-12 mb-6">Why this matters</h3>
-                    <p>In modern third-party risk management, traditional methods are no longer sufficient. By utilizing {feature.title.toLowerCase()}, organizations can drastically reduce manual overhead while increasing their overall security posture. This feature is deeply integrated into the Kyber Security platform, ensuring that data flows seamlessly from intake through continuous monitoring.</p>
+                    <p>In modern third-party risk management, traditional methods are no longer sufficient. By utilizing {feature.title.toLowerCase()}, organizations can drastically reduce manual overhead while increasing their overall security posture. This feature is deeply integrated into the Igris TPRM platform, ensuring that data flows seamlessly from intake through continuous monitoring.</p>
                     
                     <div className="mt-16 p-8 rounded-2xl border border-white/10 bg-[#121214]">
                         <h4 className="text-xl font-bold text-white mb-4">Ready to see it in action?</h4>
-                        <p className="mb-6">Book a personalized demo with our risk experts to see how Kyber Security can transform your TPRM program.</p>
+                        <p className="mb-6">Book a personalized demo with our risk experts to see how Igris TPRM can transform your TPRM program.</p>
                         <div className="flex gap-4">
                             <Link to="/register" className="bg-indigo-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-indigo-700 transition-colors">
                                 Start Trial

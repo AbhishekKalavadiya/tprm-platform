@@ -33,9 +33,9 @@ class ValidationEngineService {
         this.parser = new DocumentParserService();
         this.provider = null; // initialized lazily on first use
 
-        // Rate-limiting: default 15 RPM for z.ai (higher limits than Gemini free-tier)
-        this._rpmLimit = Number(process.env.LLM_VALIDATION_RPM_LIMIT) || 15;
-        this._minDelayMs = Math.ceil(60000 / this._rpmLimit); // e.g. 4000ms for 15 RPM
+        // Rate-limiting: default 3 RPM for z.ai free tier (20s between calls)
+        this._rpmLimit = Number(process.env.LLM_VALIDATION_RPM_LIMIT) || 3;
+        this._minDelayMs = Math.ceil(60000 / this._rpmLimit); // e.g. 20000ms for 3 RPM
         this._lastCallTime = 0;
         this._pass2Enabled = process.env.LLM_VALIDATION_PASS2_ENABLED !== 'false';
     }
@@ -300,16 +300,22 @@ class ValidationEngineService {
         job.progress.questionsDone = 0;
         await job.save();
 
+        // Clear old non-accepted suggestions so stale results don't persist on re-run
+        for (const resp of assessment.responses) {
+            if (resp.llmSuggestion && resp.llmSuggestion.status !== 'accepted') {
+                resp.llmSuggestion = null;
+            }
+        }
+        await assessment.save();
+
         // Get open risks for dedup lock
         const vendorId = assessment.vendorId._id || assessment.vendorId;
         const questionIds = assessment.responses.map(r => r.questionId);
         const openRisksMap = await findingPromotion.getOpenRisksByQuestion(vendorId, questionIds);
 
         // =====================================================================
-        // Group questions into batches by category for efficient LLM calls
+        // Process questions one-by-one (sequential with rate-limit delay)
         // =====================================================================
-
-        const MAX_BATCH_SIZE = Number(process.env.LLM_VALIDATION_BATCH_SIZE) || 4;
 
         // Filter eligible questions (skip accepted, open-risk)
         const eligible = [];
@@ -327,33 +333,20 @@ class ValidationEngineService {
         }
         await job.save();
 
-        // Group eligible questions by category
-        const categoryGroups = {};
-        for (const item of eligible) {
-            const cat = questionCategoryMap[item.resp.questionId] || 'General';
-            if (!categoryGroups[cat]) categoryGroups[cat] = [];
-            categoryGroups[cat].push(item);
-        }
+        console.log(`[ValidationEngine] ${eligible.length} questions to process (one-by-one, ${this._minDelayMs / 1000}s between calls)`);
 
-        // Build batches (max MAX_BATCH_SIZE per batch, same category)
-        const batches = [];
-        for (const [category, items] of Object.entries(categoryGroups)) {
-            for (let b = 0; b < items.length; b += MAX_BATCH_SIZE) {
-                batches.push({
-                    category,
-                    items: items.slice(b, b + MAX_BATCH_SIZE)
-                });
-            }
-        }
-
-        console.log(`[ValidationEngine] ${eligible.length} questions → ${batches.length} batches (max ${MAX_BATCH_SIZE}/batch)`);
-
-        // Process batches
         let aborted = false;
         let questionsProcessed = 0;
+        let consecutiveErrors = 0;
+        const MAX_CONSECUTIVE_ERRORS = 3;
 
-        for (const batch of batches) {
-            // Re-check assessment status periodically
+        for (const item of eligible) {
+            const resp = item.resp;
+            const questionText = questionTextMap[resp.questionId] || resp.questionId;
+            const answerText = typeof resp.answer === 'string' ? resp.answer : JSON.stringify(resp.answer || '');
+            const category = questionCategoryMap[resp.questionId] || 'General';
+
+            // Re-check assessment status every 5 questions
             if (questionsProcessed > 0 && questionsProcessed % 5 === 0) {
                 const freshAssessment = await this.Assessment.findById(assessment._id).select('status').lean();
                 if (!freshAssessment || !allowedStatuses.includes(freshAssessment.status)) {
@@ -364,308 +357,241 @@ class ValidationEngineService {
                 }
             }
 
-            // Budget cap check for the batch
-            const batchTokenEstimate = batch.items.reduce((sum, item) => {
-                const qText = questionTextMap[item.resp.questionId] || '';
-                const aText = typeof item.resp.answer === 'string' ? item.resp.answer : JSON.stringify(item.resp.answer || '');
-                return sum + countTokens(qText + aText);
-            }, 0) + (this.topKChunkTokens(chunks) || 3500);
-            const passMultiplier = this._pass2Enabled ? 1.5 : 1; // Batching reduces Pass 2 overhead
-            const estimatedBatchCost = projectCallCost({
-                estimatedInputTokens: batchTokenEstimate * passMultiplier,
-                estimatedOutputTokens: 500 * batch.items.length * passMultiplier,
+            // Budget cap check
+            const qTokenEstimate = countTokens(questionText + answerText) + (this.topKChunkTokens(chunks) || 3500);
+            const passMultiplier = this._pass2Enabled ? 2 : 1;
+            const estimatedQuestionCost = projectCallCost({
+                estimatedInputTokens: qTokenEstimate * passMultiplier,
+                estimatedOutputTokens: 500 * passMultiplier,
                 pricing
             });
-            if (job.cost.estimatedUsd + estimatedBatchCost > job.cost.budgetCapUsd) {
+            if (job.cost.estimatedUsd + estimatedQuestionCost > job.cost.budgetCapUsd) {
                 job.status = 'aborted_budget';
-                job.error = `Budget cap $${job.cost.budgetCapUsd} reached at batch (${questionsProcessed}/${eligible.length} questions done)`;
+                job.error = `Budget cap $${job.cost.budgetCapUsd} reached (${questionsProcessed}/${eligible.length} questions done)`;
                 aborted = true;
                 break;
             }
 
-            // Retrieve chunks once for the batch (combined query from all questions)
-            const combinedQuery = batch.items.map(item => {
-                const qText = questionTextMap[item.resp.questionId] || item.resp.questionId;
-                const aText = typeof item.resp.answer === 'string' ? item.resp.answer : JSON.stringify(item.resp.answer || '');
-                return qText + ' ' + aText;
-            }).join(' ');
-            const topChunks = retrieval.retrieveTopK(combinedQuery, { questionCategory: batch.category });
+            // Retrieve relevant chunks for this question
+            const topChunks = retrieval.retrieveTopK(questionText + ' ' + answerText, { questionCategory: category });
 
-            // No-match fallback — if no chunks found, mark all questions in batch as not_found
+            // No-match fallback
             if (topChunks.length === 0) {
-                for (const item of batch.items) {
-                    assessment.responses[item.index].llmSuggestion = {
-                        jobId: job._id,
-                        socStatus: 'not_found',
-                        findingType: 'none',
-                        severity: 'None',
-                        description: 'No relevant sections found in the SOC report for this question.',
-                        evidenceQuote: null, socSection: null, conflictDetail: null,
-                        status: 'pending', createdAt: new Date()
-                    };
-                    job.progress.questionsDone++;
-                    questionsProcessed++;
-                }
+                assessment.responses[item.index].llmSuggestion = {
+                    jobId: job._id,
+                    socStatus: 'not_found',
+                    findingType: 'none',
+                    severity: 'None',
+                    description: 'No relevant sections found in the SOC report for this question.',
+                    evidenceQuote: null, socSection: null, conflictDetail: null,
+                    status: 'pending', createdAt: new Date()
+                };
+                job.progress.questionsDone++;
+                questionsProcessed++;
                 await job.save();
                 continue;
             }
 
-            // Build batch questions array
-            const batchQuestions = batch.items.map(item => ({
-                id: item.resp.questionId,
-                text: questionTextMap[item.resp.questionId] || item.resp.questionId,
-                vendorAnswer: typeof item.resp.answer === 'string' ? item.resp.answer : JSON.stringify(item.resp.answer || '')
-            }));
-
-            // ---- LLM Call: Batch or Single ----
-            const useBatch = batch.items.length > 1 && typeof provider.analyzeBatch === 'function';
-
+            // ---- Pass 1: Analyze ----
+            let pass1Result;
             try {
-                let pass1Results = {}; // questionId → { finding, analysis, hallucinated, error }
-
-                if (useBatch) {
-                    // Batch call
-                    const batchResult = await this._rateLimitedCall(
-                        () => provider.analyzeBatch({
-                            questions: batchQuestions,
-                            chunks: topChunks,
-                            assessmentId: assessment._id.toString(),
-                            sanitizedText
-                        }),
-                        `Batch[${batch.category}] ${batchQuestions.map(q => q.id).join(',')}`
-                    );
-
-                    job.cost.inputTokens += batchResult.inputTokens || 0;
-                    job.cost.outputTokens += batchResult.outputTokens || 0;
-                    job.cost.estimatedUsd = estimateCost({
-                        inputTokens: job.cost.inputTokens,
-                        outputTokens: job.cost.outputTokens,
-                        pricing
-                    });
-
-                    if (batchResult.results) {
-                        pass1Results = batchResult.results;
-                        console.log(`[ValidationEngine] Batch[${batch.category}] → ${Object.keys(pass1Results).length}/${batchQuestions.length} results`);
-                    }
-
-                    if (batchResult.error) {
-                        console.warn(`[ValidationEngine] Batch[${batch.category}] error: ${batchResult.error}, falling back to individual calls`);
-                        pass1Results = {};
-                    }
-                }
-
-                // Process each question (individual call if not batched or missing from batch)
-                for (const item of batch.items) {
-                    const resp = item.resp;
-                    const questionText = questionTextMap[resp.questionId] || resp.questionId;
-                    const answerText = typeof resp.answer === 'string' ? resp.answer : JSON.stringify(resp.answer || '');
-
-                    let pass1Result = pass1Results[resp.questionId];
-
-                    // Fallback: individual call if batch didn't return this question
-                    if (!pass1Result) {
-                        try {
-                            pass1Result = await this._rateLimitedCall(
-                                () => provider.analyze({
-                                    question: questionText,
-                                    vendorAnswer: answerText,
-                                    chunks: topChunks,
-                                    assessmentId: assessment._id.toString(),
-                                    sanitizedText
-                                }),
-                                `Q ${resp.questionId} P1`
-                            );
-                            job.cost.inputTokens += pass1Result.inputTokens || 0;
-                            job.cost.outputTokens += pass1Result.outputTokens || 0;
-                            job.cost.estimatedUsd = estimateCost({
-                                inputTokens: job.cost.inputTokens,
-                                outputTokens: job.cost.outputTokens,
-                                pricing
-                            });
-                        } catch (err) {
-                            console.error(`[ValidationEngine] Individual call failed for Q ${resp.questionId}:`, err.message);
-                            pass1Result = { finding: null, analysis: null, inputTokens: 0, outputTokens: 0, error: 'call_failed' };
-                        }
-                    }
-
-                    console.log(`[ValidationEngine] Q ${resp.questionId} P1 → finding=${pass1Result.finding ? pass1Result.finding.findingType + '/' + pass1Result.finding.severity : 'null'}, hallucinated=${!!pass1Result.hallucinated}, error=${pass1Result.error || 'none'}`);
-
-                    const warnUsd = Number(process.env.LLM_VALIDATION_BUDGET_WARN_USD) || 0.50;
-                    if (job.cost.estimatedUsd >= warnUsd) {
-                        console.warn(`[ValidationEngine] Job ${job._id} cost warning: $${job.cost.estimatedUsd.toFixed(4)}`);
-                    }
-
-                    // ---- Pass 2: Verification (smart targeting) ----
-                    let finalAnalysis = pass1Result.analysis || {};
-                    let finalFinding = pass1Result.finding;
-                    let pass2Used = false;
-
-                    const pass1Status = (pass1Result.analysis || {}).socStatus;
-                    const pass1Confidence = (pass1Result.analysis || {}).confidence || 0;
-                    const needsVerification = pass1Status === 'found_conflicting'
-                        || pass1Status === 'not_found'
-                        || (pass1Status === 'found_consistent' && pass1Confidence < 0.85);
-
-                    const shouldRunPass2 = this._pass2Enabled
-                        && !pass1Result.error
-                        && pass1Result.analysis
-                        && typeof provider.verify === 'function'
-                        && needsVerification;
-
-                    if (!shouldRunPass2 && this._pass2Enabled && !pass1Result.error && pass1Result.analysis) {
-                        console.log(`[ValidationEngine] Q ${resp.questionId} P2 skipped (${pass1Status}, confidence=${pass1Confidence})`);
-                    }
-
-                    if (shouldRunPass2) {
-                        const pass2EstCost = projectCallCost({
-                            estimatedInputTokens: (pass1Result.inputTokens || 500) + 200,
-                            estimatedOutputTokens: 500,
-                            pricing
-                        });
-                        const canAffordPass2 = (job.cost.estimatedUsd + pass2EstCost) <= job.cost.budgetCapUsd;
-
-                        if (canAffordPass2) {
-                            try {
-                                const pass1ForVerification = {
-                                    soc_status: finalAnalysis.socStatus,
-                                    severity: finalFinding ? finalFinding.severity : 'None',
-                                    description: finalAnalysis.description,
-                                    evidence_quote: finalAnalysis.evidenceQuote,
-                                    soc_section: finalAnalysis.socSection,
-                                    conflict_detail: finalAnalysis.conflictDetail,
-                                    controls_mapped: finalAnalysis.controlsMapped,
-                                    confidence: finalAnalysis.confidence
-                                };
-
-                                const pass2Result = await this._rateLimitedCall(
-                                    () => provider.verify({
-                                        question: questionText,
-                                        vendorAnswer: answerText,
-                                        chunks: topChunks,
-                                        pass1Result: pass1ForVerification,
-                                        sanitizedText
-                                    }),
-                                    `Q ${resp.questionId} P2`
-                                );
-
-                                job.cost.inputTokens += pass2Result.inputTokens || 0;
-                                job.cost.outputTokens += pass2Result.outputTokens || 0;
-                                job.cost.estimatedUsd = estimateCost({
-                                    inputTokens: job.cost.inputTokens,
-                                    outputTokens: job.cost.outputTokens,
-                                    pricing
-                                });
-
-                                if (pass2Result.verification && !pass2Result.error) {
-                                    const v = pass2Result.verification;
-                                    finalAnalysis = {
-                                        socStatus: v.revised_soc_status || finalAnalysis.socStatus,
-                                        description: v.revised_description || finalAnalysis.description,
-                                        evidenceQuote: v.revised_evidence_quote !== undefined ? v.revised_evidence_quote : finalAnalysis.evidenceQuote,
-                                        socSection: v.revised_soc_section !== undefined ? v.revised_soc_section : finalAnalysis.socSection,
-                                        conflictDetail: v.revised_conflict_detail !== undefined ? v.revised_conflict_detail : finalAnalysis.conflictDetail,
-                                        controlsMapped: v.revised_controls_mapped || finalAnalysis.controlsMapped || [],
-                                        confidence: v.revised_confidence !== undefined ? v.revised_confidence : finalAnalysis.confidence
-                                    };
-
-                                    const revisedSeverity = v.revised_severity || 'None';
-                                    if (v.revised_soc_status === 'found_conflicting' && revisedSeverity !== 'None') {
-                                        finalFinding = {
-                                            findingType: v.revised_finding_type || 'contradiction',
-                                            severity: revisedSeverity,
-                                            description: finalAnalysis.description,
-                                            evidenceQuote: finalAnalysis.evidenceQuote,
-                                            conflictDetail: finalAnalysis.conflictDetail,
-                                            controlsMapped: finalAnalysis.controlsMapped,
-                                            confidence: finalAnalysis.confidence
-                                        };
-                                    } else {
-                                        finalFinding = null;
-                                    }
-
-                                    pass2Used = true;
-                                    console.log(`[ValidationEngine] Q ${resp.questionId} P2 → verified=${v.verified}, revised_status=${v.revised_soc_status}`);
-                                }
-
-                                if (pass2Result.hallucinated) {
-                                    job.suggestionsDropped++;
-                                    console.warn(`[ValidationEngine] Q ${resp.questionId} P2: revised quote hallucinated, using P1 result`);
-                                    finalAnalysis = pass1Result.analysis || {};
-                                    finalFinding = pass1Result.finding;
-                                    pass2Used = false;
-                                }
-                            } catch (pass2Err) {
-                                console.warn(`[ValidationEngine] Q ${resp.questionId} P2 failed, using P1: ${pass2Err.message}`);
-                            }
-                        }
-                    }
-
-                    // Handle Pass 1 hallucination (only if Pass 2 didn't override)
-                    if (pass1Result.hallucinated && !pass2Used) {
-                        job.suggestionsDropped++;
-                        console.warn(`[ValidationEngine] Q ${resp.questionId}: finding dropped (hallucinated quote)`);
-                    }
-
-                    if (finalFinding) {
-                        job.suggestionsCreated++;
-                        console.log(`[ValidationEngine] Q ${resp.questionId}: FINDING → ${finalFinding.findingType} / ${finalFinding.severity}`);
-                    }
-
-                    const socStatus = finalAnalysis.socStatus || 'not_found';
-                    console.log(`[ValidationEngine] Q ${resp.questionId}: socStatus=${socStatus}, pass2=${pass2Used}`);
-
-                    assessment.responses[item.index].llmSuggestion = {
-                        jobId: job._id,
-                        socStatus,
-                        description: finalAnalysis.description || (pass1Result.error === 'empty_response'
-                            ? 'Validation unavailable — please review manually.'
-                            : 'No relevant information found in the SOC report for this question.'),
-                        evidenceQuote: finalAnalysis.evidenceQuote || null,
-                        socSection: finalAnalysis.socSection || null,
-                        conflictDetail: finalAnalysis.conflictDetail || null,
-                        findingType: finalFinding ? finalFinding.findingType : 'none',
-                        severity: finalFinding ? finalFinding.severity : 'None',
-                        controlsMapped: finalAnalysis.controlsMapped || [],
-                        confidence: finalAnalysis.confidence || null,
-                        status: 'pending',
-                        createdAt: new Date()
-                    };
-
-                    job.progress.questionsDone++;
-                    questionsProcessed++;
-                } // end per-question in batch
-
+                pass1Result = await this._rateLimitedCall(
+                    () => provider.analyze({
+                        question: questionText,
+                        vendorAnswer: answerText,
+                        chunks: topChunks,
+                        assessmentId: assessment._id.toString(),
+                        sanitizedText
+                    }),
+                    `Q ${resp.questionId} P1`
+                );
+                job.cost.inputTokens += pass1Result.inputTokens || 0;
+                job.cost.outputTokens += pass1Result.outputTokens || 0;
+                job.cost.estimatedUsd = estimateCost({
+                    inputTokens: job.cost.inputTokens,
+                    outputTokens: job.cost.outputTokens,
+                    pricing
+                });
+                consecutiveErrors = 0; // Reset on success
             } catch (err) {
-                console.error(`[ValidationEngine] Batch[${batch.category}] LLM call failed:`, err.message);
+                console.error(`[ValidationEngine] Q ${resp.questionId} P1 failed:`, err.message);
+                consecutiveErrors++;
 
-                const msg = (err.message || '').toLowerCase();
-                if (msg.includes('429') || msg.includes('rate limit') || msg.includes('too many') || msg.includes('503') || msg.includes('unavailable') || msg.includes('timeout') || msg.includes('fetch failed')) {
+                // If too many consecutive errors, abort — the provider is likely down
+                if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
                     job.status = 'failed';
-                    job.error = `Validation stopped: zai provider is not working (${err.message}). Please wait or check your provider API limits.`;
+                    job.error = `Validation stopped after ${MAX_CONSECUTIVE_ERRORS} consecutive failures: ${err.message}`;
                     aborted = true;
                     break;
                 }
 
-                // Per-question error fallback for the batch
-                for (const item of batch.items) {
-                    if (!assessment.responses[item.index].llmSuggestion) {
-                        assessment.responses[item.index].llmSuggestion = {
-                            jobId: job._id,
-                            socStatus: 'not_found',
-                            findingType: 'none',
-                            severity: 'None',
-                            description: 'Validation unavailable — please review manually.',
-                            evidenceQuote: null, socSection: null, conflictDetail: null,
-                            status: 'pending', createdAt: new Date()
+                // Mark this question as unavailable and continue to next
+                assessment.responses[item.index].llmSuggestion = {
+                    jobId: job._id,
+                    socStatus: 'not_found',
+                    findingType: 'none',
+                    severity: 'None',
+                    description: 'Validation unavailable — please review manually.',
+                    evidenceQuote: null, socSection: null, conflictDetail: null,
+                    status: 'pending', createdAt: new Date()
+                };
+                job.progress.questionsDone++;
+                questionsProcessed++;
+                await job.save();
+
+                // Extra cooldown after error before trying next question
+                console.log(`[ValidationEngine] Cooling down 30s after error before next question...`);
+                await this._sleep(30000);
+                continue;
+            }
+
+            console.log(`[ValidationEngine] Q ${resp.questionId} P1 → finding=${pass1Result.finding ? pass1Result.finding.findingType + '/' + pass1Result.finding.severity : 'null'}, hallucinated=${!!pass1Result.hallucinated}, error=${pass1Result.error || 'none'}`);
+
+            const warnUsd = Number(process.env.LLM_VALIDATION_BUDGET_WARN_USD) || 0.50;
+            if (job.cost.estimatedUsd >= warnUsd) {
+                console.warn(`[ValidationEngine] Job ${job._id} cost warning: $${job.cost.estimatedUsd.toFixed(4)}`);
+            }
+
+            // ---- Pass 2: Verification (smart targeting) ----
+            let finalAnalysis = pass1Result.analysis || {};
+            let finalFinding = pass1Result.finding;
+            let pass2Used = false;
+
+            const pass1Status = (pass1Result.analysis || {}).socStatus;
+            const pass1Confidence = (pass1Result.analysis || {}).confidence || 0;
+            const needsVerification = pass1Status === 'found_conflicting'
+                || pass1Status === 'not_found'
+                || (pass1Status === 'found_consistent' && pass1Confidence < 0.85);
+
+            const shouldRunPass2 = this._pass2Enabled
+                && !pass1Result.error
+                && pass1Result.analysis
+                && typeof provider.verify === 'function'
+                && needsVerification;
+
+            if (!shouldRunPass2 && this._pass2Enabled && !pass1Result.error && pass1Result.analysis) {
+                console.log(`[ValidationEngine] Q ${resp.questionId} P2 skipped (${pass1Status}, confidence=${pass1Confidence})`);
+            }
+
+            if (shouldRunPass2) {
+                const pass2EstCost = projectCallCost({
+                    estimatedInputTokens: (pass1Result.inputTokens || 500) + 200,
+                    estimatedOutputTokens: 500,
+                    pricing
+                });
+                const canAffordPass2 = (job.cost.estimatedUsd + pass2EstCost) <= job.cost.budgetCapUsd;
+
+                if (canAffordPass2) {
+                    try {
+                        const pass1ForVerification = {
+                            soc_status: finalAnalysis.socStatus,
+                            severity: finalFinding ? finalFinding.severity : 'None',
+                            description: finalAnalysis.description,
+                            evidence_quote: finalAnalysis.evidenceQuote,
+                            soc_section: finalAnalysis.socSection,
+                            conflict_detail: finalAnalysis.conflictDetail,
+                            controls_mapped: finalAnalysis.controlsMapped,
+                            confidence: finalAnalysis.confidence
                         };
-                        job.progress.questionsDone++;
-                        questionsProcessed++;
+
+                        const pass2Result = await this._rateLimitedCall(
+                            () => provider.verify({
+                                question: questionText,
+                                vendorAnswer: answerText,
+                                chunks: topChunks,
+                                pass1Result: pass1ForVerification,
+                                sanitizedText
+                            }),
+                            `Q ${resp.questionId} P2`
+                        );
+
+                        job.cost.inputTokens += pass2Result.inputTokens || 0;
+                        job.cost.outputTokens += pass2Result.outputTokens || 0;
+                        job.cost.estimatedUsd = estimateCost({
+                            inputTokens: job.cost.inputTokens,
+                            outputTokens: job.cost.outputTokens,
+                            pricing
+                        });
+
+                        if (pass2Result.verification && !pass2Result.error) {
+                            const v = pass2Result.verification;
+                            finalAnalysis = {
+                                socStatus: v.revised_soc_status || finalAnalysis.socStatus,
+                                description: v.revised_description || finalAnalysis.description,
+                                evidenceQuote: v.revised_evidence_quote !== undefined ? v.revised_evidence_quote : finalAnalysis.evidenceQuote,
+                                socSection: v.revised_soc_section !== undefined ? v.revised_soc_section : finalAnalysis.socSection,
+                                conflictDetail: v.revised_conflict_detail !== undefined ? v.revised_conflict_detail : finalAnalysis.conflictDetail,
+                                controlsMapped: v.revised_controls_mapped || finalAnalysis.controlsMapped || [],
+                                confidence: v.revised_confidence !== undefined ? v.revised_confidence : finalAnalysis.confidence
+                            };
+
+                            const revisedSeverity = v.revised_severity || 'None';
+                            if (v.revised_soc_status === 'found_conflicting' && revisedSeverity !== 'None') {
+                                finalFinding = {
+                                    findingType: v.revised_finding_type || 'contradiction',
+                                    severity: revisedSeverity,
+                                    description: finalAnalysis.description,
+                                    evidenceQuote: finalAnalysis.evidenceQuote,
+                                    conflictDetail: finalAnalysis.conflictDetail,
+                                    controlsMapped: finalAnalysis.controlsMapped,
+                                    confidence: finalAnalysis.confidence
+                                };
+                            } else {
+                                finalFinding = null;
+                            }
+
+                            pass2Used = true;
+                            console.log(`[ValidationEngine] Q ${resp.questionId} P2 → verified=${v.verified}, revised_status=${v.revised_soc_status}`);
+                        }
+
+                        if (pass2Result.hallucinated) {
+                            job.suggestionsDropped++;
+                            console.warn(`[ValidationEngine] Q ${resp.questionId} P2: revised quote hallucinated, using P1 result`);
+                            finalAnalysis = pass1Result.analysis || {};
+                            finalFinding = pass1Result.finding;
+                            pass2Used = false;
+                        }
+                    } catch (pass2Err) {
+                        console.warn(`[ValidationEngine] Q ${resp.questionId} P2 failed, using P1: ${pass2Err.message}`);
                     }
                 }
             }
 
+            // Handle Pass 1 hallucination (only if Pass 2 didn't override)
+            if (pass1Result.hallucinated && !pass2Used) {
+                job.suggestionsDropped++;
+                console.warn(`[ValidationEngine] Q ${resp.questionId}: finding dropped (hallucinated quote)`);
+            }
+
+            if (finalFinding) {
+                job.suggestionsCreated++;
+                console.log(`[ValidationEngine] Q ${resp.questionId}: FINDING → ${finalFinding.findingType} / ${finalFinding.severity}`);
+            }
+
+            const socStatus = finalAnalysis.socStatus || 'not_found';
+            console.log(`[ValidationEngine] Q ${resp.questionId}: socStatus=${socStatus}, pass2=${pass2Used}`);
+
+            assessment.responses[item.index].llmSuggestion = {
+                jobId: job._id,
+                socStatus,
+                description: finalAnalysis.description || (pass1Result.error === 'empty_response'
+                    ? 'Validation unavailable — please review manually.'
+                    : 'No relevant information found in the SOC report for this question.'),
+                evidenceQuote: finalAnalysis.evidenceQuote || null,
+                socSection: finalAnalysis.socSection || null,
+                conflictDetail: finalAnalysis.conflictDetail || null,
+                findingType: finalFinding ? finalFinding.findingType : 'none',
+                severity: finalFinding ? finalFinding.severity : 'None',
+                controlsMapped: finalAnalysis.controlsMapped || [],
+                confidence: finalAnalysis.confidence || null,
+                status: 'pending',
+                createdAt: new Date()
+            };
+
+            job.progress.questionsDone++;
+            questionsProcessed++;
             await job.save();
-        } // end batch loop
+        } // end per-question loop
 
         // Save assessment with all suggestions
         await assessment.save();

@@ -25,7 +25,14 @@
       "Bash(ls jest.config.* package.json)",
       "Bash(node -e \"const p=require\\('fs'\\).readFileSync\\('/dev/stdin','utf8'\\); const j=JSON.parse\\(p\\); console.log\\('test script:', j.scripts?.test\\); console.log\\('jest config:', j.jest ? 'in package.json' : 'no'\\)\")",
       "Bash(node -e \"const j=require\\('./package.json'\\); console.log\\('test script:', j.scripts?.test\\)\")",
-      "Bash(ls -1 *.tsx)"
+      "Bash(ls -1 *.tsx)",
+      "Bash(node -e \"require\\('./backend/src/modules/shared/routes/search.routes'\\); console.log\\('search.routes OK'\\)\")",
+      "Bash(node -e \"require\\('./backend/src/modules/shared/routes/dashboard.routes'\\); console.log\\('dashboard.routes OK'\\)\")",
+      "Bash(node -e \"require\\('./backend/src/modules/admin/routes/admin.routes'\\); console.log\\('admin.routes OK'\\)\")",
+      "Bash(node -e \"require\\('./backend/src/security/middleware/CMFeatureGate'\\); console.log\\('CMFeatureGate OK'\\)\")",
+      "Bash(node -e \"require\\('./backend/src/modules/access_control/routes/auth.routes'\\); console.log\\('auth.routes OK'\\)\")",
+      "Bash(curl -s http://localhost:5002/api/health)",
+      "Bash(curl:*)"
     ]
   }
 }

@@ -122,10 +122,10 @@ export const ValidationRunButton: React.FC<ValidationRunButtonProps> = ({
             {/* Terminal status banner */}
             {isTerminal && job && (
                 <div className={`text-xs rounded-md p-2 flex items-center gap-2 ${
-                    job.status === 'completed' ? 'bg-green-50 text-green-700' :
-                    job.status === 'completed_partial' ? 'bg-yellow-50 text-yellow-700' :
-                    job.status === 'aborted_budget' ? 'bg-orange-50 text-orange-700' :
-                    'bg-red-50 text-red-700'
+                    job.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
+                    job.status === 'completed_partial' ? 'bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400' :
+                    job.status === 'aborted_budget' ? 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400' :
+                    'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400'
                 }`}>
                     {job.status === 'completed' ? <CheckCircle className="h-3.5 w-3.5" /> :
                      job.status === 'aborted_budget' ? <DollarSign className="h-3.5 w-3.5" /> :
