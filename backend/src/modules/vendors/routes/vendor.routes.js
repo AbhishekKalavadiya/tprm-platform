@@ -121,6 +121,28 @@ router.get('/contacts', RequirePermission('vendors_view'), async (req, res) => {
 });
 
 /**
+ * GET /api/vendors/bulk-import/template
+ * Download a CSV template for bulk vendor import.
+ */
+router.get('/bulk-import/template', RequirePermission('vendors_manage'), (req, res) => {
+    const headers = ['Name', 'Contact Name', 'Contact Email', 'Contact Phone', 'Website', 'Industry', 'Risk Tier', 'Description', 'Department', 'Services', 'Tags'];
+    const sampleRow1 = ['Acme Corp', 'John Doe', 'john@acme.com', '+1-555-0100', 'https://acme.com', 'SaaS', 'Medium', 'Cloud storage provider', 'IT', 'Cloud Storage, Backup', 'cloud, storage'];
+    const sampleRow2 = ['DataGuard Inc', 'Jane Smith', 'jane@dataguard.io', '+1-555-0200', 'https://dataguard.io', 'IT Services', 'High', 'Security monitoring and SIEM', 'Security', 'SIEM, Log Management', 'security, monitoring'];
+    const sampleRow3 = ['PayFlow Ltd', 'Mike Johnson', 'mike@payflow.com', '', 'https://payflow.com', 'Financial Services', 'Critical', 'Payment processing gateway', 'Finance', 'Payment Processing', 'payments, fintech'];
+
+    const csvContent = [
+        headers.join(','),
+        sampleRow1.map(c => `"${c}"`).join(','),
+        sampleRow2.map(c => `"${c}"`).join(','),
+        sampleRow3.map(c => `"${c}"`).join(','),
+    ].join('\n');
+
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename=vendor_import_template.csv');
+    res.send(csvContent);
+});
+
+/**
  * GET /api/vendors/:id
  */
 router.get('/:id', RequirePermission('vendors_view'), async (req, res) => {
@@ -146,6 +168,226 @@ router.get('/:id', RequirePermission('vendors_view'), async (req, res) => {
 
         res.status(200).json({ success: true, data: { vendor } });
     } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/vendors/bulk-import/preview
+ * Upload CSV/Excel file, parse and validate, return preview with per-row errors.
+ */
+const multer = require('multer');
+const XLSX = require('xlsx');
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } }); // 5MB max
+
+const VALID_INDUSTRIES = ['IT Services', 'Cloud Provider', 'SaaS', 'Consulting', 'Financial Services', 'Healthcare', 'Manufacturing', 'Marketing', 'Legal', 'HR Services', 'Other'];
+const VALID_RISK_TIERS = ['Critical', 'High', 'Medium', 'Low'];
+
+// Column name normalization map
+const COLUMN_MAP = {
+    'name': 'name', 'vendor name': 'name', 'vendor': 'name', 'company': 'name', 'company name': 'name',
+    'contact name': 'contactName', 'contactname': 'contactName', 'contact': 'contactName', 'poc': 'contactName', 'point of contact': 'contactName',
+    'contact email': 'contactEmail', 'contactemail': 'contactEmail', 'email': 'contactEmail',
+    'contact phone': 'contactPhone', 'contactphone': 'contactPhone', 'phone': 'contactPhone',
+    'website': 'website', 'url': 'website', 'site': 'website',
+    'industry': 'industry', 'sector': 'industry',
+    'risk tier': 'riskTier', 'risktier': 'riskTier', 'tier': 'riskTier', 'risk level': 'riskTier',
+    'description': 'description', 'notes': 'description',
+    'department': 'department', 'dept': 'department',
+    'services': 'servicesProvided', 'services provided': 'servicesProvided',
+    'tags': 'tags',
+};
+
+function normalizeColumnName(col) {
+    const key = String(col).trim().toLowerCase().replace(/[_\-]/g, ' ');
+    return COLUMN_MAP[key] || null;
+}
+
+function validateRow(row, index, existingNames) {
+    const errors = [];
+
+    if (!row.name || !String(row.name).trim()) errors.push('Name is required');
+    if (!row.contactName || !String(row.contactName).trim()) errors.push('Contact name is required');
+    if (!row.contactEmail || !String(row.contactEmail).trim()) {
+        errors.push('Contact email is required');
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(row.contactEmail).trim())) {
+        errors.push(`Invalid email: ${row.contactEmail}`);
+    }
+
+    if (row.industry && !VALID_INDUSTRIES.includes(row.industry)) {
+        errors.push(`Invalid industry "${row.industry}". Valid: ${VALID_INDUSTRIES.join(', ')}`);
+    }
+    if (row.riskTier && !VALID_RISK_TIERS.includes(row.riskTier)) {
+        errors.push(`Invalid risk tier "${row.riskTier}". Valid: ${VALID_RISK_TIERS.join(', ')}`);
+    }
+    if (row.website && row.website.trim() && !/^https?:\/\/.+/.test(row.website.trim())) {
+        // Auto-fix: prepend https://
+        row.website = 'https://' + row.website.trim();
+    }
+
+    // Check duplicate names within the file
+    const normalizedName = String(row.name || '').trim().toLowerCase();
+    if (normalizedName && existingNames.has(normalizedName)) {
+        errors.push(`Duplicate vendor name in file: "${row.name}"`);
+    }
+    if (normalizedName) existingNames.add(normalizedName);
+
+    return errors;
+}
+
+router.post('/bulk-import/preview', RequirePermission('vendors_manage'), upload.single('file'), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: 'No file uploaded. Use field name "file".' });
+        }
+
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        const sheetName = workbook.SheetNames[0];
+        if (!sheetName) {
+            return res.status(400).json({ success: false, message: 'File has no sheets.' });
+        }
+
+        const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+        if (rawRows.length === 0) {
+            return res.status(400).json({ success: false, message: 'File is empty — no data rows found.' });
+        }
+        if (rawRows.length > 500) {
+            return res.status(400).json({ success: false, message: `Too many rows (${rawRows.length}). Maximum is 500 vendors per import.` });
+        }
+
+        // Map columns
+        const originalColumns = Object.keys(rawRows[0]);
+        const columnMapping = {};
+        const unmappedColumns = [];
+        for (const col of originalColumns) {
+            const mapped = normalizeColumnName(col);
+            if (mapped) {
+                columnMapping[col] = mapped;
+            } else {
+                unmappedColumns.push(col);
+            }
+        }
+
+        // Check required columns exist
+        const mappedFields = new Set(Object.values(columnMapping));
+        const missingRequired = [];
+        if (!mappedFields.has('name')) missingRequired.push('name / vendor name');
+        if (!mappedFields.has('contactName')) missingRequired.push('contact name');
+        if (!mappedFields.has('contactEmail')) missingRequired.push('contact email / email');
+        if (missingRequired.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Missing required columns: ${missingRequired.join(', ')}`,
+                detectedColumns: originalColumns
+            });
+        }
+
+        // Check for existing vendor names in DB
+        const service = new VendorService(req.db);
+        const existingVendors = await service.Vendor.find({ isActive: true }).select('name').lean();
+        const existingDbNames = new Set(existingVendors.map(v => v.name.trim().toLowerCase()));
+
+        // Parse and validate each row
+        const existingFileNames = new Set();
+        const preview = rawRows.map((raw, i) => {
+            const row = {};
+            for (const [origCol, mappedCol] of Object.entries(columnMapping)) {
+                let val = raw[origCol];
+                if (typeof val === 'string') val = val.trim();
+                // Handle comma-separated list fields
+                if ((mappedCol === 'servicesProvided' || mappedCol === 'tags') && typeof val === 'string' && val) {
+                    val = val.split(',').map(s => s.trim()).filter(Boolean);
+                }
+                row[mappedCol] = val;
+            }
+
+            const errors = validateRow(row, i, existingFileNames);
+
+            // Check if vendor already exists in DB
+            const normalizedName = String(row.name || '').trim().toLowerCase();
+            if (normalizedName && existingDbNames.has(normalizedName)) {
+                errors.push(`Vendor "${row.name}" already exists`);
+            }
+
+            return {
+                rowNumber: i + 2, // +2 for header row + 0-index
+                data: row,
+                errors,
+                valid: errors.length === 0
+            };
+        });
+
+        const validCount = preview.filter(r => r.valid).length;
+        const errorCount = preview.filter(r => !r.valid).length;
+
+        res.json({
+            success: true,
+            data: {
+                totalRows: preview.length,
+                validRows: validCount,
+                errorRows: errorCount,
+                columnMapping,
+                unmappedColumns,
+                preview
+            }
+        });
+    } catch (error) {
+        console.error('[BulkImport] Preview error:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/vendors/bulk-import/confirm
+ * Create vendors from validated preview data.
+ */
+router.post('/bulk-import/confirm', RequirePermission('vendors_manage'), async (req, res) => {
+    try {
+        const { vendors } = req.body;
+        if (!Array.isArray(vendors) || vendors.length === 0) {
+            return res.status(400).json({ success: false, message: 'No vendors to import.' });
+        }
+        if (vendors.length > 500) {
+            return res.status(400).json({ success: false, message: 'Maximum 500 vendors per import.' });
+        }
+
+        const service = new VendorService(req.db);
+        const results = { created: 0, errors: [] };
+
+        for (let i = 0; i < vendors.length; i++) {
+            try {
+                const data = vendors[i];
+                // Ensure required fields
+                if (!data.name || !data.contactName || !data.contactEmail) {
+                    results.errors.push({ row: i + 1, name: data.name || 'Unknown', error: 'Missing required fields' });
+                    continue;
+                }
+                await service.create({
+                    name: data.name.trim(),
+                    contactName: data.contactName.trim(),
+                    contactEmail: data.contactEmail.trim().toLowerCase(),
+                    contactPhone: data.contactPhone || '',
+                    website: data.website || '',
+                    industry: VALID_INDUSTRIES.includes(data.industry) ? data.industry : 'Other',
+                    riskTier: VALID_RISK_TIERS.includes(data.riskTier) ? data.riskTier : undefined,
+                    description: data.description || '',
+                    department: data.department || '',
+                    servicesProvided: Array.isArray(data.servicesProvided) ? data.servicesProvided : [],
+                    tags: Array.isArray(data.tags) ? data.tags : [],
+                }, req.user._id);
+                results.created++;
+            } catch (err) {
+                results.errors.push({ row: i + 1, name: vendors[i].name || 'Unknown', error: err.message });
+            }
+        }
+
+        res.json({
+            success: true,
+            message: `Imported ${results.created} of ${vendors.length} vendors.`,
+            data: results
+        });
+    } catch (error) {
+        console.error('[BulkImport] Confirm error:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 });

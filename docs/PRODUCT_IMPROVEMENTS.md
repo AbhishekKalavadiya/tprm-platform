@@ -38,10 +38,10 @@
 
 ## Medium-Impact Improvements
 
-### 5. Bulk Operations ⏳
+### 5. Bulk Operations 🔄
 - Bulk send assessments to multiple vendors
 - Bulk approve/reject risks
-- Bulk vendor import from CSV/Excel
+- ~~Bulk vendor import from CSV/Excel~~ ✅ Done
 - Bulk reassessment scheduling
 
 ### 6. CM Connector Expansion ⏳

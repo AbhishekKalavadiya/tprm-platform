@@ -3,7 +3,8 @@ import PageHeader from '../components/PageHeader';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Edit2, Trash2, Search, Filter, Loader2, ArrowRight, ArrowDownAZ, ArrowUpZA, ArrowUpDown, FilterX, MoreVertical, RefreshCw, Download, Building2, ShieldAlert, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Filter, Loader2, ArrowRight, ArrowDownAZ, ArrowUpZA, ArrowUpDown, FilterX, MoreVertical, RefreshCw, Download, Upload, Building2, ShieldAlert, CheckCircle2, Clock } from 'lucide-react';
+import { BulkVendorImportDialog } from '../components/BulkVendorImportDialog';
 import FilterBuilder, { FilterCondition } from '../components/FilterBuilder';
 import ConfirmationModal from '../components/ConfirmationModal';
 import { Vendor, User } from '../types';
@@ -121,6 +122,7 @@ const Vendors: React.FC = () => {
     const [dataElementOptions, setDataElementOptions] = useState<Option[]>([]);
     const [contactSuggestions, setContactSuggestions] = useState<ComboboxOption[]>([]);
     const [modalConfig, setModalConfig] = useState<any>({});
+    const [bulkImportOpen, setBulkImportOpen] = useState(false);
     const [sortConfig, setSortConfig] = useState<{ key: string | null, direction: 'asc' | 'desc' | 'none' }>({ key: null, direction: 'none' });
 
     // Advanced filtering state
@@ -596,6 +598,9 @@ const Vendors: React.FC = () => {
                                 >
                                     <Download className="mr-2 h-4 w-4" />
                                     Export Portfolio
+                                </Button>
+                                <Button variant="outline" size="sm" onClick={() => setBulkImportOpen(true)}>
+                                    <Upload className="mr-2 h-4 w-4" /> Import CSV
                                 </Button>
                                 <Button onClick={handleAdd} className="shadow-sm" size="sm">
                                     <Plus className="mr-2 h-4 w-4" /> Add Vendor
@@ -1207,6 +1212,12 @@ const Vendors: React.FC = () => {
                 show={modalConfig.show}
                 onHide={handleModalClose}
                 {...modalConfig}
+            />
+
+            <BulkVendorImportDialog
+                open={bulkImportOpen}
+                onClose={() => setBulkImportOpen(false)}
+                onImportComplete={fetchVendors}
             />
         </div>
     );

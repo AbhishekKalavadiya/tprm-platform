@@ -99,6 +99,9 @@ class ZaiProvider {
             return { finding: null, inputTokens, outputTokens, error: 'json_parse_failed' };
         }
 
+        // Sanity check: if LLM says "not_found" but description/evidence clearly shows it found something, fix the status
+        parsed = this._fixInconsistentStatus(parsed);
+
         // Hallucination guard: verify evidence_quote exists in sanitized text
         if (parsed.evidence_quote && parsed.soc_status !== 'not_found') {
             if (!this._verifyQuote(parsed.evidence_quote, sanitizedText)) {
@@ -195,6 +198,9 @@ class ZaiProvider {
         for (const r of rawResults) {
             const qId = r.question_id;
             if (!qId) continue;
+
+            // Sanity check: fix inconsistent status
+            this._fixInconsistentStatus(r);
 
             // Hallucination guard
             if (r.evidence_quote && r.soc_status !== 'not_found') {
@@ -344,6 +350,58 @@ class ZaiProvider {
             }
         }
         throw lastError;
+    }
+
+    // =========================================================================
+    // Status consistency check
+    // =========================================================================
+
+    /**
+     * glm-4.7-flash (reasoning model) sometimes returns soc_status: "not_found"
+     * but writes a description that clearly describes found evidence. This method
+     * detects and fixes that inconsistency.
+     */
+    _fixInconsistentStatus(parsed) {
+        if (!parsed || parsed.soc_status !== 'not_found') return parsed;
+
+        const desc = (parsed.description || '').toLowerCase();
+        const hasEvidence = parsed.evidence_quote && parsed.evidence_quote.length > 15;
+        const hasSection = parsed.soc_section && parsed.soc_section.length > 2;
+
+        // Phrases that indicate the model actually found something
+        const foundIndicators = [
+            'confirms', 'confirmed', 'explicitly lists', 'explicitly states',
+            'describes', 'documents', 'specifies', 'indicates that',
+            'demonstrates', 'verifies', 'supports the vendor',
+            'the soc report states', 'the report states', 'the report describes',
+            'excerpt', 'control cc', 'section cc',
+            'this confirms', 'this supports', 'this verifies',
+            'evidence shows', 'evidence confirms', 'evidence supports'
+        ];
+
+        const descSuggestsFound = foundIndicators.some(phrase => desc.includes(phrase));
+
+        // Conflict indicators
+        const conflictIndicators = [
+            'contradicts', 'conflicts with', 'does not match',
+            'inconsistent with', 'vendor claimed', 'however the soc',
+            'discrepancy', 'mismatch'
+        ];
+        const descSuggestsConflict = conflictIndicators.some(phrase => desc.includes(phrase));
+
+        if (descSuggestsConflict && (hasEvidence || hasSection)) {
+            console.log(`[ZaiProvider] Status fix: not_found → found_conflicting (description indicates conflict)`);
+            parsed.soc_status = 'found_conflicting';
+            if (!parsed.severity || parsed.severity === 'None') parsed.severity = 'Medium';
+            if (!parsed.finding_type || parsed.finding_type === 'none') parsed.finding_type = 'contradiction';
+        } else if (descSuggestsFound && (hasEvidence || hasSection)) {
+            console.log(`[ZaiProvider] Status fix: not_found → found_consistent (description indicates evidence found)`);
+            parsed.soc_status = 'found_consistent';
+            parsed.severity = 'None';
+            parsed.finding_type = 'none';
+        }
+
+        return parsed;
     }
 
     // =========================================================================
