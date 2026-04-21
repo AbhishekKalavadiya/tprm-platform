@@ -8,6 +8,7 @@ import {
     FileText,
     ClipboardList,
     Activity,
+    BarChart3,
     Shield,
     ShieldAlert,
     ShieldCheck,
@@ -80,6 +81,12 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
             icon: <ShieldAlert size={20} />,
             label: 'Risk Register',
             requiredPermission: 'risks_view'
+        },
+        {
+            path: '/reports',
+            icon: <BarChart3 size={20} />,
+            label: 'Reports & Analytics',
+            requiredPermission: 'reports_view'
         },
         {
             path: '/users',

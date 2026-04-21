@@ -205,6 +205,7 @@ app.use('/api/upload', require('./src/modules/shared/routes/upload.routes'));
 app.use('/api/notifications', require('./src/modules/shared/routes/notification.routes'));
 app.use('/api/custom-attributes', require('./src/modules/shared/routes/attribute.routes'));
 app.use('/api/search', require('./src/modules/shared/routes/search.routes'));
+app.use('/api/reports', require('./src/modules/shared/routes/reports.routes'));
 
 // Workflow & Integration
 app.use('/api/automation', require('./src/modules/workflow/routes/automation.routes'));

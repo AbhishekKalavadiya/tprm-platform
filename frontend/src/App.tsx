@@ -42,6 +42,7 @@ import RiskDetail from './pages/RiskDetail';
 import RiskForm from './pages/RiskForm';
 import AdminSLAConfig from './pages/AdminSLAConfig';
 import RemediationTemplatesPage from './pages/RemediationTemplates';
+import Reports from './pages/Reports';
 import NotFound from './pages/NotFound';
 import Profile from './pages/Profile';
 
@@ -81,6 +82,8 @@ const App: React.FC = () => {
                         <Route path="/settings/automation" element={<AutomationRules />} />
                         <Route path="/attribute-manager" element={<AttributeManager />} />
                         <Route path="/audit-logs" element={<AuditLogs />} />
+
+                        <Route path="/reports" element={<Reports />} />
 
                         {/* Risk Management Routes */}
                         <Route path="/risks" element={<RiskRegister />} />

@@ -32,7 +32,9 @@
       "Bash(node -e \"require\\('./backend/src/security/middleware/CMFeatureGate'\\); console.log\\('CMFeatureGate OK'\\)\")",
       "Bash(node -e \"require\\('./backend/src/modules/access_control/routes/auth.routes'\\); console.log\\('auth.routes OK'\\)\")",
       "Bash(curl -s http://localhost:5002/api/health)",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(npm run:*)",
+      "Bash(npm start:*)"
     ]
   }
 }
