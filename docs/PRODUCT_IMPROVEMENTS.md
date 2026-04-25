@@ -51,10 +51,11 @@
 - VirusTotal — malware/phishing domain checking
 - WHOIS changes — domain ownership monitoring
 
-### 7. Workflow Improvements ⏳
+### 7. Workflow Improvements 🔄
 - Risk exception workflow — formal process for accepting risks with expiry dates
 - Delegation — let users delegate review/approval during absence
 - Comment @mentions — tag users in risk/assessment comments
+- ~~Kanban board view — vendor pipeline workflow~~ ✅ Done
 - Kanban board view — for risk remediation tracking
 
 ### 8. API & Integration ⏳

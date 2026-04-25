@@ -209,6 +209,7 @@ app.use('/api/reports', require('./src/modules/shared/routes/reports.routes'));
 
 // Workflow & Integration
 app.use('/api/automation', require('./src/modules/workflow/routes/automation.routes'));
+app.use('/api/workflow-config', require('./src/modules/workflow/routes/workflowConfig.routes'));
 app.use('/api/cm-connectors', require('./src/modules/integration/routes/connector.routes'));
 app.use('/api/assessment-messages', require('./src/modules/assessments/routes/message.routes'));
 

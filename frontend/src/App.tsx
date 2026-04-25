@@ -43,6 +43,7 @@ import RiskForm from './pages/RiskForm';
 import AdminSLAConfig from './pages/AdminSLAConfig';
 import RemediationTemplatesPage from './pages/RemediationTemplates';
 import Reports from './pages/Reports';
+import VendorWorkflow from './pages/VendorWorkflow';
 import NotFound from './pages/NotFound';
 import Profile from './pages/Profile';
 
@@ -65,6 +66,7 @@ const App: React.FC = () => {
 
                         <Route path="/vendors" element={<Vendors />} />
                         <Route path="/vendors/active" element={<ActiveVendors />} />
+                        <Route path="/vendors/workflow" element={<VendorWorkflow />} />
                         <Route path="/vendors/:id" element={<VendorDetail />} />
 
                         <Route path="/assessments" element={<Assessments />} />

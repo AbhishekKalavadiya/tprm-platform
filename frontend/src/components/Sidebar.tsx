@@ -9,6 +9,7 @@ import {
     ClipboardList,
     Activity,
     BarChart3,
+    Columns3,
     Shield,
     ShieldAlert,
     ShieldCheck,
@@ -62,6 +63,12 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
             path: '/vendors/active',
             icon: <ShieldCheck size={20} />,
             label: 'Active Vendors',
+            requiredPermission: 'vendors_view'
+        },
+        {
+            path: '/vendors/workflow',
+            icon: <Columns3 size={20} />,
+            label: 'Vendor Workflow',
             requiredPermission: 'vendors_view'
         },
         {

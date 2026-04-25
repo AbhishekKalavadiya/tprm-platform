@@ -107,6 +107,174 @@ router.get('/active', RequirePermission('vendors_view'), async (req, res) => {
 });
 
 /**
+ * GET /api/vendors/pipeline
+ * Kanban pipeline: vendors grouped by computed lifecycle stage.
+ * Derives stage from vendor status + assessments + open risks + reassessment dates.
+ */
+router.get('/pipeline', RequirePermission('vendors_view'), async (req, res) => {
+    try {
+        const VendorFactory = require('../models/Vendor');
+        const Vendor = VendorFactory(req.db);
+
+        const vendors = await Vendor.find({ isActive: true })
+            .select('name status vendor_status riskTier updatedAt createdAt contactName next_reassessment_date reassessmentDate')
+            .sort({ updatedAt: -1 })
+            .lean();
+
+        const vendorIds = vendors.map(v => v._id);
+
+        // Load assessments and risks in parallel
+        let assessments = [], risks = [];
+        try {
+            const AssessmentFactory = require('../../assessments/models/Assessment');
+            const Assessment = AssessmentFactory(req.db);
+            assessments = await Assessment.find({ vendorId: { $in: vendorIds } })
+                .select('vendorId status assessmentType completedDate')
+                .lean();
+        } catch {}
+
+        try {
+            const RiskFactory = require('../../risks/models/Risk');
+            const Risk = RiskFactory(req.db);
+            risks = await Risk.find({ vendorId: { $in: vendorIds }, currentStatus: { $nin: ['Closed', 'Resolved'] } })
+                .select('vendorId currentStatus')
+                .lean();
+        } catch {}
+
+        // Build lookup maps
+        const assessmentsByVendor = {};
+        for (const a of assessments) {
+            const vid = String(a.vendorId);
+            if (!assessmentsByVendor[vid]) assessmentsByVendor[vid] = [];
+            assessmentsByVendor[vid].push(a);
+        }
+        const openRisksByVendor = {};
+        for (const r of risks) {
+            const vid = String(r.vendorId);
+            openRisksByVendor[vid] = (openRisksByVendor[vid] || 0) + 1;
+        }
+
+        const now = new Date();
+        const REASSESSMENT_WINDOW_DAYS = 10;
+
+        // Compute effective pipeline stage for each vendor
+        function computeStage(vendor) {
+            const vid = String(vendor._id);
+            const s = vendor.status;
+            const vs = vendor.vendor_status;
+            const vAssessments = assessmentsByVendor[vid] || [];
+            const openRiskCount = openRisksByVendor[vid] || 0;
+
+            // Explicitly Rejected / On Hold / Offboarded
+            if (['Rejected', 'On Hold', 'Offboarded'].includes(s) ||
+                ['Rejected', 'Offboarded'].includes(vs)) {
+                return 'Other';
+            }
+
+            // Check assessment states
+            const hasCompletedAssessment = vAssessments.some(a =>
+                ['Completed', 'Approved', 'Closed'].includes(a.status)
+            );
+            const hasInProgressAssessment = vAssessments.some(a =>
+                ['In Progress', 'Sent'].includes(a.status)
+            );
+            const hasUnderReviewAssessment = vAssessments.some(a =>
+                ['Submitted', 'Under Review'].includes(a.status)
+            );
+            const hasInherentAssessment = vAssessments.some(a =>
+                a.assessmentType === 'Inherent' || a.assessmentType === 'inherent'
+            );
+            const hasInherentComplete = vAssessments.some(a =>
+                (a.assessmentType === 'Inherent' || a.assessmentType === 'inherent') &&
+                ['Completed', 'Approved', 'Closed'].includes(a.status)
+            );
+
+            // Check if reassessment is due/overdue (within 30 days or past)
+            const reassessDate = vendor.next_reassessment_date || vendor.reassessmentDate;
+            if (reassessDate) {
+                const rd = new Date(reassessDate);
+                const daysUntil = (rd - now) / (1000 * 60 * 60 * 24);
+                if (daysUntil <= REASSESSMENT_WINDOW_DAYS) {
+                    return 'Reassessment';
+                }
+            }
+
+            // Has open risks → Risk Management
+            if (openRiskCount > 0) return 'Risk Management';
+
+            // Under review assessment
+            if (hasUnderReviewAssessment) return 'Under Review';
+
+            // Vendor assessment in progress (inherent done, vendor questionnaire active)
+            if (hasInProgressAssessment && hasInherentComplete) return 'Vendor In-Progress';
+
+            // Has inherent assessment but not yet completed
+            if (hasInherentAssessment && !hasInherentComplete) return 'Inherent Assessment';
+
+            // Live: vendor has finished the full cycle (completed or approved-active)
+            if (vs === 'Approved - Active') return 'Live';
+            if (s === 'Completed') return 'Live';
+            if (hasCompletedAssessment && !hasInProgressAssessment && !hasUnderReviewAssessment) {
+                return 'Live';
+            }
+
+            // Inherent complete, no vendor assessment yet → waiting for vendor questionnaire
+            if (hasInherentComplete && !hasInProgressAssessment) return 'Vendor In-Progress';
+
+            // Onboarding by default (no assessments or just created)
+            return 'Onboarding';
+        }
+
+        const stages = [
+            'Onboarding',
+            'Inherent Assessment',
+            'Vendor In-Progress',
+            'Under Review',
+            'Risk Management',
+            'Reassessment',
+            'Live'
+        ];
+
+        const buckets = {};
+        for (const stage of stages) buckets[stage] = [];
+
+        const otherVendors = [];
+        const debug = [];
+
+        for (const vendor of vendors) {
+            const effectiveStage = computeStage(vendor);
+            debug.push({ name: vendor.name, status: vendor.status, vendor_status: vendor.vendor_status, computedStage: effectiveStage });
+            if (effectiveStage === 'Other') {
+                otherVendors.push(vendor);
+            } else if (buckets[effectiveStage]) {
+                buckets[effectiveStage].push(vendor);
+            } else {
+                buckets['Onboarding'].push(vendor);
+            }
+        }
+
+        const pipeline = stages.map(stage => ({
+            stage,
+            count: buckets[stage].length,
+            vendors: buckets[stage].slice(0, 50)
+        }));
+
+        if (otherVendors.length > 0) {
+            pipeline.push({
+                stage: 'Other',
+                count: otherVendors.length,
+                vendors: otherVendors.slice(0, 50)
+            });
+        }
+
+        console.log('[Pipeline Debug]', JSON.stringify(debug, null, 2));
+        res.json({ success: true, data: pipeline });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
  * GET /api/vendors/contacts
  * Get unique contact names and emails from all vendors for suggestions.
  */
