@@ -65,19 +65,23 @@ const Register: React.FC = () => {
     };
 
     return (
-        <div className="flex items-center justify-center min-h-screen bg-muted/40 p-4">
-            <Card className="w-full max-w-md shadow-lg border-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="min-h-screen flex items-center justify-center bg-[#060e0b] p-4 relative overflow-hidden">
+            {/* Background Pattern */}
+            <div className="absolute inset-0 z-0 opacity-30 pointer-events-none">
+                <div className="absolute top-[30%] -right-[10%] w-[70%] h-[70%] rounded-full bg-[#5cf2c2]/10 blur-[120px]" />
+                <div className="absolute -bottom-[20%] -left-[10%] w-[50%] h-[60%] rounded-full bg-[#5cf2c2]/5 blur-[100px]" />
+            </div>
+
+            <Card className="w-full max-w-lg z-10 shadow-2xl bg-[#0f1f19] text-slate-100 p-2" style={{ borderColor: '#1e332a', borderWidth: '1px' }}>
                 <CardHeader className="space-y-1 text-center pb-2">
                     <div className="flex justify-center mb-4">
-                        <div className="rounded-full bg-primary/10 p-3">
-                            <Shield className="h-6 w-6 text-primary" />
-                        </div>
+                        <img src="/igris-logo-dark.png" alt="Igris TPRM" className="h-10 w-auto object-contain" />
                     </div>
                     <CardTitle className="tracking-tight">
-                        <TypographyH2 className="border-none pb-0 text-2xl">Create an account</TypographyH2>
+                        <TypographyH2 className="border-none pb-0 text-3xl text-slate-100">Create an account</TypographyH2>
                     </CardTitle>
                     <CardDescription>
-                        <TypographyMuted>Enter your information to get started with TPRM Platform</TypographyMuted>
+                        <TypographyMuted className="text-[#8f9d98] text-base">Enter your information to get started with TPRM Platform</TypographyMuted>
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -90,14 +94,15 @@ const Register: React.FC = () => {
                     <form onSubmit={handleSubmit}>
                         <VStack gap={4}>
                             <VStack gap={2}>
-                                <Label htmlFor="name">Full Name</Label>
+                                <Label htmlFor="name" className="text-slate-300">Full Name</Label>
                                 <div className="relative">
-                                    <User className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <User className="absolute left-3 top-2.5 h-4 w-4 text-[#8f9d98]" />
                                     <Input
                                         id="name"
                                         name="name"
                                         placeholder="John Doe"
-                                        className="pl-10"
+                                        className="pl-10 h-12 text-base bg-[#060e0b] text-slate-100 placeholder:text-[#8f9d98]"
+                                        style={{ borderColor: '#1e332a' }}
                                         value={formData.name}
                                         onChange={handleChange}
                                         required
@@ -106,14 +111,15 @@ const Register: React.FC = () => {
                             </VStack>
 
                             <VStack gap={2}>
-                                <Label htmlFor="companyName">Company Name</Label>
+                                <Label htmlFor="companyName" className="text-slate-300">Company Name</Label>
                                 <div className="relative">
-                                    <Briefcase className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Briefcase className="absolute left-3 top-2.5 h-4 w-4 text-[#8f9d98]" />
                                     <Input
                                         id="companyName"
                                         name="companyName"
                                         placeholder="Acme Inc."
-                                        className="pl-10"
+                                        className="pl-10 h-12 text-base bg-[#060e0b] text-slate-100 placeholder:text-[#8f9d98]"
+                                        style={{ borderColor: '#1e332a' }}
                                         value={formData.companyName}
                                         onChange={handleChange}
                                         required
@@ -122,15 +128,16 @@ const Register: React.FC = () => {
                             </VStack>
 
                             <VStack gap={2}>
-                                <Label htmlFor="email">Email Address</Label>
+                                <Label htmlFor="email" className="text-slate-300">Email Address</Label>
                                 <div className="relative">
-                                    <Mail className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Mail className="absolute left-3 top-2.5 h-4 w-4 text-[#8f9d98]" />
                                     <Input
                                         id="email"
                                         name="email"
                                         type="email"
                                         placeholder="name@company.com"
-                                        className="pl-10"
+                                        className="pl-10 h-12 text-base bg-[#060e0b] text-slate-100 placeholder:text-[#8f9d98]"
+                                        style={{ borderColor: '#1e332a' }}
                                         value={formData.email}
                                         onChange={handleChange}
                                         required
@@ -139,15 +146,16 @@ const Register: React.FC = () => {
                             </VStack>
 
                             <VStack gap={2}>
-                                <Label htmlFor="password">Password</Label>
+                                <Label htmlFor="password" className="text-slate-300">Password</Label>
                                 <div className="relative">
-                                    <Lock className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-[#8f9d98]" />
                                     <Input
                                         id="password"
                                         name="password"
                                         type="password"
                                         placeholder="••••••••"
-                                        className="pl-10"
+                                        className="pl-10 h-12 text-base bg-[#060e0b] text-slate-100 placeholder:text-[#8f9d98]"
+                                        style={{ borderColor: '#1e332a' }}
                                         value={formData.password}
                                         onChange={handleChange}
                                         minLength={6}
@@ -157,15 +165,16 @@ const Register: React.FC = () => {
                             </VStack>
 
                             <VStack gap={2}>
-                                <Label htmlFor="confirmPassword">Confirm Password</Label>
+                                <Label htmlFor="confirmPassword" className="text-slate-300">Confirm Password</Label>
                                 <div className="relative">
-                                    <Lock className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-[#8f9d98]" />
                                     <Input
                                         id="confirmPassword"
                                         name="confirmPassword"
                                         type="password"
                                         placeholder="••••••••"
-                                        className="pl-10"
+                                        className="pl-10 h-12 text-base bg-[#060e0b] text-slate-100 placeholder:text-[#8f9d98]"
+                                        style={{ borderColor: '#1e332a' }}
                                         value={formData.confirmPassword}
                                         onChange={handleChange}
                                         required
@@ -173,10 +182,10 @@ const Register: React.FC = () => {
                                 </div>
                             </VStack>
 
-                            <Button type="submit" className="w-full" disabled={loading}>
+                            <Button type="submit" className="w-full h-12 text-lg bg-[#5cf2c2] text-[#042018] hover:bg-[#4adea9] font-semibold" disabled={loading}>
                                 {loading ? (
                                     <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating account...
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#042018]" /> Creating account...
                                     </>
                                 ) : (
                                     'Create Account'
@@ -186,9 +195,9 @@ const Register: React.FC = () => {
                     </form>
 
                     <div className="mt-6 text-center text-sm">
-                        <TypographyMuted>
+                        <TypographyMuted className="text-[#8f9d98]">
                             Already have an account?{' '}
-                            <Link to="/login" className="text-primary hover:underline font-medium">
+                            <Link to="/login" className="text-[#5cf2c2] hover:underline font-medium">
                                 Sign in
                             </Link>
                         </TypographyMuted>
