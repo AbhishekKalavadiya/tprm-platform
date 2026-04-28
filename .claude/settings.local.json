@@ -34,7 +34,8 @@
       "Bash(curl -s http://localhost:5002/api/health)",
       "Bash(curl:*)",
       "Bash(npm run:*)",
-      "Bash(npm start:*)"
+      "Bash(npm start:*)",
+      "Bash(xargs wc:*)"
     ]
   }
 }

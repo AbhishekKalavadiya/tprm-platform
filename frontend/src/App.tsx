@@ -44,6 +44,11 @@ import AdminSLAConfig from './pages/AdminSLAConfig';
 import RemediationTemplatesPage from './pages/RemediationTemplates';
 import Reports from './pages/Reports';
 import VendorWorkflow from './pages/VendorWorkflow';
+import {
+    VendorManagementPage, AssessmentsPage, RiskScoringPage,
+    ContinuousMonitoringPage, AIValidationPage, WorkflowAutomationPage,
+    SolutionPage,
+} from './pages/SolutionPages';
 import NotFound from './pages/NotFound';
 import Profile from './pages/Profile';
 
@@ -55,6 +60,21 @@ const App: React.FC = () => {
                     {/* Public Routes */}
                     <Route path="/" element={<Landing />} />
                     <Route path="/features/:featureId" element={<FeaturePage />} />
+
+                    {/* Solution Pages (public marketing) */}
+                    <Route path="/solutions/vendor-management" element={<VendorManagementPage />} />
+                    <Route path="/solutions/assessments" element={<AssessmentsPage />} />
+                    <Route path="/solutions/risk-scoring" element={<RiskScoringPage />} />
+                    <Route path="/solutions/continuous-monitoring" element={<ContinuousMonitoringPage />} />
+                    <Route path="/solutions/ai-validation" element={<AIValidationPage />} />
+                    <Route path="/solutions/workflow-automation" element={<WorkflowAutomationPage />} />
+                    <Route path="/solutions/for-cisos" element={<SolutionPage slug="ciso" />} />
+                    <Route path="/solutions/for-grc-teams" element={<SolutionPage slug="grc" />} />
+                    <Route path="/solutions/for-procurement" element={<SolutionPage slug="procure" />} />
+                    <Route path="/solutions/financial-services" element={<SolutionPage slug="fintech" />} />
+                    <Route path="/solutions/healthcare" element={<SolutionPage slug="health" />} />
+                    <Route path="/solutions/saas-technology" element={<SolutionPage slug="saas" />} />
+
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
                     <Route path="/setup-account" element={<SetupAccount />} />
