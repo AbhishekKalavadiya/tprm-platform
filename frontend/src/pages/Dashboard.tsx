@@ -379,11 +379,11 @@ const Dashboard: React.FC = () => {
                                                     datasets: [{
                                                         data: data?.vendors?.byRisk?.map((i: any) => i.count) || [],
                                                         backgroundColor: [
-                                                            '#ef4444', // Critical
-                                                            '#f97316', // High
-                                                            '#3b82f6', // Medium (Blue)
-                                                            '#10b981', // Low
-                                                            '#94a3b8'  // Default/Unrated
+                                                            '#DC2626', // Critical (Red)
+                                                            '#F97316', // High (Orange)
+                                                            '#FCD34D', // Medium (Yellow)
+                                                            '#5CF2C2', // Low (Teal)
+                                                            '#1A2B24'  // Default/Unrated
                                                         ],
                                                         borderWidth: 0
                                                     }]
@@ -409,7 +409,7 @@ const Dashboard: React.FC = () => {
                                                     datasets: [{
                                                         label: 'Count',
                                                         data: data?.assessments?.byStatus?.map((i: any) => i.count) || [],
-                                                        backgroundColor: '#6366f1',
+                                                        backgroundColor: '#5CF2C2',
                                                         borderRadius: 4
                                                     }]
                                                 }}
@@ -438,7 +438,7 @@ const Dashboard: React.FC = () => {
                                                     datasets: [{
                                                         label: 'Active Assessments',
                                                         data: data?.assessments?.workload?.map((i: any) => i.count) || [],
-                                                        backgroundColor: '#3b82f6',
+                                                        backgroundColor: '#5CF2C2',
                                                         borderRadius: 4
                                                     }]
                                                 }}
@@ -493,8 +493,8 @@ const Dashboard: React.FC = () => {
                                                     datasets: [{
                                                         data: data?.vendors?.byIndustry?.map((i: any) => i.count) || [],
                                                         backgroundColor: [
-                                                            '#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#f97316',
-                                                            '#eab308', '#84cc16', '#10b981', '#06b6d4', '#3b82f6'
+                                                            '#5CF2C2', '#34D399', '#10B981', '#059669', '#047857',
+                                                            '#FCD34D', '#FBBF24', '#F59E0B', '#D97706', '#B45309'
                                                         ],
                                                         borderWidth: 0
                                                     }]
@@ -519,7 +519,7 @@ const Dashboard: React.FC = () => {
                                                     datasets: [{
                                                         label: 'Managed Vendors',
                                                         data: data?.vendors?.byOwner?.map((i: any) => i.count) || [],
-                                                        backgroundColor: '#10b981',
+                                                        backgroundColor: '#5CF2C2',
                                                         borderRadius: 4
                                                     }]
                                                 }}
@@ -580,12 +580,12 @@ const Dashboard: React.FC = () => {
                                                     datasets: [{
                                                         data: data?.vendors?.byStatus?.map((i: any) => i.count) || [],
                                                         backgroundColor: [
-                                                            '#f59e0b', // Pending Onboarding – amber
-                                                            '#3b82f6', // In Assessment – blue
-                                                            '#8b5cf6', // Pending Approval – purple
-                                                            '#10b981', // Approved - Active – emerald
-                                                            '#ef4444', // Rejected – red
-                                                            '#6b7280'  // Offboarded – gray
+                                                            '#FCD34D', // Pending Onboarding – amber/yellow
+                                                            '#34D399', // In Assessment – light teal
+                                                            '#5CF2C2', // Pending Approval – brand teal
+                                                            '#059669', // Approved - Active – deep green
+                                                            '#DC2626', // Rejected – red
+                                                            '#1A2B24'  // Offboarded – gray/dark
                                                         ],
                                                         borderWidth: 0
                                                     }]
@@ -714,12 +714,12 @@ const Dashboard: React.FC = () => {
                                                                 backgroundColor: (context: any) => {
                                                                     const colors: Record<string, string> = {
                                                                         'Critical': '#DC2626',
-                                                                        'High': '#EA580C',
-                                                                        'Medium': '#D97706',
-                                                                        'Low': '#16A34A'
+                                                                        'High': '#F97316',
+                                                                        'Medium': '#FCD34D',
+                                                                        'Low': '#5CF2C2'
                                                                     };
                                                                     const label = data.risks.byPriority?.[context.dataIndex]?._id;
-                                                                    return colors[label] || '#6366f1';
+                                                                    return colors[label] || '#5CF2C2';
                                                                 },
                                                                 borderRadius: 4
                                                             }]

@@ -70,9 +70,9 @@ const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
 
     // Custom styling for Low/Success if needed, or mapping to available variants
     let className = "";
-    if (tier === 'Low') className = "bg-green-100 text-green-800 hover:bg-green-200 border-green-200";
-    if (tier === 'High') className = "bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200";
-    if (tier === 'Unassigned') className = "bg-slate-100 text-slate-500 hover:bg-slate-200 border-slate-200";
+    if (tier === 'Low') className = "bg-green-100 text-green-800 hover:bg-green-200 border-green-200 dark:bg-[#5CF2C2]/10 dark:text-[#5CF2C2] dark:border-[#5CF2C2]/30 dark:hover:bg-[#5CF2C2]/20";
+    if (tier === 'High') className = "bg-orange-100 text-orange-800 hover:bg-orange-200 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800";
+    if (tier === 'Unassigned') className = "bg-slate-100 text-slate-500 hover:bg-slate-200 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700";
 
     return <Badge variant={variants[tier] || 'secondary'} className={className}>{tier || 'Unassessed'}</Badge>;
 };
@@ -696,29 +696,29 @@ const Vendors: React.FC = () => {
                                         label: 'Total Vendors',
                                         value: vendors.length,
                                         icon: Building2,
-                                        color: 'text-slate-600',
-                                        bg: 'bg-slate-50 border-slate-200'
+                                        color: 'text-slate-600 dark:text-slate-300',
+                                        bg: 'bg-slate-50 dark:bg-card border-slate-200 dark:border-border'
                                     },
                                     {
                                         label: 'Active',
                                         value: vendors.filter(v => (v as any).vendor_status === 'Approved - Active' || v.status === 'Active').length,
                                         icon: CheckCircle2,
-                                        color: 'text-green-600',
-                                        bg: 'bg-green-50/50 border-green-200'
+                                        color: 'text-green-600 dark:text-[#5CF2C2]',
+                                        bg: 'bg-green-50/50 dark:bg-[#5CF2C2]/10 border-green-200 dark:border-[#5CF2C2]/30'
                                     },
                                     {
                                         label: 'In Assessment',
                                         value: vendors.filter(v => ['Inherent Assessment', 'Vendor In-Progress', 'Under Review', 'In Assessment'].includes((v as any).vendor_status || v.status)).length,
                                         icon: Clock,
-                                        color: 'text-blue-600',
-                                        bg: 'bg-blue-50/50 border-blue-200'
+                                        color: 'text-blue-600 dark:text-blue-400',
+                                        bg: 'bg-blue-50/50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800/50'
                                     },
                                     {
                                         label: 'High/Critical Risk',
                                         value: vendors.filter(v => ['Critical', 'High'].includes((v as any).inherentRiskTier)).length,
                                         icon: ShieldAlert,
-                                        color: 'text-red-600',
-                                        bg: 'bg-red-50/50 border-red-200'
+                                        color: 'text-red-600 dark:text-red-400',
+                                        bg: 'bg-red-50/50 dark:bg-red-900/20 border-red-200 dark:border-red-800/50'
                                     }
                                 ].map(stat => (
                                     <div key={stat.label} className={cn("flex items-center gap-3 px-4 py-3 rounded-lg border", stat.bg)}>

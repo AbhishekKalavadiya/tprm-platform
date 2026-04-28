@@ -30,44 +30,44 @@
     }
 
     .dark {
-        /* Primary Background: #121212 */
-        --background: 0 0% 7.1%;
-        /* Primary Text: #e0e0e0 */
-        --foreground: 0 0% 88%;
+        /* Primary Background: #060e0b */
+        --background: 158 40% 4%;
+        /* Primary Text: #f8faf9 */
+        --foreground: 150 14% 98%;
 
-        /* Secondary Background (Cards): #1e1e1e */
-        --card: 0 0% 12%;
-        --card-foreground: 0 0% 88%;
+        /* Secondary Background (Cards): #0f1f19 */
+        --card: 158 35% 9%;
+        --card-foreground: 150 14% 98%;
 
-        /* Secondary Background (Popovers): #1e1e1e */
-        --popover: 0 0% 12%;
-        --popover-foreground: 0 0% 88%;
+        /* Secondary Background (Popovers): #0f1f19 */
+        --popover: 158 35% 9%;
+        --popover-foreground: 150 14% 98%;
 
-        /* Primary Accent (Blue from guide): #64B5F6 */
-        --primary: 207 90% 68%;
-        --primary-foreground: 0 0% 7%;
+        /* Primary Accent (Teal): #5cf2c2 */
+        --primary: 161 86% 65%;
+        --primary-foreground: 158 40% 4%;
 
-        /* Secondary/Muted Background: #2d2d2d */
-        --secondary: 0 0% 18%;
-        --secondary-foreground: 0 0% 98%;
+        /* Secondary/Muted Background: #1a2b24 */
+        --secondary: 155 25% 13.5%;
+        --secondary-foreground: 150 14% 98%;
 
-        --muted: 0 0% 18%;
-        /* Secondary Text: #a0a0a0 */
-        --muted-foreground: 0 0% 63%;
+        --muted: 155 25% 13.5%;
+        /* Secondary Text: #8f9d98 */
+        --muted-foreground: 159 7% 59%;
 
-        --accent: 0 0% 18%;
-        --accent-foreground: 0 0% 98%;
+        --accent: 155 25% 13.5%;
+        --accent-foreground: 150 14% 98%;
 
-        /* Error/Destructive: #EF5350 */
-        --destructive: 0 86% 63%;
-        --destructive-foreground: 0 0% 98%;
+        /* Error/Destructive: #ff6b6b */
+        --destructive: 0 100% 71%;
+        --destructive-foreground: 150 14% 98%;
 
-        /* Borders: #404040 */
-        --border: 0 0% 25%;
-        --input: 0 0% 25%;
+        /* Borders: #1a2b24 */
+        --border: 155 25% 13.5%;
+        --input: 155 25% 13.5%;
 
-        /* Ring: #64B5F6 (Primary) */
-        --ring: 207 90% 68%;
+        /* Ring: #5cf2c2 (Primary) */
+        --ring: 161 86% 65%;
     }
 }
 
@@ -130,20 +130,20 @@ body::-webkit-scrollbar,
    ========================================================================= */
 
 /* Text colors */
-.dark .text-slate-900 { color: hsl(0 0% 88%) !important; }
-.dark .text-slate-800 { color: hsl(0 0% 82%) !important; }
-.dark .text-slate-700 { color: hsl(0 0% 76%) !important; }
-.dark .text-slate-600 { color: hsl(0 0% 63%) !important; }
+.dark .text-slate-900 { color: #f8faf9 !important; }
+.dark .text-slate-800 { color: #f8faf9 !important; }
+.dark .text-slate-700 { color: #d1d9d6 !important; }
+.dark .text-slate-600 { color: #8f9d98 !important; }
 
 /* Background colors — light surfaces → dark surfaces */
 .dark .bg-slate-50\/50,
-.dark .bg-slate-50 { background-color: hsl(0 0% 7.1%) !important; }
-.dark .bg-slate-100 { background-color: hsl(0 0% 15%) !important; }
-.dark .bg-white { background-color: hsl(0 0% 12%) !important; }
+.dark .bg-slate-50 { background-color: #060e0b !important; }
+.dark .bg-slate-100 { background-color: #0f1f19 !important; }
+.dark .bg-white { background-color: #0f1f19 !important; }
 
 /* Borders */
-.dark .border-slate-200 { border-color: hsl(0 0% 25%) !important; }
-.dark .border-slate-100 { border-color: hsl(0 0% 20%) !important; }
+.dark .border-slate-200 { border-color: #1a2b24 !important; }
+.dark .border-slate-100 { border-color: #1a2b24 !important; }
 
 /* Badge dark mode — keep colored badges readable */
 .dark .bg-green-100 { background-color: rgba(16, 185, 129, 0.15) !important; }
@@ -188,19 +188,19 @@ body::-webkit-scrollbar,
 
 /* Table header in dark mode */
 .dark th {
-    color: hsl(0 0% 70%);
+    color: #8f9d98;
 }
 
 /* Input/Select elements */
 .dark input,
 .dark select,
 .dark textarea {
-    background-color: hsl(0 0% 15%);
-    color: hsl(0 0% 88%);
-    border-color: hsl(0 0% 25%);
+    background-color: #060e0b;
+    color: #f8faf9;
+    border-color: #1a2b24;
 }
 
 .dark input::placeholder,
 .dark textarea::placeholder {
-    color: hsl(0 0% 45%);
+    color: #8f9d98;
 }
