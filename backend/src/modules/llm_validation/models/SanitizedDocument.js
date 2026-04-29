@@ -42,6 +42,11 @@ const SanitizedDocumentSchema = new mongoose.Schema({
     originalFileName: { type: String, required: true },
     originalMimeType: { type: String, required: true },
     originalSizeBytes: { type: Number, required: true },
+    documentType: {
+        type: String,
+        enum: ['soc2_type1', 'soc2_type2', 'iso27001', 'pentest', 'policy', 'hipaa', 'pci_dss', 'other'],
+        default: 'other'
+    },
     sanitizedTextPath: { type: String, required: false },
     sanitizedTextContent: { type: String, required: false },
     maskingMetadata: [MaskingEntrySchema],

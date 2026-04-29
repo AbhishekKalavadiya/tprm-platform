@@ -19,6 +19,9 @@ const RetrievalService = require('./retrieval.service');
 const { getLLMProvider } = require('./llmProvider.service');
 const { countTokens } = require('../utils/tokenCounter');
 const { estimateCost, projectCallCost } = require('../utils/costCalculator');
+const EvidenceExtractionService = require('./evidenceExtraction.service');
+const ContradictionDetectorService = require('./contradictionDetector.service');
+const EvidenceScoringService = require('./evidenceScoring.service');
 
 class ValidationEngineService {
     constructor(db) {
@@ -605,6 +608,21 @@ class ValidationEngineService {
         job.completedAt = new Date();
         await job.save();
 
+        // Auto-trigger evidence intelligence if validation completed successfully
+        if (job.status === 'completed' && job.sanitizedDocumentId) {
+            try {
+                this.runEvidenceIntelligence(
+                    job.sanitizedDocumentId,
+                    job.assessmentId,
+                    userId
+                ).catch(err => {
+                    console.error('[ValidationEngine] Evidence intelligence failed (non-blocking):', err.message);
+                });
+            } catch (err) {
+                console.error('[ValidationEngine] Evidence intelligence trigger failed:', err.message);
+            }
+        }
+
         return job;
     }
 
@@ -719,6 +737,39 @@ class ValidationEngineService {
 
         await this.SanitizedDocument.deleteOne({ _id: docId });
         return true;
+    }
+
+    // =========================================================================
+    // Evidence Intelligence Pipeline
+    // =========================================================================
+
+    /**
+     * Run the full evidence intelligence pipeline:
+     *   extract findings → detect contradictions → compute score.
+     */
+    async runEvidenceIntelligence(sanitizedDocId, assessmentId, userId) {
+        console.log(`[ValidationEngine] Starting evidence intelligence pipeline for assessment ${assessmentId}`);
+
+        const extraction = new EvidenceExtractionService(this.db);
+        const contradictionDetector = new ContradictionDetectorService(this.db);
+        const scoring = new EvidenceScoringService(this.db);
+
+        // Step 1: Extract structured findings
+        const intel = await extraction.extract(sanitizedDocId, assessmentId, userId);
+
+        // Step 2: Detect contradictions
+        if (intel.status === 'extracted') {
+            await contradictionDetector.detect(intel._id);
+        }
+
+        // Step 3: Calculate evidence score
+        const DocumentIntelligence = this.db.models.DocumentIntelligence || require('../models/DocumentIntelligence')(this.db);
+        const refreshedIntel = await DocumentIntelligence.findById(intel._id);
+        if (refreshedIntel && refreshedIntel.status === 'completed') {
+            await scoring.score(intel._id);
+        }
+
+        return DocumentIntelligence.findById(intel._id).lean();
     }
 }
 

@@ -33,6 +33,7 @@ import { AssessmentApprovalModal } from '../components/AssessmentApprovalModal';
 import AssessmentFlowStepper from '../components/AssessmentFlowStepper';
 import { AssessmentLifecycleStages } from '../components/AssessmentLifecycleStages';
 import { LlmValidationPanel } from '../components/llm-validation/LlmValidationPanel';
+import { EvidenceIntelligencePanel } from '../components/evidence/EvidenceIntelligencePanel';
 
 // UI Components
 import { Button } from '../components/ui/button';
@@ -862,6 +863,17 @@ const AssessmentDetail: React.FC = () => {
                                             }).catch(() => {});
                                         }
                                     }}
+                                />
+                            </div>
+                        )}
+
+                        {/* Evidence Intelligence Panel */}
+                        {llmValidationEnabled && hasPermission('llm_validation_run') && assessment && id && (
+                            <div className="mt-4">
+                                <EvidenceIntelligencePanel
+                                    assessmentId={id}
+                                    vendorId={typeof assessment.vendorId === 'string' ? assessment.vendorId : (assessment.vendorId as any)?._id || ''}
+                                    hasValidationJob={['Submitted', 'Under Review'].includes(assessment.status)}
                                 />
                             </div>
                         )}

@@ -222,7 +222,8 @@ app.use('/api/remediation-templates', require('./src/modules/risks/routes/remedi
 // LLM Validation Module (feature-flagged)
 if (process.env.LLM_VALIDATION_ENABLED === 'true') {
     app.use('/api/assessments/:id/llm-validation', require('./src/modules/llm_validation/routes/validation.routes'));
-    console.log('[LLM-Validation] Routes registered');
+    app.use('/api/assessments/:id/evidence', require('./src/modules/llm_validation/routes/evidence.routes'));
+    console.log('[LLM-Validation] Routes registered (+ Evidence Intelligence)');
 } else {
     console.log('[LLM-Validation] Disabled (LLM_VALIDATION_ENABLED != true)');
 }

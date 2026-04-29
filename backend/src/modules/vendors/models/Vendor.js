@@ -58,7 +58,11 @@ const VendorSchema = new mongoose.Schema({
     // Reassessment Configuration
     reassessment_frequency: { type: Number, default: 12, min: 1, max: 60 }, // months between reassessments
     last_reassessment_date: { type: Date, default: null },
-    next_reassessment_due: { type: Date, default: null }
+    next_reassessment_due: { type: Date, default: null },
+    // Evidence Intelligence Fields
+    evidenceScore: { type: Number, min: 0, max: 100, default: null },
+    evidenceScoreUpdatedAt: { type: Date, default: null },
+    evidenceDocumentCount: { type: Number, default: 0 }
 }, { timestamps: true });
 
 // Indexes
