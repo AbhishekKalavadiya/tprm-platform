@@ -54,8 +54,9 @@ interface QuestionFormData {
     isRequired: boolean;
     weight: number;
     category: string;
+    securityDomainId: string;
     options: QuestionOption[];
-    isScored: boolean; // NEW: Toggle
+    isScored: boolean;
     conditionalLogic: {
         triggerQuestionId: string;
         triggerOperator: string;
@@ -64,6 +65,8 @@ interface QuestionFormData {
 }
 
 import { useToast } from '../context/ToastContext';
+import { securityDomainApi } from '../services/trustCardApi';
+import { SecurityDomain } from '../types';
 
 // ...
 
@@ -83,9 +86,10 @@ const QuestionnaireDetail: React.FC = () => {
 
     // Question Form State
     const [qForm, setQForm] = useState<QuestionFormData>({
-        text: '', type: 'Yes/No', isRequired: true, isScored: true, weight: 1, category: 'General', options: [],
+        text: '', type: 'Yes/No', isRequired: true, isScored: true, weight: 1, category: 'General', securityDomainId: '', options: [],
         conditionalLogic: { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' }
     });
+    const [securityDomains, setSecurityDomains] = useState<SecurityDomain[]>([]);
     const [optionText, setOptionText] = useState<string>('');
     const [activeTab, setActiveTab] = useState<string>('questions');
     const isConditionalLogicEnabled = !!(qForm.conditionalLogic && qForm.conditionalLogic.triggerQuestionId);
@@ -114,6 +118,10 @@ const QuestionnaireDetail: React.FC = () => {
 
     useEffect(() => { fetchQuestionnaire(); }, [id]);
 
+    useEffect(() => {
+        securityDomainApi.list().then(res => setSecurityDomains(res.data.data)).catch(() => {});
+    }, []);
+
     // Handle Question Form Change
     const handleQChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         setQForm({ ...qForm, [e.target.name]: e.target.value });
@@ -135,16 +143,17 @@ const QuestionnaireDetail: React.FC = () => {
                 text: question.text,
                 type: question.type,
                 isRequired: question.isRequired || false,
-                isScored: question.isScored !== undefined ? question.isScored : true, // Default true for legacy
+                isScored: question.isScored !== undefined ? question.isScored : true,
                 weight: question.weight || 1,
                 category: question.category || 'General',
+                securityDomainId: (question as any).securityDomainId || '',
                 options: question.options || [],
                 conditionalLogic: question.conditionalLogic || { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' }
             });
         } else {
             setCurrentQuestion(null);
             setQForm({
-                text: '', type: questionnaire?.usageType === 'Inherent' ? 'Yes/No/NA' : 'Yes/No', isRequired: true, isScored: true, weight: 1, category: 'General', options: [],
+                text: '', type: questionnaire?.usageType === 'Inherent' ? 'Yes/No/NA' : 'Yes/No', isRequired: true, isScored: true, weight: 1, category: 'General', securityDomainId: '', options: [],
                 conditionalLogic: { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' }
             });
         }
@@ -474,6 +483,21 @@ const QuestionnaireDetail: React.FC = () => {
                                                 <option value="Compliance" />
                                                 <option value="Privacy" />
                                             </datalist>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="securityDomain">Security Domain</Label>
+                                            <Select value={qForm.securityDomainId || '__none__'} onValueChange={(v) => setQForm({ ...qForm, securityDomainId: v === '__none__' ? '' : v })}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select domain..." />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="__none__">No Domain</SelectItem>
+                                                    {securityDomains.map(d => (
+                                                        <SelectItem key={d._id} value={d._id}>{d.name}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <p className="text-xs text-muted-foreground">Used for Trust Card domain grouping</p>
                                         </div>
                                     </div>
 

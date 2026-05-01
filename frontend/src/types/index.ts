@@ -199,12 +199,69 @@ export interface Question {
     weight?: number;
     helpText?: string;
     category?: string;
+    securityDomainId?: string;
     conditionalLogic?: {
         triggerQuestionId: string;
         triggerOperator: string;
         triggerValue: string;
     };
     order?: number;
+}
+
+export interface SecurityDomain {
+    _id: string;
+    name: string;
+    description: string;
+    icon: string;
+    order: number;
+    isActive: boolean;
+    createdAt: string;
+}
+
+export interface TrustCardDomainSummary {
+    domainId: string | null;
+    domainName: string;
+    domainIcon: string;
+    summary: string[];
+    questionCount: number;
+    order: number;
+}
+
+export interface TrustCardSharedAccess {
+    _id: string;
+    email: string;
+    accessToken: string;
+    sharedAt: string;
+    sharedBy?: string | User;
+    lastAccessedAt: string | null;
+}
+
+export interface TrustCard {
+    _id: string;
+    vendorId: string;
+    assessmentId: string;
+    cardNumber: string;
+    publicToken: string;
+    vendorName: string;
+    vendorIndustry: string;
+    vendorDescription: string;
+    riskTier: 'Critical' | 'High' | 'Medium' | 'Low' | null;
+    riskScore: number | null;
+    assessedBy: string;
+    assessedAt: string;
+    questionnaireName: string;
+    questionnaireType: string;
+    completionRate: number;
+    domainSummaries: TrustCardDomainSummary[];
+    certifications: { name: string; validUntil: string | null; status: string }[];
+    status: 'generating' | 'completed' | 'failed';
+    error: string | null;
+    generatedBy: string | User;
+    sharedAccess: TrustCardSharedAccess[];
+    isPublic: boolean;
+    version: number;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface AuditLog {

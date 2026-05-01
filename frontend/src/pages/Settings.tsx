@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from "react";
 import PageHeader from '../components/PageHeader';
+import { SecurityDomainManager } from '../components/SecurityDomainManager';
 import axios from "axios";
 import {
     Card,
@@ -74,6 +75,11 @@ const Settings = () => {
                             </CardContent>
                         </Card>
                     </Grid>
+
+                    {/* Security Domains */}
+                    <div className="mt-6">
+                        <SecurityDomainManager />
+                    </div>
                 </Container>
             </div>
         </div>

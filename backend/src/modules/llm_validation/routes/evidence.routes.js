@@ -39,6 +39,13 @@ router.post('/extract', RequirePermission('llm_validation_run'), async (req, res
             return res.status(400).json({ success: false, message: 'No sanitized document found. Upload and approve a document first.' });
         }
 
+        // Clean up any stuck/failed records for this assessment so a fresh run can start
+        const DocumentIntelligence = req.db.models.DocumentIntelligence || require('../models/DocumentIntelligence')(req.db);
+        await DocumentIntelligence.deleteMany({
+            assessmentId: req.params.id,
+            status: { $in: ['extracting', 'extracted', 'detecting_contradictions', 'failed'] }
+        });
+
         // Fire and forget — frontend polls /intelligence
         engine.runEvidenceIntelligence(
             latestJob.sanitizedDocumentId,
@@ -65,6 +72,20 @@ router.get('/intelligence', RequirePermission('llm_validation_run'), async (req,
     try {
         const extraction = new EvidenceExtractionService(req.db);
         const intel = await extraction.getForAssessment(req.params.id);
+
+        // Detect stale processing records (stuck > 10 minutes)
+        if (intel && ['extracting', 'extracted', 'detecting_contradictions'].includes(intel.status)) {
+            const staleMinutes = (Date.now() - new Date(intel.updatedAt).getTime()) / 60000;
+            if (staleMinutes > 15) {
+                const DocumentIntelligence = req.db.models.DocumentIntelligence || require('../models/DocumentIntelligence')(req.db);
+                await DocumentIntelligence.findByIdAndUpdate(intel._id, {
+                    status: 'failed',
+                    error: 'Processing timed out — the extraction was interrupted or took too long. Please retry.'
+                });
+                intel.status = 'failed';
+                intel.error = 'Processing timed out — the extraction was interrupted or took too long. Please retry.';
+            }
+        }
 
         res.status(200).json({ success: true, data: intel });
     } catch (error) {
@@ -133,6 +154,23 @@ router.patch('/contradictions/:contradictionId', RequirePermission('llm_validati
         res.status(200).json({ success: true, data: contradiction });
     } catch (error) {
         res.status(400).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * POST /api/assessments/:id/evidence/reset
+ * Cancel/reset a stuck or failed evidence intelligence run.
+ */
+router.post('/reset', RequirePermission('llm_validation_run'), async (req, res) => {
+    try {
+        const DocumentIntelligence = req.db.models.DocumentIntelligence || require('../models/DocumentIntelligence')(req.db);
+        await DocumentIntelligence.deleteMany({
+            assessmentId: req.params.id,
+            status: { $in: ['extracting', 'extracted', 'detecting_contradictions', 'failed'] }
+        });
+        res.status(200).json({ success: true, message: 'Evidence intelligence reset. You can run it again.' });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
     }
 });
 

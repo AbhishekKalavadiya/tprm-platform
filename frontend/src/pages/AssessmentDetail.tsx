@@ -21,10 +21,13 @@ import {
     X,
     MessageCircle,
     RotateCcw,
-    Shield
+    Shield,
+    CreditCard,
+    Loader2
 } from 'lucide-react';
 import api from '../services/api';
 import { llmValidationApi } from '../services/llmValidationApi';
+import { trustCardApi } from '../services/trustCardApi';
 import { useAuth } from '../context/AuthContext';
 import { Assessment, Questionnaire, TenantConfig } from '../types';
 import ConfirmationModal from '../components/ConfirmationModal';
@@ -33,7 +36,7 @@ import { AssessmentApprovalModal } from '../components/AssessmentApprovalModal';
 import AssessmentFlowStepper from '../components/AssessmentFlowStepper';
 import { AssessmentLifecycleStages } from '../components/AssessmentLifecycleStages';
 import { LlmValidationPanel } from '../components/llm-validation/LlmValidationPanel';
-import { EvidenceIntelligencePanel } from '../components/evidence/EvidenceIntelligencePanel';
+// import { EvidenceIntelligencePanel } from '../components/evidence/EvidenceIntelligencePanel';
 
 // UI Components
 import { Button } from '../components/ui/button';
@@ -74,6 +77,7 @@ const AssessmentDetail: React.FC = () => {
     const [risks, setRisks] = useState<any[]>([]); // Added risks state
     const [loading, setLoading] = useState<boolean>(true);
     const [saving, setSaving] = useState<boolean>(false);
+    const [generatingCard, setGeneratingCard] = useState(false);
     // Removed local error/success state
     const [activeTab, setActiveTab] = useState<string>('questions');
     const [responseFlags, setResponseFlags] = useState<Record<string, any>>({}); // Track flagged responses (Severity levels)
@@ -458,6 +462,21 @@ const AssessmentDetail: React.FC = () => {
         setModalConfig({ ...modalConfig, show: false });
     };
 
+    // Generate Trust Card
+    const handleGenerateTrustCard = async () => {
+        if (!id) return;
+        setGeneratingCard(true);
+        try {
+            const res = await trustCardApi.generate(id);
+            showToast('Trust Card generation started', 'success');
+            navigate(`/trust-cards/${res.data.data._id}`);
+        } catch (err: any) {
+            showToast(err.response?.data?.message || 'Failed to generate trust card', 'error');
+        } finally {
+            setGeneratingCard(false);
+        }
+    };
+
     // Return to Vendor
     const handleReturnToVendor = () => {
         setModalConfig({
@@ -799,6 +818,13 @@ const AssessmentDetail: React.FC = () => {
                                 </>
                             )}
 
+                            {assessment && ['Approved', 'Completed', 'Closed', 'Under Review'].includes(assessment.status) && hasPermission('assessments_review') && (
+                                <Button size="sm" variant="outline" onClick={handleGenerateTrustCard} disabled={generatingCard}>
+                                    {generatingCard ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <CreditCard className="mr-2 h-3.5 w-3.5" />}
+                                    Generate Trust Card
+                                </Button>
+                            )}
+
                             {canReturnToVendor && (
                                 <Button size="sm" variant="outline" className="text-orange-600 border-orange-200 hover:bg-orange-50" onClick={handleReturnToVendor} disabled={saving}>
                                     <RotateCcw className="mr-2 h-3.5 w-3.5" /> Return to Vendor
@@ -867,7 +893,7 @@ const AssessmentDetail: React.FC = () => {
                             </div>
                         )}
 
-                        {/* Evidence Intelligence Panel */}
+                        {/* Evidence Intelligence Panel — hidden until rate-limit issues with z.ai are resolved
                         {llmValidationEnabled && hasPermission('llm_validation_run') && assessment && id && (
                             <div className="mt-4">
                                 <EvidenceIntelligencePanel
@@ -876,7 +902,7 @@ const AssessmentDetail: React.FC = () => {
                                     hasValidationJob={['Submitted', 'Under Review'].includes(assessment.status)}
                                 />
                             </div>
-                        )}
+                        )} */}
 
                         {/* Unified Lifecycle View */}
                         <div className="mt-4">

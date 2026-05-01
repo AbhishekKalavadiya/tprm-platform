@@ -608,20 +608,20 @@ class ValidationEngineService {
         job.completedAt = new Date();
         await job.save();
 
-        // Auto-trigger evidence intelligence if validation completed successfully
-        if (job.status === 'completed' && job.sanitizedDocumentId) {
-            try {
-                this.runEvidenceIntelligence(
-                    job.sanitizedDocumentId,
-                    job.assessmentId,
-                    userId
-                ).catch(err => {
-                    console.error('[ValidationEngine] Evidence intelligence failed (non-blocking):', err.message);
-                });
-            } catch (err) {
-                console.error('[ValidationEngine] Evidence intelligence trigger failed:', err.message);
-            }
-        }
+        // Auto-trigger evidence intelligence — disabled until z.ai rate-limit issues are resolved
+        // if (job.status === 'completed' && job.sanitizedDocumentId) {
+        //     try {
+        //         this.runEvidenceIntelligence(
+        //             job.sanitizedDocumentId,
+        //             job.assessmentId,
+        //             userId
+        //         ).catch(err => {
+        //             console.error('[ValidationEngine] Evidence intelligence failed (non-blocking):', err.message);
+        //         });
+        //     } catch (err) {
+        //         console.error('[ValidationEngine] Evidence intelligence trigger failed:', err.message);
+        //     }
+        // }
 
         return job;
     }

@@ -17,6 +17,7 @@ const QuestionSchema = new mongoose.Schema({
     isScored: { type: Boolean, default: true },
     helpText: { type: String, maxlength: 500 },
     category: { type: String, default: 'General' },
+    securityDomainId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityDomain', default: null },
     weight: { type: Number, default: 1, min: 0, max: 10 },
     conditionalLogic: { triggerQuestionId: String, triggerOperator: { type: String, enum: ['equals', 'not_equals', 'contains'], default: 'equals' }, triggerValue: String },
     order: { type: Number, default: 0 }

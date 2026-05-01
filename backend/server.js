@@ -212,6 +212,8 @@ app.use('/api/automation', require('./src/modules/workflow/routes/automation.rou
 app.use('/api/workflow-config', require('./src/modules/workflow/routes/workflowConfig.routes'));
 app.use('/api/cm-connectors', require('./src/modules/integration/routes/connector.routes'));
 app.use('/api/assessment-messages', require('./src/modules/assessments/routes/message.routes'));
+app.use('/api/security-domains', require('./src/modules/assessments/routes/securityDomain.routes'));
+app.use('/api/trust-cards', require('./src/modules/assessments/routes/trustCard.routes'));
 
 // Risk Management Module
 app.use('/api/risks', require('./src/modules/risks/routes/risk.routes'));

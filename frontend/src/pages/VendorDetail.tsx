@@ -40,7 +40,7 @@ import {
     RefreshCw
 } from 'lucide-react';
 import api, { API_BASE_URL } from '../services/api';
-import { EvidenceScoreBadge } from '../components/evidence/EvidenceScoreBadge';
+// import { EvidenceScoreBadge } from '../components/evidence/EvidenceScoreBadge';
 import { Vendor, Assessment, TenantConfig, Risk } from '../types';
 import { cn } from '../lib/utils';
 import VendorStatusTimeline from '../components/VendorStatusTimeline';
@@ -405,12 +405,13 @@ const VendorDetail: React.FC = () => {
                                         Reassessment
                                     </Badge>
                                 )}
+                                {/* Evidence score badge — hidden until feature is ready
                                 {(vendor as any).evidenceScore != null && (
                                     <div className="flex items-center gap-1.5">
                                         <EvidenceScoreBadge score={(vendor as any).evidenceScore} size="sm" showLabel={false} />
                                         <span className="text-xs text-gray-400">Evidence</span>
                                     </div>
-                                )}
+                                )} */}
                             </div>
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
                                 <div className="flex items-center gap-1.5">

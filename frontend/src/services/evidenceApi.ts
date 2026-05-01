@@ -100,4 +100,7 @@ export const evidenceApi = {
         api.post<{ success: boolean; data: { score: number; breakdown: EvidenceScoreBreakdown } }>(
             `${basePath(assessmentId)}/rescore`
         ),
+
+    reset: (assessmentId: string) =>
+        api.post<{ success: boolean; message: string }>(`${basePath(assessmentId)}/reset`),
 };

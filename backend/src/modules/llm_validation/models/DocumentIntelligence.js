@@ -59,7 +59,7 @@ const DocumentMetaSchema = new mongoose.Schema({
     documentType: {
         type: String,
         enum: ['soc2_type1', 'soc2_type2', 'iso27001', 'pentest', 'policy', 'hipaa', 'pci_dss', 'other'],
-        required: true
+        default: 'other'
     },
     auditorFirm: { type: String, default: null },
     auditPeriodStart: { type: Date, default: null },

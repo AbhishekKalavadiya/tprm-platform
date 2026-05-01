@@ -63,6 +63,17 @@ export const EvidenceIntelligencePanel: React.FC<EvidenceIntelligencePanelProps>
         return () => clearInterval(interval);
     }, [intel?.status, assessmentId]);
 
+    const handleReset = async () => {
+        try {
+            await evidenceApi.reset(assessmentId);
+            setIntel(null);
+            setExtracting(false);
+            setError(null);
+        } catch (err: any) {
+            setError(err.response?.data?.message || 'Failed to reset');
+        }
+    };
+
     const handleExtract = async () => {
         try {
             setExtracting(true);
@@ -151,11 +162,21 @@ export const EvidenceIntelligencePanel: React.FC<EvidenceIntelligencePanelProps>
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex items-center gap-3">
-                        <Loader2 className="h-5 w-5 animate-spin text-purple-500" />
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                            {statusMessages[intel.status] || 'Processing...'}
-                        </p>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <Loader2 className="h-5 w-5 animate-spin text-purple-500" />
+                            <p className="text-sm text-gray-600 dark:text-gray-400">
+                                {statusMessages[intel.status] || 'Processing...'}
+                            </p>
+                        </div>
+                        <Button
+                            onClick={handleReset}
+                            size="sm"
+                            variant="outline"
+                            className="text-red-500 border-red-300 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        >
+                            Cancel
+                        </Button>
                     </div>
                 </CardContent>
             </Card>

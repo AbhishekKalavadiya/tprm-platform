@@ -5,6 +5,8 @@
  *
  * Cross-references extracted document findings against vendor questionnaire
  * answers to detect contradictions, overstatements, and evidence gaps.
+ * Routes all LLM calls through the z.ai provider's _callWithRetry method
+ * (same path AI Validation uses).
  */
 
 const { getLLMProvider } = require('./llmProvider.service');
@@ -18,9 +20,6 @@ class ContradictionDetectorService {
         this.Assessment = db.models.Assessment || require('../../assessments/models/Assessment')(db);
 
         this.provider = null;
-        this._rpmLimit = Number(process.env.LLM_VALIDATION_RPM_LIMIT) || 3;
-        this._minDelayMs = Math.ceil(60000 / this._rpmLimit);
-        this._lastCallTime = 0;
     }
 
     _getProvider() {
@@ -28,43 +27,24 @@ class ContradictionDetectorService {
         return this.provider;
     }
 
-    _sleep(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
-
-    async _rateLimitedCall(fn, label = '') {
-        const now = Date.now();
-        const elapsed = now - this._lastCallTime;
-        if (elapsed < this._minDelayMs) {
-            const waitMs = this._minDelayMs - elapsed;
-            console.log(`[ContradictionDetector] Rate limit: waiting ${(waitMs / 1000).toFixed(1)}s${label ? ` (${label})` : ''}`);
-            await this._sleep(waitMs);
-        }
-
-        const maxRetries = 3;
-        let lastErr;
-        for (let attempt = 0; attempt <= maxRetries; attempt++) {
-            try {
-                this._lastCallTime = Date.now();
-                return await fn();
-            } catch (err) {
-                lastErr = err;
-                const msg = err.message || '';
-                const isRetryable = msg.includes('429') || msg.includes('503');
-                if (!isRetryable || attempt === maxRetries) throw err;
-
-                const backoffMs = Math.min(15000 * Math.pow(2, attempt), 120000);
-                console.warn(`[ContradictionDetector] Retry ${attempt + 1}/${maxRetries}: ${msg.substring(0, 120)}`);
-                await this._sleep(backoffMs);
-            }
-        }
-        throw lastErr;
+    /**
+     * Make an LLM call through the provider's retry mechanism — same path as AI Validation.
+     */
+    async _llmCall(provider, messages, maxTokens = 4096) {
+        return provider._callWithRetry(async () => {
+            const response = await provider._client.chat.completions.create({
+                model: provider.modelName,
+                temperature: 0.1,
+                max_tokens: maxTokens,
+                response_format: { type: 'json_object' },
+                messages
+            });
+            return response;
+        });
     }
 
     /**
      * Detect contradictions between vendor answers and extracted findings.
-     * @param {string} intelId - DocumentIntelligence._id
-     * @returns {DocumentIntelligence} Updated record with contradictions
      */
     async detect(intelId) {
         const intel = await this.DocumentIntelligence.findById(intelId);
@@ -119,8 +99,10 @@ class ContradictionDetectorService {
             // Process in batches of 5 questions
             const BATCH_SIZE = 5;
             const allContradictions = [];
+            const totalBatches = Math.ceil(questionsWithAnswers.length / BATCH_SIZE);
 
             for (let i = 0; i < questionsWithAnswers.length; i += BATCH_SIZE) {
+                const batchNum = Math.floor(i / BATCH_SIZE) + 1;
                 const batch = questionsWithAnswers.slice(i, i + BATCH_SIZE);
 
                 const prompt = buildContradictionPrompt({
@@ -128,19 +110,11 @@ class ContradictionDetectorService {
                     extractedFindings: intel.findings
                 });
 
-                const result = await this._rateLimitedCall(async () => {
-                    const response = await provider._client.chat.completions.create({
-                        model: provider.modelName,
-                        temperature: 0.1,
-                        max_tokens: provider.maxOutputTokens,
-                        response_format: { type: 'json_object' },
-                        messages: [
-                            { role: 'system', content: prompt.systemPrompt + '\n\nRespond with JSON:\n' + JSON.stringify(prompt.responseSchema, null, 2) },
-                            { role: 'user', content: prompt.userPrompt }
-                        ]
-                    });
-                    return response;
-                }, `contradiction-batch-${Math.floor(i / BATCH_SIZE) + 1}`);
+                console.log(`[ContradictionDetector] Processing batch ${batchNum}/${totalBatches}...`);
+                const result = await this._llmCall(provider, [
+                    { role: 'system', content: prompt.systemPrompt + '\n\nRespond with JSON:\n' + JSON.stringify(prompt.responseSchema, null, 2) },
+                    { role: 'user', content: prompt.userPrompt }
+                ], 8192);
 
                 const batchUsage = result.usage || {};
                 intel.cost.inputTokens += batchUsage.prompt_tokens || 0;
@@ -152,8 +126,11 @@ class ContradictionDetectorService {
                         allContradictions.push(...parsed.contradictions);
                     }
                 } catch (parseErr) {
-                    console.warn(`[ContradictionDetector] Batch ${Math.floor(i / BATCH_SIZE) + 1} parse failed: ${parseErr.message}`);
+                    console.warn(`[ContradictionDetector] Batch ${batchNum} parse failed: ${parseErr.message}`);
                 }
+
+                // Save progress after each batch
+                await intel.save();
             }
 
             intel.contradictions = allContradictions.map(c => ({

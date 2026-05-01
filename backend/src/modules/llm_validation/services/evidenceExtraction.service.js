@@ -4,7 +4,8 @@
  * =============================================================================
  *
  * Extracts structured findings from compliance documents using LLM.
- * Works with the existing sanitization + retrieval pipeline.
+ * Routes all LLM calls through the z.ai provider's _callWithRetry method
+ * (same path AI Validation uses) to avoid rate-limit issues.
  *
  * Flow:
  *   1. Detect document type from first chunks
@@ -30,9 +31,6 @@ class EvidenceExtractionService {
         this.Vendor = db.models.Vendor || require('../../vendors/models/Vendor')(db);
 
         this.provider = null;
-        this._rpmLimit = Number(process.env.LLM_VALIDATION_RPM_LIMIT) || 3;
-        this._minDelayMs = Math.ceil(60000 / this._rpmLimit);
-        this._lastCallTime = 0;
     }
 
     _getProvider() {
@@ -40,45 +38,24 @@ class EvidenceExtractionService {
         return this.provider;
     }
 
-    _sleep(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
-
-    async _rateLimitedCall(fn, label = '') {
-        const now = Date.now();
-        const elapsed = now - this._lastCallTime;
-        if (elapsed < this._minDelayMs) {
-            const waitMs = this._minDelayMs - elapsed;
-            console.log(`[EvidenceExtraction] Rate limit: waiting ${(waitMs / 1000).toFixed(1)}s${label ? ` (${label})` : ''}`);
-            await this._sleep(waitMs);
-        }
-
-        const maxRetries = 3;
-        let lastErr;
-        for (let attempt = 0; attempt <= maxRetries; attempt++) {
-            try {
-                this._lastCallTime = Date.now();
-                return await fn();
-            } catch (err) {
-                lastErr = err;
-                const msg = err.message || '';
-                const isRetryable = msg.includes('429') || msg.includes('503') || msg.includes('Too Many Requests');
-                if (!isRetryable || attempt === maxRetries) throw err;
-
-                const backoffMs = Math.min(15000 * Math.pow(2, attempt), 120000);
-                console.warn(`[EvidenceExtraction] Retry ${attempt + 1}/${maxRetries}, waiting ${(backoffMs / 1000).toFixed(0)}s: ${msg.substring(0, 120)}`);
-                await this._sleep(backoffMs);
-            }
-        }
-        throw lastErr;
+    /**
+     * Make an LLM call through the provider's retry mechanism — same path as AI Validation.
+     */
+    async _llmCall(provider, messages, maxTokens = 4096) {
+        return provider._callWithRetry(async () => {
+            const response = await provider._client.chat.completions.create({
+                model: provider.modelName,
+                temperature: 0.1,
+                max_tokens: maxTokens,
+                response_format: { type: 'json_object' },
+                messages
+            });
+            return response;
+        });
     }
 
     /**
      * Run full evidence extraction on a sanitized document.
-     * @param {string} sanitizedDocId - SanitizedDocument._id
-     * @param {string} assessmentId
-     * @param {string} userId
-     * @returns {DocumentIntelligence} The completed intelligence record
      */
     async extract(sanitizedDocId, assessmentId, userId) {
         const sanitizedDoc = await this.SanitizedDocument.findById(sanitizedDocId);
@@ -120,19 +97,11 @@ class EvidenceExtractionService {
             const firstChunksText = chunks.slice(0, 3).map(c => c.text).join('\n\n');
             const docTypePrompt = buildDocTypePrompt(firstChunksText);
 
-            const docTypeResult = await this._rateLimitedCall(async () => {
-                const response = await provider._client.chat.completions.create({
-                    model: provider.modelName,
-                    temperature: 0.1,
-                    max_tokens: 500,
-                    response_format: { type: 'json_object' },
-                    messages: [
-                        { role: 'system', content: docTypePrompt.systemPrompt + '\n\nRespond with JSON:\n' + JSON.stringify(docTypePrompt.responseSchema, null, 2) },
-                        { role: 'user', content: docTypePrompt.userPrompt }
-                    ]
-                });
-                return response;
-            }, 'doc-type-detect');
+            console.log(`[EvidenceExtraction] Detecting document type...`);
+            const docTypeResult = await this._llmCall(provider, [
+                { role: 'system', content: docTypePrompt.systemPrompt + '\n\nRespond with JSON:\n' + JSON.stringify(docTypePrompt.responseSchema, null, 2) },
+                { role: 'user', content: docTypePrompt.userPrompt }
+            ], 500);
 
             const docTypeUsage = docTypeResult.usage || {};
             intel.cost.inputTokens += docTypeUsage.prompt_tokens || 0;
@@ -146,6 +115,7 @@ class EvidenceExtractionService {
                 }
             } catch { /* keep default */ }
 
+            console.log(`[EvidenceExtraction] Detected document type: ${docType}`);
             intel.documentMeta.documentType = docType;
 
             // Update SanitizedDocument with detected type
@@ -153,27 +123,21 @@ class EvidenceExtractionService {
             await sanitizedDoc.save();
 
             // Step 2: Extract findings in batches of chunks
-            const CHUNKS_PER_BATCH = 8;
+            const CHUNKS_PER_BATCH = 4;
             const allFindings = [];
             let metadata = {};
+            const totalBatches = Math.ceil(chunks.length / CHUNKS_PER_BATCH);
 
             for (let i = 0; i < chunks.length; i += CHUNKS_PER_BATCH) {
+                const batchNum = Math.floor(i / CHUNKS_PER_BATCH) + 1;
                 const batchChunks = chunks.slice(i, i + CHUNKS_PER_BATCH);
                 const extractionPrompt = buildExtractionPrompt(docType, batchChunks);
 
-                const extractResult = await this._rateLimitedCall(async () => {
-                    const response = await provider._client.chat.completions.create({
-                        model: provider.modelName,
-                        temperature: 0.1,
-                        max_tokens: provider.maxOutputTokens,
-                        response_format: { type: 'json_object' },
-                        messages: [
-                            { role: 'system', content: extractionPrompt.systemPrompt + '\n\nRespond with JSON:\n' + JSON.stringify(extractionPrompt.responseSchema, null, 2) },
-                            { role: 'user', content: extractionPrompt.userPrompt }
-                        ]
-                    });
-                    return response;
-                }, `extract-batch-${Math.floor(i / CHUNKS_PER_BATCH) + 1}`);
+                console.log(`[EvidenceExtraction] Extracting batch ${batchNum}/${totalBatches}...`);
+                const extractResult = await this._llmCall(provider, [
+                    { role: 'system', content: extractionPrompt.systemPrompt + '\n\nRespond with JSON:\n' + JSON.stringify(extractionPrompt.responseSchema, null, 2) },
+                    { role: 'user', content: extractionPrompt.userPrompt }
+                ], 8192);
 
                 const batchUsage = extractResult.usage || {};
                 intel.cost.inputTokens += batchUsage.prompt_tokens || 0;
@@ -191,8 +155,11 @@ class EvidenceExtractionService {
                         allFindings.push(...parsed.findings);
                     }
                 } catch (parseErr) {
-                    console.warn(`[EvidenceExtraction] Batch ${Math.floor(i / CHUNKS_PER_BATCH) + 1} parse failed: ${parseErr.message}`);
+                    console.warn(`[EvidenceExtraction] Batch ${batchNum} parse failed: ${parseErr.message}`);
                 }
+
+                // Save progress after each batch
+                await intel.save();
             }
 
             // Deduplicate findings by control_id

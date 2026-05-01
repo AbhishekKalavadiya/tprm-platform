@@ -51,6 +51,9 @@ import {
 } from './pages/SolutionPages';
 import NotFound from './pages/NotFound';
 import Profile from './pages/Profile';
+import TrustCards from './pages/TrustCards';
+import TrustCardDetail from './pages/TrustCardDetail';
+import TrustCardPublic from './pages/TrustCardPublic';
 
 const App: React.FC = () => {
     return (
@@ -75,6 +78,8 @@ const App: React.FC = () => {
                     <Route path="/solutions/healthcare" element={<SolutionPage slug="health" />} />
                     <Route path="/solutions/saas-technology" element={<SolutionPage slug="saas" />} />
 
+                    <Route path="/trust-cards/public/:publicToken" element={<TrustCardPublic />} />
+
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
                     <Route path="/setup-account" element={<SetupAccount />} />
@@ -91,6 +96,9 @@ const App: React.FC = () => {
 
                         <Route path="/assessments" element={<Assessments />} />
                         <Route path="/assessments/:id" element={<AssessmentDetail />} />
+
+                        <Route path="/trust-cards" element={<TrustCards />} />
+                        <Route path="/trust-cards/:id" element={<TrustCardDetail />} />
 
                         <Route path="/questionnaires" element={<Questionnaires />} />
                         <Route path="/questionnaires/new" element={<QuestionnaireDetail />} />

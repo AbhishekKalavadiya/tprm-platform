@@ -17,7 +17,8 @@ import {
     ChevronRight,
     PanelLeft,
     Settings as SettingsIcon,
-    Tags
+    Tags,
+    CreditCard
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
@@ -88,6 +89,12 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
             icon: <ShieldAlert size={20} />,
             label: 'Risk Register',
             requiredPermission: 'risks_view'
+        },
+        {
+            path: '/trust-cards',
+            icon: <CreditCard size={20} />,
+            label: 'Trust Cards',
+            requiredPermission: 'assessments_view'
         },
         {
             path: '/reports',
