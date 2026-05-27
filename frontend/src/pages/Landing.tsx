@@ -96,7 +96,7 @@ function Hero() {
             continuous monitoring, and remediation — in one tenant-isolated platform built for GRC teams who don't have time for spreadsheets.
           </p>
           <div className="hero-ctas">
-            <Link to="/register" className="btn btn-primary">Book a demo</Link>
+            <Link to="/login" className="btn btn-primary">Book a demo</Link>
             <a href="#platform" className="btn btn-ghost">Explore the platform</a>
           </div>
           <div className="hero-meta">
@@ -763,7 +763,7 @@ function FinalCTA() {
           <h2 style={{ marginTop: 14 }}>See Igris run on your vendor portfolio.</h2>
           <p>30-minute walkthrough with a GRC engineer. We'll import 10 of your real vendors, score them, and show you what's at risk by the end of the call.</p>
           <div className="cta-row">
-            <Link to="/register" className="btn btn-primary">Book a demo</Link>
+            <Link to="/login" className="btn btn-primary">Book a demo</Link>
             <a href="#" className="btn btn-ghost">Read the docs</a>
           </div>
         </div>

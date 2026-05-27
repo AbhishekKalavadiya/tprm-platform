@@ -34,7 +34,7 @@ const UserSchema = new mongoose.Schema({
     // Password - Will be hashed before saving
     password: {
         type: String,
-        required: [true, 'Password is required'],
+        required: false, // Optional initially for users created via Super Admin invite
         minlength: [6, 'Password must be at least 6 characters'],
         select: false  // Don't include password in queries by default
     },
@@ -92,6 +92,10 @@ const UserSchema = new mongoose.Schema({
     // Password reset token
     resetPasswordToken: String,
     resetPasswordExpire: Date,
+
+    // Account activation token
+    activationToken: String,
+    activationExpires: Date,
 
     // Last login timestamp
     lastLogin: {

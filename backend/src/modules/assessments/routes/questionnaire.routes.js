@@ -20,6 +20,35 @@ router.use(TenantResolver);
 router.use(AuthGuard);
 
 /**
+ * Auto-default helpers:
+ * - autoSetDefaultIfFirst: marks a questionnaire as default if no other default exists for its usageType
+ * - promoteNextDefault: when a default is removed/deactivated, promotes the next oldest active one
+ */
+async function autoSetDefaultIfFirst(Questionnaire, questionnaire) {
+    const existingDefault = await Questionnaire.findOne({
+        usageType: questionnaire.usageType,
+        isDefault: true,
+        isActive: true,
+        _id: { $ne: questionnaire._id }
+    });
+    if (!existingDefault) {
+        questionnaire.isDefault = true;
+        await questionnaire.save();
+    }
+}
+
+async function promoteNextDefault(Questionnaire, usageType) {
+    const hasDefault = await Questionnaire.findOne({ usageType, isDefault: true, isActive: true });
+    if (!hasDefault) {
+        const next = await Questionnaire.findOne({ usageType, isActive: true }).sort({ createdAt: 1 });
+        if (next) {
+            next.isDefault = true;
+            await next.save();
+        }
+    }
+}
+
+/**
  * GET /api/questionnaires
  */
 router.get('/', RequirePermission('questionnaires_view'), async (req, res) => {
@@ -105,6 +134,9 @@ router.post('/', RequirePermission('questionnaires_manage'), async (req, res) =>
             createdBy: req.user._id,
             isActive: true
         });
+
+        // Auto-set as default if first of its usageType
+        await autoSetDefaultIfFirst(Questionnaire, questionnaire);
 
         await AuditLog.create({
             userId: req.user._id,
@@ -212,6 +244,9 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
             isActive: true
         });
 
+        // Auto-set as default if first of its usageType
+        await autoSetDefaultIfFirst(Questionnaire, newQuestionnaire);
+
         // Create Audit Log
         await AuditLog.create({
             userId: req.user._id,
@@ -292,6 +327,9 @@ router.post('/from-template', RequirePermission('questionnaires_manage'), async 
             isTemplate: false
         });
 
+        // Auto-set as default if first of its usageType
+        await autoSetDefaultIfFirst(Questionnaire, questionnaire);
+
         // Audit Log
         await AuditLog.create({
             userId: req.user._id,
@@ -321,8 +359,24 @@ router.put('/:id/status', RequirePermission('questionnaires_manage'), async (req
         const questionnaire = await Questionnaire.findById(req.params.id);
         if (!questionnaire) return res.status(404).json({ success: false, message: 'Questionnaire not found' });
 
+        const wasDefault = questionnaire.isDefault;
+        const usageType = questionnaire.usageType;
         questionnaire.isActive = req.body.isActive;
+
+        // If deactivating a default, clear its default flag and promote next
+        if (!req.body.isActive && wasDefault) {
+            questionnaire.isDefault = false;
+        }
         await questionnaire.save();
+
+        if (!req.body.isActive && wasDefault) {
+            await promoteNextDefault(Questionnaire, usageType);
+        }
+
+        // If re-activating and no default exists, auto-set this one
+        if (req.body.isActive) {
+            await autoSetDefaultIfFirst(Questionnaire, questionnaire);
+        }
 
         res.status(200).json({ success: true, data: { questionnaire } });
     } catch (error) {
@@ -349,6 +403,35 @@ router.put('/:id/set-default', RequirePermission('questionnaires_manage'), async
         await questionnaire.save();
 
         res.status(200).json({ success: true, data: { questionnaire } });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * PUT /api/questionnaires/:id/trigger-rules - Save trigger rules
+ */
+router.put('/:id/trigger-rules', RequirePermission('questionnaires_manage'), async (req, res) => {
+    try {
+        const Questionnaire = QuestionnaireFactory(req.db);
+        const AuditLog = AuditLogFactory(req.db);
+
+        const questionnaire = await Questionnaire.findById(req.params.id);
+        if (!questionnaire) return res.status(404).json({ success: false, message: 'Questionnaire not found' });
+
+        questionnaire.triggerRules = req.body.triggerRules || [];
+        questionnaire.lastModifiedBy = req.user._id;
+        await questionnaire.save();
+
+        await AuditLog.create({
+            userId: req.user._id,
+            action: 'QUESTIONNAIRE_UPDATE',
+            resourceType: 'Questionnaire',
+            resourceId: questionnaire._id,
+            description: `Updated trigger rules for questionnaire: ${questionnaire.title}`
+        });
+
+        res.status(200).json({ success: true, message: 'Trigger rules saved', data: { questionnaire } });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
@@ -404,8 +487,16 @@ router.delete('/:id', RequirePermission('questionnaires_manage'), async (req, re
         if (!questionnaire) return res.status(404).json({ success: false, message: 'Questionnaire not found' });
 
         // Soft delete
+        const wasDefault = questionnaire.isDefault;
+        const usageType = questionnaire.usageType;
         questionnaire.isActive = false;
+        questionnaire.isDefault = false;
         await questionnaire.save();
+
+        // If it was the default, promote the next oldest active one
+        if (wasDefault) {
+            await promoteNextDefault(Questionnaire, usageType);
+        }
 
         res.status(200).json({ success: true, message: 'Questionnaire deactivated' });
     } catch (error) {

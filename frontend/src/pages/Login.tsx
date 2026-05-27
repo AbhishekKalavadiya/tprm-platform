@@ -145,12 +145,9 @@ const Login: React.FC = () => {
                         </div>
                     </div>
                 </CardContent>
-                <CardFooter className="flex flex-col space-y-2 text-center">
-                    <TypographyMuted className="text-[#8f9d98]">
-                        Don't have an account?{" "}
-                        <Link to="/register" className="text-[#5cf2c2] hover:underline font-medium">
-                            Sign up
-                        </Link>
+                <CardFooter className="flex flex-col space-y-2 text-center pb-4">
+                    <TypographyMuted className="text-[#8f9d98] text-xs">
+                        TPRM Enterprise isolation is active
                     </TypographyMuted>
                 </CardFooter>
             </Card>

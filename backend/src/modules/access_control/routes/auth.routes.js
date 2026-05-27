@@ -34,10 +34,14 @@ const registerLimiter = rateLimit({
 // Validation Schemas
 // =============================================================================
 
+const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+={[}\]|:;"'<,>.?\/\\~`]).{8,}$/;
+
 const registerSchema = Joi.object({
     name: Joi.string().required().trim(),
     email: Joi.string().email().required(),
-    password: Joi.string().min(6).required(),
+    password: Joi.string().pattern(passwordRegex).required().messages({
+        'string.pattern.base': 'Password must be at least 8 characters and contain at least one lowercase letter, one uppercase letter, one digit, and one special character.'
+    }),
     companyName: Joi.string().optional().allow(''),
     role: Joi.string().optional() // Optional for initial setup
 });
@@ -52,19 +56,13 @@ const loginSchema = Joi.object({
 // =============================================================================
 
 /**
- * Register new Tenant & User
+ * Register new Tenant & User (DISABLED - Provisioning done by Super Admin)
  */
-router.post('/register', registerLimiter, validateRequest(registerSchema), async (req, res) => {
-    try {
-        const result = await AuthService.register(req.body);
-        res.status(201).json({
-            success: true,
-            message: 'Registration successful',
-            data: result
-        });
-    } catch (error) {
-        res.status(400).json({ success: false, message: error.message });
-    }
+router.post('/register', registerLimiter, async (req, res) => {
+    return res.status(403).json({
+        success: false,
+        message: 'Public registration is disabled. Tenant database provisioning must be performed by the platform Super Admin.'
+    });
 });
 
 /**
@@ -313,6 +311,128 @@ router.post('/dev-vendor-create', async (req, res) => {
         });
     } catch (error) {
         console.error('[DEV-CREATE] Error:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// =============================================================================
+// GET /api/auth/activation-status
+// =============================================================================
+router.get('/activation-status', async (req, res) => {
+    try {
+        const { tenant, token } = req.query;
+        if (!tenant || !token) {
+            return res.status(400).json({ success: false, message: 'Tenant and token parameters are required.' });
+        }
+
+        const { getTenantConnection } = require('../../../../config/dbManager');
+        const UserModelFactory = require('../models/User');
+
+        const databaseName = tenant.startsWith('tprm_') ? tenant : `tprm_${tenant}`;
+        const db = await getTenantConnection(databaseName);
+
+        const crypto = require('crypto');
+        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+        const User = UserModelFactory(db);
+        const user = await User.findOne({
+            activationToken: hashedToken,
+            activationExpires: { $gt: new Date() }
+        });
+
+        if (!user) {
+            return res.status(400).json({ success: false, message: 'This activation link is invalid or has expired. Please contact your platform administrator.' });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: {
+                email: user.email,
+                name: user.name
+            }
+        });
+    } catch (error) {
+        console.error('[ACTIVATION-STATUS] Error:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// =============================================================================
+// POST /api/auth/activate
+// =============================================================================
+router.post('/activate', async (req, res) => {
+    try {
+        const { tenant, token, password } = req.body;
+        if (!tenant || !token || !password) {
+            return res.status(400).json({ success: false, message: 'Tenant, token, and password are required.' });
+        }
+
+        // Backend Password Requirement Validation (matches frontend checks)
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+={[}\]|:;"'<,>.?\/\\~`]).{8,}$/;
+        if (!passwordRegex.test(password)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must be at least 8 characters and contain at least one lowercase letter, one uppercase letter, one digit, and one special character.'
+            });
+        }
+
+        const { getTenantConnection } = require('../../../../config/dbManager');
+        const UserModelFactory = require('../models/User');
+
+        const databaseName = tenant.startsWith('tprm_') ? tenant : `tprm_${tenant}`;
+        const db = await getTenantConnection(databaseName);
+
+        const crypto = require('crypto');
+        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+        const User = UserModelFactory(db);
+        const user = await User.findOne({
+            activationToken: hashedToken,
+            activationExpires: { $gt: new Date() }
+        });
+
+        if (!user) {
+            return res.status(400).json({ success: false, message: 'This activation link is invalid or has expired. Please contact your platform administrator.' });
+        }
+
+        // Update password and activate user
+        user.password = password;
+        user.isActive = true;
+        user.activationToken = undefined;
+        user.activationExpires = undefined;
+        await user.save();
+
+        // Get Master Tenant context to generate JWT Token
+        const { getMasterConnection } = require('../../../../config/masterDb');
+        const MasterTenantSchema = require('../../admin/models/MasterTenant');
+        const masterConn = await getMasterConnection();
+        const MasterTenant = masterConn.models.MasterTenant || masterConn.model('MasterTenant', MasterTenantSchema);
+        
+        const masterTenant = await MasterTenant.findOne({ slug: tenant });
+        if (!masterTenant) {
+            return res.status(404).json({ success: false, message: 'Tenant record not found in Master DB.' });
+        }
+
+        // Generate Session Token
+        const tokenString = AuthService.generateToken(user, masterTenant);
+
+        res.status(200).json({
+            success: true,
+            message: 'Account activated successfully.',
+            data: {
+                token: tokenString,
+                user: {
+                    id: user._id,
+                    name: user.name,
+                    email: user.email,
+                    role: user.role,
+                    tenantId: masterTenant._id,
+                    isSuperAdmin: user.email.toLowerCase() === (process.env.SUPER_ADMIN_EMAIL || '').toLowerCase()
+                }
+            }
+        });
+    } catch (error) {
+        console.error('[ACTIVATE] Error:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 });

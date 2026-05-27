@@ -42,15 +42,14 @@ router.post('/tenants',
     [
         body('name').trim().notEmpty(),
         body('adminEmail').isEmail(),
-        body('adminName').trim().notEmpty(),
-        body('password').isLength({ min: 6 })
+        body('adminName').trim().notEmpty()
     ],
     async (req, res) => {
         try {
             const errors = validationResult(req);
             if (!errors.isEmpty()) return res.status(400).json({ success: false, errors: errors.array() });
 
-            const { name, adminEmail, adminName, password, industry, plan } = req.body;
+            const { name, adminEmail, adminName, industry, plan } = req.body;
             const masterConn = await getMasterConnection();
             const MasterTenant = masterConn.model('MasterTenant', MasterTenantSchema);
 
@@ -69,18 +68,31 @@ router.post('/tenants',
             await createTenantDatabase(slug);
             const tenantDb = await getTenantConnection(databaseName);
 
-            // Create Admin in Tenant DB
-            // We need to use the User Factory logic or direct schema
-            // Using direct schema for bootstrapping
-            // Note: We might need to handle Password Hashing if using raw Schema without hooks/salt logic depending on implementation
-            // Assuming Schema has pre-save hooks
+            // Generate Cryptographic Activation Token (SHA-256 DB Hash + Raw Url Token)
+            const crypto = require('crypto');
+            const rawToken = crypto.randomBytes(32).toString('hex');
+            const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+            const activationExpires = new Date(Date.now() + 5 * 60 * 60 * 1000); // 5 Hours
 
             const User = UserFactory(tenantDb);
             await User.create({
-                name: adminName, email: adminEmail, password, role: 'Administrator', isActive: true
+                name: adminName,
+                email: adminEmail,
+                role: 'Administrator',
+                isActive: false, // Inactive until account activation
+                activationToken: hashedToken,
+                activationExpires
             });
 
-            res.status(201).json({ success: true, message: 'Tenant provisioned', data: newTenant });
+            const frontendUrl = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0] : 'http://localhost:3000';
+            const activationLink = `${frontendUrl}/activate?tenant=${slug}&token=${rawToken}`;
+
+            res.status(201).json({
+                success: true,
+                message: 'Tenant provisioned successfully. Share the activation link with the client.',
+                data: newTenant,
+                activationLink
+            });
         } catch (error) {
             res.status(500).json({ success: false, message: error.message });
         }
@@ -270,4 +282,63 @@ router.put('/tenants/:id', async (req, res) => {
     }
 });
 
+// =============================================================================
+// POST /api/admin/tenants/:id/regenerate-activation
+// =============================================================================
+router.post('/tenants/:id/regenerate-activation', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const masterConn = await getMasterConnection();
+        const MasterTenant = masterConn.model('MasterTenant', MasterTenantSchema);
+
+        const tenant = await MasterTenant.findById(id);
+        if (!tenant) {
+            return res.status(404).json({ success: false, message: 'Tenant not found' });
+        }
+
+        // Connect to tenant DB and find the admin user
+        const tenantDb = await getTenantConnection(tenant.databaseName);
+        const User = UserFactory(tenantDb);
+
+        // Find the Administrator user for this tenant (the first one, typically the original admin)
+        const adminUser = await User.findOne({ role: 'Administrator' }).select('+password');
+        if (!adminUser) {
+            return res.status(404).json({ success: false, message: 'No administrator user found for this tenant' });
+        }
+
+        // Check if user already has a password set (account was already activated)
+        if (adminUser.password && adminUser.isActive) {
+            return res.status(400).json({
+                success: false,
+                message: `Admin user (${adminUser.email}) has already activated their account and set a password. A new activation link is not needed.`
+            });
+        }
+
+        // Generate a fresh cryptographic activation token
+        const crypto = require('crypto');
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+        const activationExpires = new Date(Date.now() + 5 * 60 * 60 * 1000); // 5 Hours
+
+        // Update the user with the new token
+        adminUser.activationToken = hashedToken;
+        adminUser.activationExpires = activationExpires;
+        adminUser.isActive = false; // Keep inactive until they activate
+        await adminUser.save({ validateModifiedOnly: true });
+
+        const frontendUrl = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0] : 'http://localhost:3000';
+        const activationLink = `${frontendUrl}/activate?tenant=${tenant.slug}&token=${rawToken}`;
+
+        res.status(200).json({
+            success: true,
+            message: `New activation link generated for ${adminUser.email}. Valid for 5 hours.`,
+            activationLink
+        });
+    } catch (error) {
+        console.error('[REGENERATE-ACTIVATION] Error:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 module.exports = router;
+

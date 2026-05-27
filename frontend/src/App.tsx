@@ -16,6 +16,7 @@ import Landing from './pages/Landing';
 import FeaturePage from './pages/FeaturePage';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import Activate from './pages/Activate';
 import SetupAccount from './pages/SetupAccount';
 import Dashboard from './pages/Dashboard';
 import Vendors from './pages/Vendors';
@@ -81,7 +82,8 @@ const App: React.FC = () => {
                     <Route path="/trust-cards/public/:publicToken" element={<TrustCardPublic />} />
 
                     <Route path="/login" element={<Login />} />
-                    <Route path="/register" element={<Register />} />
+                    <Route path="/register" element={<Navigate to="/login" replace />} />
+                    <Route path="/activate" element={<Activate />} />
                     <Route path="/setup-account" element={<SetupAccount />} />
 
                     {/* Protected Routes */}

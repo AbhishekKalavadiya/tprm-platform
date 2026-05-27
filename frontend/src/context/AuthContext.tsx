@@ -23,6 +23,7 @@ interface AuthContextType {
     tprmEnabled: boolean;
     // LLM Validation
     llmValidationEnabled: boolean;
+    activate: (activationData: any) => Promise<ApiResponse<any>>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -82,6 +83,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // Register return might have different structure, check user object
         if (user.tenantId || user.tenant) {
             localStorage.setItem('tenantId', user.tenantId || user.tenant);
+        }
+        setUser(user);
+
+        return response.data;
+    };
+
+    const activate = async (activationData: any) => {
+        const response = await api.post('/auth/activate', activationData);
+        const { token, user } = response.data.data;
+
+        localStorage.setItem('token', token);
+        if (user.tenantId) {
+            localStorage.setItem('tenantId', user.tenantId);
         }
         setUser(user);
 
@@ -167,7 +181,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         cmEnabled,
         cmTier,
         tprmEnabled,
-        llmValidationEnabled
+        llmValidationEnabled,
+        activate
     };
 
     return (

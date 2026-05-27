@@ -26,7 +26,11 @@ import {
     Search,
     Trash2,
     MoreHorizontal,
-    ExternalLink
+    ExternalLink,
+    Copy,
+    Check,
+    RefreshCw,
+    Loader2
 } from 'lucide-react';
 import { TypographyH2, TypographyMuted } from "../components/ui/typography";
 
@@ -68,10 +72,13 @@ const SuperAdminDashboard: React.FC = () => {
         name: '',
         adminEmail: '',
         adminName: '',
-        password: '',
         plan: 'Enterprise'
     });
     const [submitting, setSubmitting] = useState(false);
+
+    // Activation Link State
+    const [activationLink, setActivationLink] = useState('');
+    const [isLinkOpen, setIsLinkOpen] = useState(false);
 
     const [deleteConfirmation, setDeleteConfirmation] = useState<{ isOpen: boolean; tenantId: string; tenantName: string }>({
         isOpen: false,
@@ -88,6 +95,9 @@ const SuperAdminDashboard: React.FC = () => {
         cmTier: 'starter'
     });
     const [cmUpdating, setCmUpdating] = useState(false);
+
+    // Regenerate Activation Link State
+    const [regeneratingTenantId, setRegeneratingTenantId] = useState<string | null>(null);
 
     useEffect(() => {
         fetchTenants();
@@ -110,12 +120,21 @@ const SuperAdminDashboard: React.FC = () => {
     const handleCreateTenant = async (e: React.FormEvent) => {
         e.preventDefault();
         setSubmitting(true);
+        setError('');
         try {
-            await api.post('/admin/tenants', formData);
-            await fetchTenants();
-            setIsCreateOpen(false);
-            setFormData({ name: '', adminEmail: '', adminName: '', password: '', plan: 'Enterprise' });
-            // Should show success toast here
+            const response = await api.post('/admin/tenants', formData);
+            if (response.data.success) {
+                await fetchTenants();
+                setIsCreateOpen(false);
+                setFormData({ name: '', adminEmail: '', adminName: '', plan: 'Enterprise' });
+                
+                if (response.data.activationLink) {
+                    setActivationLink(response.data.activationLink);
+                    setIsLinkOpen(true);
+                } else {
+                    showToast('Tenant created successfully', 'success');
+                }
+            }
         } catch (err: any) {
             console.error('Create tenant error:', err);
             setError(err.response?.data?.message || 'Failed to create tenant');
@@ -165,6 +184,23 @@ const SuperAdminDashboard: React.FC = () => {
             showToast(err.response?.data?.message || 'Failed to update CM configuration', 'error');
         } finally {
             setCmUpdating(false);
+        }
+    };
+
+    const handleRegenerateActivation = async (tenantId: string, tenantName: string) => {
+        try {
+            setRegeneratingTenantId(tenantId);
+            const response = await api.post(`/admin/tenants/${tenantId}/regenerate-activation`);
+            if (response.data.success && response.data.activationLink) {
+                setActivationLink(response.data.activationLink);
+                setIsLinkOpen(true);
+                showToast(`New activation link generated for ${tenantName}`, 'success');
+            }
+        } catch (err: any) {
+            const msg = err.response?.data?.message || 'Failed to regenerate activation link';
+            showToast(msg, 'error');
+        } finally {
+            setRegeneratingTenantId(null);
         }
     };
 
@@ -241,19 +277,6 @@ const SuperAdminDashboard: React.FC = () => {
                                             />
                                         </div>
 
-                                        <div className="space-y-2">
-                                            <Label htmlFor="password">Initial Password</Label>
-                                            <Input
-                                                id="password"
-                                                type="password"
-                                                placeholder="******"
-                                                value={formData.password}
-                                                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                                required
-                                                minLength={6}
-                                            />
-                                        </div>
-
                                         <DialogFooter className="pt-4">
                                             <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
                                             <Button type="submit" disabled={submitting}>
@@ -261,6 +284,51 @@ const SuperAdminDashboard: React.FC = () => {
                                             </Button>
                                         </DialogFooter>
                                     </form>
+                                </DialogContent>
+                            </Dialog>
+
+                            {/* Tenant Provisioned Successfully & Secret Activation Link Modal */}
+                            <Dialog open={isLinkOpen} onOpenChange={setIsLinkOpen}>
+                                <DialogContent className="sm:max-w-[550px] bg-slate-900 border-slate-800 text-slate-100">
+                                    <DialogHeader>
+                                        <DialogTitle className="flex items-center gap-2 text-xl font-bold text-emerald-500">
+                                            <Check className="h-6 w-6 text-emerald-400" />
+                                            Tenant Provisioned Successfully
+                                        </DialogTitle>
+                                        <CardDescription className="pt-2 text-slate-400">
+                                            The logical and physical database environments have been completely isolated and bootstrapped. 
+                                            <span className="font-semibold block mt-1 text-slate-300">Please copy the one-time activation link below.</span>
+                                            This link is active for <strong className="text-amber-500">5 hours</strong> and allows the client admin to securely set their password.
+                                        </CardDescription>
+                                    </DialogHeader>
+                                    <div className="space-y-4 py-4">
+                                        <div className="space-y-2">
+                                            <Label className="text-slate-400 text-xs font-semibold uppercase tracking-wider">Secret Activation Link</Label>
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    readOnly
+                                                    value={activationLink}
+                                                    className="font-mono text-sm bg-slate-950 border-slate-800 text-slate-200 focus-visible:ring-0"
+                                                />
+                                                <Button
+                                                    onClick={() => {
+                                                        navigator.clipboard.writeText(activationLink);
+                                                        showToast('Activation link copied to clipboard', 'success');
+                                                    }}
+                                                    className="bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+                                                >
+                                                    <Copy className="h-4 w-4 mr-2" />
+                                                    Copy
+                                                </Button>
+                                            </div>
+                                        </div>
+                                        <div className="rounded-md bg-amber-950/20 border border-amber-900/50 p-3 text-xs text-amber-400">
+                                            <strong>🔒 Security Warning:</strong> This link is one-time use only. For security, do not post it in public chat channels. Once the administrator sets their password, the link is permanently invalidated.
+                                        </div>
+                                    </div>
+                                    <DialogFooter>
+                                        <Button className="bg-slate-850 hover:bg-slate-800 text-white w-full sm:w-auto" onClick={() => setIsLinkOpen(false)}>Done</Button>
+                                    </DialogFooter>
                                 </DialogContent>
                             </Dialog>
 
@@ -406,6 +474,26 @@ const SuperAdminDashboard: React.FC = () => {
                                                                 >
                                                                     CM Config
                                                                 </Button>
+                                                                {/* Regenerate Activation Link — only for non-self tenants */}
+                                                                {currentUser?.tenantId?.toString() !== tenant._id?.toString() &&
+                                                                    tenant.slug !== 'datafly' &&
+                                                                    tenant.databaseName !== 'tprm_datafly' && (
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="sm"
+                                                                            className="h-8 px-2 text-xs text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                                                                            title="Regenerate Activation Link"
+                                                                            onClick={() => handleRegenerateActivation(tenant._id, tenant.name)}
+                                                                            disabled={regeneratingTenantId === tenant._id}
+                                                                        >
+                                                                            {regeneratingTenantId === tenant._id ? (
+                                                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                                                            ) : (
+                                                                                <RefreshCw className="h-4 w-4 mr-1" />
+                                                                            )}
+                                                                            {regeneratingTenantId === tenant._id ? '' : 'Reactivate'}
+                                                                        </Button>
+                                                                    )}
                                                                 {/* Hide delete button for the current tenant and system-critical tenants (self-protection) */}
                                                                 {currentUser?.tenantId?.toString() !== tenant._id?.toString() &&
                                                                     tenant.slug !== 'datafly' &&

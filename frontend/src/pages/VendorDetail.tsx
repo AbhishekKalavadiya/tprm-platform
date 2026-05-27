@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { VendorStatusBadge, AssessmentStatusBadge } from '../components/StatusBadges';
 import VendorLifecycleTimeline from '../components/VendorLifecycleTimeline';
 import { Container, VStack } from '../components/ui/layout';
@@ -41,7 +42,7 @@ import {
 } from 'lucide-react';
 import api, { API_BASE_URL } from '../services/api';
 // import { EvidenceScoreBadge } from '../components/evidence/EvidenceScoreBadge';
-import { Vendor, Assessment, TenantConfig, Risk } from '../types';
+import { Vendor, Assessment, TenantConfig, Risk, User as UserType } from '../types';
 import { cn } from '../lib/utils';
 import VendorStatusTimeline from '../components/VendorStatusTimeline';
 import { VendorAssessmentHistory } from '../components/VendorAssessmentHistory';
@@ -58,6 +59,11 @@ import { TypographyH1, TypographyMuted } from '../components/ui/typography';
 import { OffboardVendorDialog } from '../components/OffboardVendorDialog';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/Alert';
 import CustomAttributeDisplay from '../components/CustomAttributeDisplay';
+import CustomAttributeFields from '../components/CustomAttributeFields';
+import { MultiSelect, Option } from '../components/ui/multi-select';
+import { TagsInput } from '../components/TagsInput';
+import { Combobox, ComboboxOption } from '../components/ui/combobox';
+import { Textarea } from '../components/ui/textarea';
 import {
     Dialog,
     DialogContent,
@@ -90,6 +96,7 @@ const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
 const VendorDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const { hasRole } = useAuth();
     const [vendor, setVendor] = useState<Vendor | null>(null);
     const [assessments, setAssessments] = useState<Assessment[]>([]);
     const [risks, setRisks] = useState<Risk[]>([]);
@@ -119,6 +126,11 @@ const VendorDetail: React.FC = () => {
         website: '',
         industry: 'Other',
         riskTier: 'Medium',
+        internalOwner: '',
+        assessorId: '',
+        dataElements: [] as string[],
+        tags: [] as string[],
+        customAttributes: {} as Record<string, any>,
         contractValue: '',
         contractStartDate: '',
         contractEndDate: '',
@@ -127,15 +139,55 @@ const VendorDetail: React.FC = () => {
     });
     const [saving, setSaving] = useState(false);
 
+    // Edit dialog lookup data (same as Vendors.tsx)
+    const [internalOwners, setInternalOwners] = useState<UserType[]>([]);
+    const [assessors, setAssessors] = useState<UserType[]>([]);
+    const [dataElementOptions, setDataElementOptions] = useState<Option[]>([]);
+    const [contactSuggestions, setContactSuggestions] = useState<ComboboxOption[]>([]);
+
     // Risk Filters
     const [riskFilter, setRiskFilter] = useState({
         openOnly: true,
         severity: 'All',
         assessmentId: 'All'
     });
+    // Fetch edit dialog lookup data
+    const fetchEditLookupData = async () => {
+        try {
+            const response = await api.get('/users?limit=100');
+            const owners = response.data.data.users.filter((u: UserType) => u.role === 'Business Owner');
+            setInternalOwners(owners);
+            const assessorList = response.data.data.users.filter((u: UserType) => u.role === 'Assessor');
+            setAssessors(assessorList);
+        } catch (err) {
+            console.error('Failed to load users for edit dialog');
+        }
+        try {
+            const response = await api.get('/tenants/settings');
+            if (response.data.success && response.data.data.dataElementOptions) {
+                setDataElementOptions(response.data.data.dataElementOptions.map((opt: string) => ({ label: opt, value: opt })));
+            }
+        } catch (err) {
+            console.error('Failed to load tenant settings');
+        }
+        try {
+            const response = await api.get('/vendors/contacts');
+            const suggestions = response.data.data.map((c: any) => ({
+                value: c.name,
+                label: c.name,
+                email: c.email
+            }));
+            setContactSuggestions(suggestions);
+        } catch (err) {
+            console.error('Failed to load contacts');
+        }
+    };
+
     const handleOpenEditDialog = () => {
         if (!vendor) return;
         const v = vendor as any;
+        // Fetch lookup data for the edit dialog
+        fetchEditLookupData();
         setEditFormData({
             name: vendor.name || '',
             department: vendor.department || '',
@@ -146,6 +198,11 @@ const VendorDetail: React.FC = () => {
             website: vendor.website || '',
             industry: vendor.industry || 'Other',
             riskTier: vendor.riskTier || 'Medium',
+            internalOwner: typeof vendor.internalOwner === 'object' ? vendor.internalOwner?._id || '' : (vendor.internalOwner || ''),
+            assessorId: typeof vendor.assessorId === 'object' ? vendor.assessorId?._id || '' : (vendor.assessorId || ''),
+            dataElements: vendor.dataElements || [],
+            tags: vendor.tags || [],
+            customAttributes: v.customAttributes || {},
             contractValue: v.contract?.value?.toString() || '',
             contractStartDate: v.contract?.startDate ? new Date(v.contract.startDate).toISOString().split('T')[0] : '',
             contractEndDate: v.contract?.endDate ? new Date(v.contract.endDate).toISOString().split('T')[0] : '',
@@ -169,7 +226,7 @@ const VendorDetail: React.FC = () => {
             if (editFormData.contractRenewalDate) contract.renewalDate = new Date(editFormData.contractRenewalDate);
             if (editFormData.paymentTerms) contract.paymentTerms = editFormData.paymentTerms;
 
-            // Build payload
+            // Build payload — includes all fields the Admin edit dialog has
             const payload: any = {
                 name: editFormData.name,
                 department: editFormData.department,
@@ -179,8 +236,22 @@ const VendorDetail: React.FC = () => {
                 contactPhone: editFormData.contactPhone,
                 website: editFormData.website,
                 industry: editFormData.industry,
-                riskTier: editFormData.riskTier
+                riskTier: editFormData.riskTier,
+                dataElements: editFormData.dataElements,
+                tags: editFormData.tags,
+                customAttributes: editFormData.customAttributes
             };
+
+            // Only send owner/assessor if set
+            if (editFormData.internalOwner) payload.internalOwner = editFormData.internalOwner;
+            if (editFormData.assessorId) payload.assessorId = editFormData.assessorId;
+
+            // Remove empty string values
+            Object.keys(payload).forEach(key => {
+                if (payload[key] === '') {
+                    delete payload[key];
+                }
+            });
 
             // Preserve existing contract fields (like documentUrl)
             if (Object.keys(contract).length > 0 || (vendor as any).contract) {
@@ -1312,41 +1383,38 @@ const VendorDetail: React.FC = () => {
                 onSuccess={fetchData}
             />
 
-            {/* Edit Vendor Dialog */}
+            {/* Edit Vendor Dialog — Full-Featured (matches Vendors.tsx Admin dialog) */}
             <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-                <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
-                    <DialogHeader>
-                        <DialogTitle>Edit Vendor</DialogTitle>
-                        <DialogDescription>Update vendor information and contract details.</DialogDescription>
-                    </DialogHeader>
+                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0">
+                    {/* Premium Gradient Header */}
+                    <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5 text-white rounded-t-lg">
+                        <DialogHeader className="space-y-1">
+                            <DialogTitle className="text-lg font-semibold text-white">
+                                Edit Vendor
+                            </DialogTitle>
+                            <DialogDescription className="text-blue-100 text-sm">
+                                Update vendor information below.
+                            </DialogDescription>
+                        </DialogHeader>
+                    </div>
 
-                    <div className="space-y-4 py-4">
-                        {/* Basic Info */}
-                        <div className="space-y-3">
-                            <h4 className="text-sm font-semibold text-slate-700">Basic Information</h4>
-                            <Grid cols={2} gap={4}>
+                    <div className="px-6 py-5 space-y-6">
+
+                        {/* ── Section: Vendor Details ── */}
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <div className="h-5 w-1 rounded-full bg-blue-500" />
+                                <h3 className="text-sm font-semibold text-slate-800">Vendor Details</h3>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="edit-name">Vendor Name *</Label>
-                                    <Input
-                                        id="edit-name"
-                                        value={editFormData.name}
-                                        onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
-                                    />
+                                    <Label htmlFor="edit-name" className="text-xs font-medium text-slate-600">Vendor Name <span className="text-red-500">*</span></Label>
+                                    <Input id="edit-name" value={editFormData.name} onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })} placeholder="Enter vendor name" />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="edit-department">Department</Label>
-                                    <Input
-                                        id="edit-department"
-                                        value={editFormData.department}
-                                        onChange={(e) => setEditFormData({ ...editFormData, department: e.target.value })}
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit-industry">Industry</Label>
+                                    <Label htmlFor="edit-industry" className="text-xs font-medium text-slate-600">Industry</Label>
                                     <Select value={editFormData.industry} onValueChange={(val) => setEditFormData({ ...editFormData, industry: val })}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select Industry" />
-                                        </SelectTrigger>
+                                        <SelectTrigger><SelectValue placeholder="Select Industry" /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="IT Services">IT Services</SelectItem>
                                             <SelectItem value="Cloud Provider">Cloud Provider</SelectItem>
@@ -1363,11 +1431,114 @@ const VendorDetail: React.FC = () => {
                                     </Select>
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="edit-riskTier">Risk Tier</Label>
+                                    <Label htmlFor="edit-department" className="text-xs font-medium text-slate-600">Department</Label>
+                                    <Input id="edit-department" value={editFormData.department} onChange={(e) => setEditFormData({ ...editFormData, department: e.target.value })} placeholder="e.g. IT, Legal, HR" />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-medium text-slate-600">Data Elements</Label>
+                                    <MultiSelect
+                                        options={dataElementOptions}
+                                        selected={editFormData.dataElements}
+                                        onChange={(selected) => setEditFormData({ ...editFormData, dataElements: selected })}
+                                        placeholder="Select Data Elements"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 col-span-2">
+                                    <Label htmlFor="edit-description" className="text-xs font-medium text-slate-600">Description</Label>
+                                    <textarea
+                                        className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                        value={editFormData.description}
+                                        onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+                                        rows={2}
+                                        placeholder="Brief description of the vendor and services provided"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 col-span-2">
+                                    <Label className="text-xs font-medium text-slate-600">Tags</Label>
+                                    <TagsInput
+                                        tags={editFormData.tags}
+                                        onChange={(tags) => setEditFormData({ ...editFormData, tags })}
+                                        placeholder="Add tag (e.g., Critical, Cloud Provider, GDPR)"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* ── Section: People ── */}
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <div className="h-5 w-1 rounded-full bg-emerald-500" />
+                                <h3 className="text-sm font-semibold text-slate-800">People</h3>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-medium text-slate-600">Internal Business Owner</Label>
+                                    <Combobox
+                                        options={internalOwners.map(u => ({ value: u._id, label: u.name, email: u.email }))}
+                                        value={editFormData.internalOwner}
+                                        onChange={(val) => setEditFormData({ ...editFormData, internalOwner: val })}
+                                        placeholder="Search Internal Owner"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-medium text-slate-600">Assessor (Optional)</Label>
+                                    <Combobox
+                                        options={assessors.map(u => ({ value: u._id, label: u.name, email: u.email }))}
+                                        value={editFormData.assessorId}
+                                        onChange={(val) => setEditFormData({ ...editFormData, assessorId: val })}
+                                        placeholder="Search Assessor"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-medium text-slate-600">Vendor PoC Name <span className="text-red-500">*</span></Label>
+                                    <Combobox
+                                        options={contactSuggestions}
+                                        value={editFormData.contactName}
+                                        onChange={(val) => setEditFormData({ ...editFormData, contactName: val })}
+                                        onSelect={(opt) => {
+                                            if (opt.email) {
+                                                setEditFormData(prev => ({ ...prev, contactEmail: opt.email || prev.contactEmail }));
+                                            }
+                                        }}
+                                        onPreview={(opt) => {
+                                            setEditFormData(prev => ({ ...prev, contactEmail: opt.email || "" }));
+                                        }}
+                                        placeholder="Search or enter name"
+                                        allowCustom={true}
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-medium text-slate-600">Vendor PoC Email <span className="text-red-500">*</span></Label>
+                                    <Combobox
+                                        options={contactSuggestions.map(c => ({ value: c.email || '', label: c.email || '', name: c.label }))}
+                                        value={editFormData.contactEmail}
+                                        onChange={(val) => setEditFormData({ ...editFormData, contactEmail: val })}
+                                        onSelect={(opt) => {
+                                            if (opt.name) {
+                                                setEditFormData(prev => ({ ...prev, contactName: opt.name || prev.contactName }));
+                                            }
+                                        }}
+                                        onPreview={(opt) => {
+                                            setEditFormData(prev => ({ ...prev, contactName: opt.name || "" }));
+                                        }}
+                                        placeholder="Search or enter email"
+                                        allowCustom={true}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* ── Section: Risk & Compliance ── */}
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <div className="h-5 w-1 rounded-full bg-amber-500" />
+                                <h3 className="text-sm font-semibold text-slate-800">Risk & Compliance</h3>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-medium text-slate-600">Initial Risk Tier</Label>
                                     <Select value={editFormData.riskTier} onValueChange={(val) => setEditFormData({ ...editFormData, riskTier: val })}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select Risk Tier" />
-                                        </SelectTrigger>
+                                        <SelectTrigger><SelectValue placeholder="Select Risk Tier" /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="Critical">Critical</SelectItem>
                                             <SelectItem value="High">High</SelectItem>
@@ -1376,126 +1547,68 @@ const VendorDetail: React.FC = () => {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit-website">Website</Label>
-                                    <Input
-                                        id="edit-website"
-                                        value={editFormData.website}
-                                        onChange={(e) => setEditFormData({ ...editFormData, website: e.target.value })}
-                                    />
+                                <div className="flex items-end pb-0.5">
+                                    <p className="text-[11px] text-slate-400 italic">Auto-updated after inherent risk assessment</p>
                                 </div>
-                            </Grid>
+                            </div>
                         </div>
 
-                        {/* Contact Info */}
-                        <div className="space-y-3 pt-3 border-t">
-                            <h4 className="text-sm font-semibold text-slate-700">Contact Information</h4>
-                            <Grid cols={2} gap={4}>
+                        {/* ── Section: Contract Information ── */}
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <div className="h-5 w-1 rounded-full bg-violet-500" />
+                                <h3 className="text-sm font-semibold text-slate-800">Contract Information</h3>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="edit-contactName">Contact Name *</Label>
-                                    <Input
-                                        id="edit-contactName"
-                                        value={editFormData.contactName}
-                                        onChange={(e) => setEditFormData({ ...editFormData, contactName: e.target.value })}
-                                    />
+                                    <Label htmlFor="edit-contractValue" className="text-xs font-medium text-slate-600">Contract Value ($)</Label>
+                                    <Input id="edit-contractValue" type="number" placeholder="e.g. 50000" value={editFormData.contractValue} onChange={(e) => setEditFormData({ ...editFormData, contractValue: e.target.value })} />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="edit-contactEmail">Contact Email *</Label>
-                                    <Input
-                                        id="edit-contactEmail"
-                                        type="email"
-                                        value={editFormData.contactEmail}
-                                        onChange={(e) => setEditFormData({ ...editFormData, contactEmail: e.target.value })}
-                                    />
+                                    <Label htmlFor="edit-paymentTerms" className="text-xs font-medium text-slate-600">Payment Terms</Label>
+                                    <Input id="edit-paymentTerms" placeholder="e.g. Net 30, Monthly" value={editFormData.paymentTerms} onChange={(e) => setEditFormData({ ...editFormData, paymentTerms: e.target.value })} />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="edit-contactPhone">Contact Phone</Label>
-                                    <Input
-                                        id="edit-contactPhone"
-                                        value={editFormData.contactPhone}
-                                        onChange={(e) => setEditFormData({ ...editFormData, contactPhone: e.target.value })}
-                                    />
+                                    <Label htmlFor="edit-contractStartDate" className="text-xs font-medium text-slate-600">Start Date</Label>
+                                    <Input id="edit-contractStartDate" type="date" value={editFormData.contractStartDate} onChange={(e) => setEditFormData({ ...editFormData, contractStartDate: e.target.value })} />
                                 </div>
-                            </Grid>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="edit-contractEndDate" className="text-xs font-medium text-slate-600">End Date</Label>
+                                    <Input id="edit-contractEndDate" type="date" value={editFormData.contractEndDate} onChange={(e) => setEditFormData({ ...editFormData, contractEndDate: e.target.value })} />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="edit-contractRenewalDate" className="text-xs font-medium text-slate-600">Renewal Date</Label>
+                                    <Input id="edit-contractRenewalDate" type="date" value={editFormData.contractRenewalDate} onChange={(e) => setEditFormData({ ...editFormData, contractRenewalDate: e.target.value })} />
+                                </div>
+                            </div>
                         </div>
 
-                        {/* Contract Info */}
-                        <div className="space-y-3 pt-3 border-t">
-                            <h4 className="text-sm font-semibold text-slate-700">Contract Information</h4>
-                            <Grid cols={2} gap={4}>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit-contractValue">Contract Value ($)</Label>
-                                    <Input
-                                        id="edit-contractValue"
-                                        type="number"
-                                        placeholder="e.g. 50000"
-                                        value={editFormData.contractValue}
-                                        onChange={(e) => setEditFormData({ ...editFormData, contractValue: e.target.value })}
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit-paymentTerms">Payment Terms</Label>
-                                    <Input
-                                        id="edit-paymentTerms"
-                                        placeholder="e.g. Net 30"
-                                        value={editFormData.paymentTerms}
-                                        onChange={(e) => setEditFormData({ ...editFormData, paymentTerms: e.target.value })}
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit-contractStartDate">Start Date</Label>
-                                    <Input
-                                        id="edit-contractStartDate"
-                                        type="date"
-                                        value={editFormData.contractStartDate}
-                                        onChange={(e) => setEditFormData({ ...editFormData, contractStartDate: e.target.value })}
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit-contractEndDate">End Date</Label>
-                                    <Input
-                                        id="edit-contractEndDate"
-                                        type="date"
-                                        value={editFormData.contractEndDate}
-                                        onChange={(e) => setEditFormData({ ...editFormData, contractEndDate: e.target.value })}
-                                    />
-                                </div>
-                                <div className="space-y-1.5 md:col-span-2">
-                                    <Label htmlFor="edit-contractRenewalDate">Renewal Date</Label>
-                                    <Input
-                                        id="edit-contractRenewalDate"
-                                        type="date"
-                                        value={editFormData.contractRenewalDate}
-                                        onChange={(e) => setEditFormData({ ...editFormData, contractRenewalDate: e.target.value })}
-                                    />
-                                </div>
-                            </Grid>
-                        </div>
-
-                        {/* Description */}
-                        <div className="space-y-1.5 pt-3 border-t">
-                            <Label htmlFor="edit-description">Description</Label>
-                            <textarea
-                                id="edit-description"
-                                className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                                value={editFormData.description}
-                                onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
-                                rows={2}
+                        {/* ── Section: Custom Attributes ── */}
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <div className="h-5 w-1 rounded-full bg-slate-400" />
+                                <h3 className="text-sm font-semibold text-slate-800">Custom Attributes</h3>
+                            </div>
+                            <CustomAttributeFields
+                                entityType="Vendor"
+                                values={editFormData.customAttributes}
+                                onChange={(customAttributes) => setEditFormData({ ...editFormData, customAttributes })}
                             />
                         </div>
-                    </div>
 
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setEditDialogOpen(false)}>Cancel</Button>
-                        <Button onClick={handleSaveEdit} disabled={saving}>
-                            {saving ? (
-                                <>
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                    Saving...
-                                </>
-                            ) : 'Save Changes'}
-                        </Button>
-                    </DialogFooter>
+                        {/* Footer */}
+                        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+                            <Button type="button" variant="outline" onClick={() => setEditDialogOpen(false)} className="px-5">Cancel</Button>
+                            <Button onClick={handleSaveEdit} disabled={saving} className="px-5 bg-blue-600 hover:bg-blue-700">
+                                {saving ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                        Saving...
+                                    </>
+                                ) : 'Update Vendor'}
+                            </Button>
+                        </div>
+                    </div>
                 </DialogContent>
             </Dialog>
         </div>

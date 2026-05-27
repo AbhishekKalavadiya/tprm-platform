@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Info, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Plus, Edit2, Trash2, Save, X, Info, ChevronRight, Minus } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Questionnaire, Question, QuestionOption, TenantConfig } from '../types';
@@ -11,6 +11,7 @@ import { Input } from '../components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Label } from '../components/ui/label';
+import { Checkbox } from '../components/ui/checkbox';
 import { Switch } from '../components/ui/switch';
 import { Separator } from '../components/ui/separator';
 import {
@@ -83,6 +84,8 @@ const QuestionnaireDetail: React.FC = () => {
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
     const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null); // For editing
     const [deleteConfirmation, setDeleteConfirmation] = useState<{ show: boolean, questionId: string | null }>({ show: false, questionId: null });
+    const [selectedQuestions, setSelectedQuestions] = useState<Set<string>>(new Set());
+    const [bulkDeleteConfirmation, setBulkDeleteConfirmation] = useState<boolean>(false);
 
     // Question Form State
     const [qForm, setQForm] = useState<QuestionFormData>({
@@ -232,6 +235,41 @@ const QuestionnaireDetail: React.FC = () => {
         }
     };
 
+    // Selection helpers
+    const toggleSelectQuestion = (questionId: string) => {
+        setSelectedQuestions(prev => {
+            const next = new Set(prev);
+            if (next.has(questionId)) next.delete(questionId);
+            else next.add(questionId);
+            return next;
+        });
+    };
+
+    const toggleSelectAll = () => {
+        if (!questionnaire) return;
+        if (selectedQuestions.size === questionnaire.questions.length) {
+            setSelectedQuestions(new Set());
+        } else {
+            setSelectedQuestions(new Set(questionnaire.questions.map(q => q.questionId)));
+        }
+    };
+
+    const confirmBulkDelete = async () => {
+        if (!questionnaire || selectedQuestions.size === 0) return;
+        try {
+            const updatedQuestions = questionnaire.questions.filter(q => !selectedQuestions.has(q.questionId));
+            await api.put(`/questionnaires/${id}`, { questions: updatedQuestions });
+            setQuestionnaire({ ...questionnaire, questions: updatedQuestions });
+            setSelectedQuestions(new Set());
+            setBulkDeleteConfirmation(false);
+            showToast(`${selectedQuestions.size} question(s) deleted successfully`, 'success');
+        } catch (err) {
+            console.error(err);
+            showToast('Failed to delete questions', 'error');
+            setBulkDeleteConfirmation(false);
+        }
+    };
+
     // Manage Options for Select Types
     const addOption = () => {
         if (!optionText) return;
@@ -291,9 +329,16 @@ const QuestionnaireDetail: React.FC = () => {
                                 <p className="text-[10px] text-muted-foreground font-medium -mt-0.5 ml-0.5">{questionnaire.description}</p>
                             </div>
                             {hasRole('Administrator', 'Risk Manager') && (
-                                <Button onClick={() => openModal()} className="">
-                                    <Plus className="mr-2 h-4 w-4" /> Add Question
-                                </Button>
+                                <div className="flex items-center gap-2">
+                                    {selectedQuestions.size > 0 && (
+                                        <Button variant="destructive" size="sm" onClick={() => setBulkDeleteConfirmation(true)}>
+                                            <Trash2 className="mr-2 h-4 w-4" /> Delete ({selectedQuestions.size})
+                                        </Button>
+                                    )}
+                                    <Button onClick={() => openModal()}>
+                                        <Plus className="mr-2 h-4 w-4" /> Add Question
+                                    </Button>
+                                </div>
                             )}
                         </div>
                     </div>
@@ -335,8 +380,18 @@ const QuestionnaireDetail: React.FC = () => {
                                         <Table>
                                             <TableHeader>
                                                 <TableRow>
+                                                    {hasRole('Administrator', 'Risk Manager') && (
+                                                        <TableHead className="w-[3%]">
+                                                            <Checkbox
+                                                                checked={questionnaire.questions.length > 0 && selectedQuestions.size === questionnaire.questions.length}
+                                                                onCheckedChange={toggleSelectAll}
+                                                                aria-label="Select all questions"
+                                                                {...(selectedQuestions.size > 0 && selectedQuestions.size < questionnaire.questions.length ? { 'data-state': 'indeterminate' as any } : {})}
+                                                            />
+                                                        </TableHead>
+                                                    )}
                                                     <TableHead className="w-[5%]">#</TableHead>
-                                                    <TableHead className="w-[45%]">Question</TableHead>
+                                                    <TableHead className="w-[42%]">Question</TableHead>
                                                     <TableHead className="w-[15%]">Type</TableHead>
                                                     <TableHead className="w-[10%]">Category</TableHead>
                                                     <TableHead className="w-[10%]">Inherent Risk Score</TableHead>
@@ -346,13 +401,22 @@ const QuestionnaireDetail: React.FC = () => {
                                             <TableBody>
                                                 {questionnaire.questions.length === 0 ? (
                                                     <TableRow>
-                                                        <TableCell colSpan={6} className="text-center h-24">
+                                                        <TableCell colSpan={hasRole('Administrator', 'Risk Manager') ? 7 : 6} className="text-center h-24">
                                                             <TypographyMuted>No questions added yet.</TypographyMuted>
                                                         </TableCell>
                                                     </TableRow>
                                                 ) : (
                                                     questionnaire.questions.map((q, idx) => (
-                                                        <TableRow key={q.questionId}>
+                                                        <TableRow key={q.questionId} className={selectedQuestions.has(q.questionId) ? 'bg-primary/5' : ''}>
+                                                            {hasRole('Administrator', 'Risk Manager') && (
+                                                                <TableCell>
+                                                                    <Checkbox
+                                                                        checked={selectedQuestions.has(q.questionId)}
+                                                                        onCheckedChange={() => toggleSelectQuestion(q.questionId)}
+                                                                        aria-label={`Select question ${idx + 1}`}
+                                                                    />
+                                                                </TableCell>
+                                                            )}
                                                             <TableCell>{idx + 1}</TableCell>
                                                             <TableCell>
                                                                 <div className="font-medium">{q.text}</div>
@@ -649,6 +713,16 @@ const QuestionnaireDetail: React.FC = () => {
                             message="Are you sure you want to delete this question? This action cannot be undone."
                             variant="danger"
                             confirmText="Delete"
+                        />
+
+                        <ConfirmationModal
+                            show={bulkDeleteConfirmation}
+                            onHide={() => setBulkDeleteConfirmation(false)}
+                            onConfirm={confirmBulkDelete}
+                            title="Delete Selected Questions"
+                            message={`Are you sure you want to delete ${selectedQuestions.size} selected question(s)? This action cannot be undone.`}
+                            variant="danger"
+                            confirmText={`Delete ${selectedQuestions.size} Question(s)`}
                         />
                     </div>
 
