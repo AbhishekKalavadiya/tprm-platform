@@ -128,6 +128,8 @@ const VendorDetail: React.FC = () => {
         riskTier: 'Medium',
         internalOwner: '',
         assessorId: '',
+        newOwnerEmail: '',
+        newAssessorEmail: '',
         dataElements: [] as string[],
         tags: [] as string[],
         customAttributes: {} as Record<string, any>,
@@ -200,6 +202,8 @@ const VendorDetail: React.FC = () => {
             riskTier: vendor.riskTier || 'Medium',
             internalOwner: typeof vendor.internalOwner === 'object' ? vendor.internalOwner?._id || '' : (vendor.internalOwner || ''),
             assessorId: typeof vendor.assessorId === 'object' ? vendor.assessorId?._id || '' : (vendor.assessorId || ''),
+            newOwnerEmail: '',
+            newAssessorEmail: '',
             dataElements: vendor.dataElements || [],
             tags: vendor.tags || [],
             customAttributes: v.customAttributes || {},
@@ -242,9 +246,21 @@ const VendorDetail: React.FC = () => {
                 customAttributes: editFormData.customAttributes
             };
 
-            // Only send owner/assessor if set
-            if (editFormData.internalOwner) payload.internalOwner = editFormData.internalOwner;
-            if (editFormData.assessorId) payload.assessorId = editFormData.assessorId;
+            // Handle new Business Owner creation
+            const isNewOwner = editFormData.internalOwner && !internalOwners.some(u => u._id === editFormData.internalOwner);
+            if (isNewOwner && editFormData.newOwnerEmail) {
+                payload.newInternalOwner = { name: editFormData.internalOwner, email: editFormData.newOwnerEmail };
+            } else if (editFormData.internalOwner) {
+                payload.internalOwner = editFormData.internalOwner;
+            }
+
+            // Handle new Assessor creation
+            const isNewAssessor = editFormData.assessorId && !assessors.some(u => u._id === editFormData.assessorId);
+            if (isNewAssessor && editFormData.newAssessorEmail) {
+                payload.newAssessor = { name: editFormData.assessorId, email: editFormData.newAssessorEmail };
+            } else if (editFormData.assessorId) {
+                payload.assessorId = editFormData.assessorId;
+            }
 
             // Remove empty string values
             Object.keys(payload).forEach(key => {
@@ -1476,18 +1492,50 @@ const VendorDetail: React.FC = () => {
                                     <Combobox
                                         options={internalOwners.map(u => ({ value: u._id, label: u.name, email: u.email }))}
                                         value={editFormData.internalOwner}
-                                        onChange={(val) => setEditFormData({ ...editFormData, internalOwner: val })}
-                                        placeholder="Search Internal Owner"
+                                        onChange={(val) => {
+                                            const isExisting = internalOwners.some(u => u._id === val);
+                                            setEditFormData(prev => ({ ...prev, internalOwner: val, newOwnerEmail: isExisting ? '' : prev.newOwnerEmail }));
+                                        }}
+                                        placeholder="Search or enter name"
+                                        allowCustom={true}
                                     />
+                                    {editFormData.internalOwner && !internalOwners.some(u => u._id === editFormData.internalOwner) && (
+                                        <div className="mt-1">
+                                            <Input
+                                                type="email"
+                                                placeholder="Enter email for new Business Owner"
+                                                value={editFormData.newOwnerEmail}
+                                                onChange={(e) => setEditFormData(prev => ({ ...prev, newOwnerEmail: e.target.value }))}
+                                                className="text-xs"
+                                            />
+                                            <p className="text-[10px] text-emerald-600 mt-0.5">New user will be created with "Business Owner" role</p>
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label className="text-xs font-medium text-slate-600">Assessor (Optional)</Label>
                                     <Combobox
                                         options={assessors.map(u => ({ value: u._id, label: u.name, email: u.email }))}
                                         value={editFormData.assessorId}
-                                        onChange={(val) => setEditFormData({ ...editFormData, assessorId: val })}
-                                        placeholder="Search Assessor"
+                                        onChange={(val) => {
+                                            const isExisting = assessors.some(u => u._id === val);
+                                            setEditFormData(prev => ({ ...prev, assessorId: val, newAssessorEmail: isExisting ? '' : prev.newAssessorEmail }));
+                                        }}
+                                        placeholder="Search or enter name"
+                                        allowCustom={true}
                                     />
+                                    {editFormData.assessorId && !assessors.some(u => u._id === editFormData.assessorId) && (
+                                        <div className="mt-1">
+                                            <Input
+                                                type="email"
+                                                placeholder="Enter email for new Assessor"
+                                                value={editFormData.newAssessorEmail}
+                                                onChange={(e) => setEditFormData(prev => ({ ...prev, newAssessorEmail: e.target.value }))}
+                                                className="text-xs"
+                                            />
+                                            <p className="text-[10px] text-emerald-600 mt-0.5">New user will be created with "Assessor" role</p>
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label className="text-xs font-medium text-slate-600">Vendor PoC Name <span className="text-red-500">*</span></Label>

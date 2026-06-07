@@ -107,6 +107,22 @@ class AssessmentService {
             }
         }
 
+        // Fire automation trigger for inherent assessment creation
+        if (assessmentType === 'Inherent') {
+            try {
+                const populated = await this.Assessment.findById(assessment._id)
+                    .populate('vendorId')
+                    .lean();
+                const payload = populated || assessment.toObject();
+                if (payload?.vendorId && typeof payload.vendorId === 'object') {
+                    payload.vendor = payload.vendorId;
+                }
+                await automationService.triggerRules('inherent_assessment_created', payload, this.db.name);
+            } catch (err) {
+                console.error('[AssessmentService] Automation trigger error (inherent_assessment_created):', err.message);
+            }
+        }
+
         return assessment;
     }
 
@@ -309,6 +325,20 @@ class AssessmentService {
             } catch (err) {
                 console.error('[AssessmentService] Inherent score propagation failed:', err.message);
             }
+        }
+
+        // Fire automation trigger for assessment submitted
+        try {
+            const populated = await this.Assessment.findById(assessment._id)
+                .populate('vendorId')
+                .lean();
+            const payload = populated || assessment.toObject();
+            if (payload?.vendorId && typeof payload.vendorId === 'object') {
+                payload.vendor = payload.vendorId;
+            }
+            await automationService.triggerRules('assessment_submitted', payload, this.db.name);
+        } catch (err) {
+            console.error('[AssessmentService] Automation trigger error (assessment_submitted):', err.message);
         }
 
         // Notify Admins + createdBy/assignedTo that the questionnaire is in.
@@ -629,6 +659,23 @@ class AssessmentService {
             await RiskService.updateVendorRisk(assessment.vendorId._id, this.db);
         } catch (err) {
             console.error('[AssessmentService] Failed to trigger Risk Engine:', err.message);
+        }
+
+        // Fire automation trigger for rejected assessments
+        if (decision === 'Rejected') {
+            try {
+                const populated = await this.Assessment.findById(assessment._id)
+                    .populate('vendorId')
+                    .lean();
+                const payload = populated || assessment.toObject();
+                if (payload?.vendorId && typeof payload.vendorId === 'object') {
+                    payload.vendor = payload.vendorId;
+                }
+                payload.rejectionNotes = notes;
+                await automationService.triggerRules('assessment_rejected', payload, this.db.name);
+            } catch (err) {
+                console.error('[AssessmentService] Automation trigger error (assessment_rejected):', err.message);
+            }
         }
 
         // Fire user-defined automation rules for 'assessment_completed'.
@@ -1085,6 +1132,22 @@ class AssessmentService {
         assessment.current_stage = 'Vendor Questionnaire'; // Affirm stage
 
         await assessment.save();
+
+        // Fire automation trigger for assessment sent
+        try {
+            const populated = await this.Assessment.findById(assessment._id)
+                .populate('vendorId')
+                .populate('questionnaireId', 'title')
+                .lean();
+            const payload = populated || assessment.toObject();
+            if (payload?.vendorId && typeof payload.vendorId === 'object') {
+                payload.vendor = payload.vendorId;
+            }
+            await automationService.triggerRules('assessment_sent', payload, this.db.name);
+        } catch (err) {
+            console.error('[AssessmentService] Automation trigger error (assessment_sent):', err.message);
+        }
+
         return assessment;
     }
 

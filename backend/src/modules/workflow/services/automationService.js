@@ -180,18 +180,26 @@ class AutomationService {
     async sendEmailAction(config, entityData, tenantId) {
         const { to, subject, body, template } = config;
 
+        // Resolve dynamic recipient (supports {{vendor.contactEmail}}, {{assignedTo.email}}, etc.)
+        const resolvedTo = this.replaceTemplateVars(to, entityData);
+
+        if (!resolvedTo || !resolvedTo.includes('@')) {
+            console.warn(`[Automation] Email skipped — could not resolve recipient: "${to}" → "${resolvedTo}"`);
+            return;
+        }
+
         // Replace template variables
         const replacedSubject = this.replaceTemplateVars(subject, entityData);
         const replacedBody = this.replaceTemplateVars(body || template, entityData);
 
         await emailService.sendEmail({
-            to,
+            to: resolvedTo,
             subject: replacedSubject,
             html: replacedBody,
             tenantId
         });
 
-        console.log(`[Automation] Email action triggered to ${to}`);
+        console.log(`[Automation] Email action triggered to ${resolvedTo}`);
     }
 
     /**

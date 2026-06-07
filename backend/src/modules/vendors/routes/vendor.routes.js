@@ -561,12 +561,78 @@ router.post('/bulk-import/confirm', RequirePermission('vendors_manage'), async (
 });
 
 /**
+ * Helper: Auto-create users from newInternalOwner / newAssessor fields in request body.
+ * If the email already exists, reuses the existing user. Mutates req.body in place.
+ */
+async function autoCreateUsersFromBody(req) {
+    const UserFactory = require('../../access_control/models/User');
+    const User = UserFactory(req.db);
+
+    // Auto-create Internal Business Owner
+    if (req.body.newInternalOwner && req.body.newInternalOwner.name && req.body.newInternalOwner.email) {
+        const { name, email } = req.body.newInternalOwner;
+        let user = await User.findOne({ email: email.toLowerCase() });
+        if (!user) {
+            user = await User.create({
+                name: name.trim(),
+                email: email.toLowerCase().trim(),
+                role: 'Business Owner',
+                password: 'ChangeMe@123' // Temporary password — user should reset on first login
+            });
+        }
+        req.body.internalOwner = user._id;
+        delete req.body.newInternalOwner;
+    }
+
+    // Auto-create Assessor
+    if (req.body.newAssessor && req.body.newAssessor.name && req.body.newAssessor.email) {
+        const { name, email } = req.body.newAssessor;
+        let user = await User.findOne({ email: email.toLowerCase() });
+        if (!user) {
+            user = await User.create({
+                name: name.trim(),
+                email: email.toLowerCase().trim(),
+                role: 'Assessor',
+                password: 'ChangeMe@123'
+            });
+        }
+        req.body.assessorId = user._id;
+        delete req.body.newAssessor;
+    }
+
+    // Auto-create Vendor PoC user (from contactName + contactEmail)
+    if (req.body.contactName && req.body.contactEmail) {
+        const pocEmail = req.body.contactEmail.toLowerCase().trim();
+        let vendorUser = await User.findOne({ email: pocEmail });
+        if (!vendorUser) {
+            vendorUser = await User.create({
+                name: req.body.contactName.trim(),
+                email: pocEmail,
+                role: 'Vendor',
+                password: 'ChangeMe@123'
+            });
+        }
+        // Store the created/found vendor user ID for linking after vendor is created
+        req._vendorPocUserId = vendorUser._id;
+    }
+}
+
+/**
  * POST /api/vendors
  */
 router.post('/', RequirePermission('vendors_manage'), validateRequest(createVendorSchema), async (req, res) => {
     try {
+        await autoCreateUsersFromBody(req);
+
         const service = new VendorService(req.db);
         const vendor = await service.create(req.body, req.user._id);
+
+        // Link the Vendor PoC user to this vendor
+        if (req._vendorPocUserId) {
+            const UserFactory = require('../../access_control/models/User');
+            const User = UserFactory(req.db);
+            await User.findByIdAndUpdate(req._vendorPocUserId, { vendorId: vendor._id });
+        }
 
         res.status(201).json({ success: true, message: 'Vendor created', data: { vendor } });
     } catch (error) {
@@ -579,10 +645,19 @@ router.post('/', RequirePermission('vendors_manage'), validateRequest(createVend
  */
 router.put('/:id', RequirePermission('vendors_manage'), validateRequest(updateVendorSchema), async (req, res) => {
     try {
+        await autoCreateUsersFromBody(req);
+
         const service = new VendorService(req.db);
         const vendor = await service.update(req.params.id, req.body, req.user._id);
 
         if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+        // Link the Vendor PoC user to this vendor
+        if (req._vendorPocUserId) {
+            const UserFactory = require('../../access_control/models/User');
+            const User = UserFactory(req.db);
+            await User.findByIdAndUpdate(req._vendorPocUserId, { vendorId: vendor._id });
+        }
 
         res.status(200).json({ success: true, message: 'Vendor updated', data: { vendor } });
     } catch (error) {

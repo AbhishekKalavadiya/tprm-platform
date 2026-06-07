@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
     Home,
@@ -31,6 +31,7 @@ interface SidebarProps {
 
 export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () => void; isMobile?: boolean }> = ({ isExpanded, toggleSidebar, isMobile = false }) => {
     const { user, hasPermission, cmEnabled } = useAuth();
+    const location = useLocation();
     if (!user) return null;
 
     const menuItems = [
@@ -129,6 +130,25 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
         }
     ];
 
+    // All sidebar paths — used to prevent parent routes from highlighting
+    // when a child route has its own sidebar entry (e.g., /vendors vs /vendors/active)
+    const allSidebarPaths = menuItems.map(m => m.path);
+
+    const isItemActive = (itemPath: string): boolean => {
+        const currentPath = location.pathname;
+        // Exact match always wins
+        if (currentPath === itemPath) return true;
+        // Check prefix match (e.g., /settings matches /settings/automation)
+        if (currentPath.startsWith(itemPath + '/')) {
+            // But only if no OTHER sidebar item is a better (longer) match
+            const hasBetterMatch = allSidebarPaths.some(
+                p => p !== itemPath && p.length > itemPath.length && currentPath.startsWith(p)
+            );
+            return !hasBetterMatch;
+        }
+        return false;
+    };
+
     return (
         <div className="flex flex-col h-full">
             {/* Header */}
@@ -202,11 +222,10 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
                                 {item.withSeparator && <Separator className="bg-slate-800 mx-2 w-auto my-2 h-[1px]" />}
                                 <NavLink
                                     to={item.path}
-                                    end
-                                    className={({ isActive }) =>
+                                    className={() =>
                                         cn(
                                             "flex items-center px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 relative whitespace-nowrap overflow-hidden group",
-                                            isActive
+                                            isItemActive(item.path)
                                                 ? "bg-primary/90 text-white shadow-sm"
                                                 : "text-slate-400 hover:bg-slate-800/50 hover:text-slate-100"
                                         )

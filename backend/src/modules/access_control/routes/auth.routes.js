@@ -437,4 +437,172 @@ router.post('/activate', async (req, res) => {
     }
 });
 
+// =============================================================================
+// POST /api/auth/forgot-password
+// Accepts an email, finds the user across all active tenant DBs, stores a
+// hashed reset token, and emails a reset link.
+// =============================================================================
+const forgotPasswordLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000, // 1 hour
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many password reset requests. Please try again later.' }
+});
+
+router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email) {
+            return res.status(400).json({ success: false, message: 'Email is required.' });
+        }
+
+        const crypto = require('crypto');
+        const { getMasterConnection } = require('../../../../config/masterDb');
+        const { getTenantConnection } = require('../../../../config/dbManager');
+        const MasterTenantSchema = require('../../admin/models/MasterTenant');
+        const UserModelFactory = require('../models/User');
+        const { sendEmail } = require('../../shared/utils/emailService');
+
+        const masterConn = await getMasterConnection();
+        const MasterTenant = masterConn.models.MasterTenant || masterConn.model('MasterTenant', MasterTenantSchema);
+        const tenants = await MasterTenant.find({ isActive: true });
+
+        let foundUser = null;
+        let foundDb = null;
+        let foundTenant = null;
+
+        for (const tenant of tenants) {
+            const db = await getTenantConnection(tenant.databaseName);
+            const User = UserModelFactory(db);
+            const user = await User.findOne({ email: email.toLowerCase() });
+            if (user && user.isActive) {
+                foundUser = user;
+                foundDb = db;
+                foundTenant = tenant;
+                break;
+            }
+        }
+
+        // Always respond with success to prevent email enumeration attacks
+        if (!foundUser) {
+            return res.status(200).json({
+                success: true,
+                message: 'If an account with that email exists, a password reset link has been sent.'
+            });
+        }
+
+        // Generate a secure random token and store its hash
+        const resetToken = crypto.randomBytes(32).toString('hex');
+        const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+
+        // Re-fetch user via the correct DB connection to save fields
+        const User = UserModelFactory(foundDb);
+        const userToUpdate = await User.findById(foundUser._id);
+        userToUpdate.resetPasswordToken = hashedToken;
+        userToUpdate.resetPasswordExpire = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+        await userToUpdate.save({ validateBeforeSave: false });
+
+        // Build reset URL (tenant slug is needed so reset page knows which DB to use)
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+        const resetUrl = `${frontendUrl}/reset-password?token=${resetToken}&tenant=${foundTenant.slug}`;
+
+        await sendEmail({
+            to: foundUser.email,
+            subject: 'Password Reset Request — Igris TPRM',
+            tenantId: foundTenant.databaseName,
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f9fafb; padding: 32px; border-radius: 8px;">
+                    <div style="text-align: center; margin-bottom: 24px;">
+                        <h1 style="color: #0f1f19; font-size: 22px; margin: 0;">Password Reset Request</h1>
+                    </div>
+                    <div style="background: #ffffff; border-radius: 8px; padding: 24px; border: 1px solid #e5e7eb;">
+                        <p style="color: #374151; margin-top: 0;">Hi ${foundUser.name},</p>
+                        <p style="color: #374151;">We received a request to reset the password for your Igris TPRM account associated with <strong>${foundUser.email}</strong>.</p>
+                        <p style="color: #374151;">Click the button below to set a new password. This link will expire in <strong>1 hour</strong>.</p>
+                        <div style="text-align: center; margin: 32px 0;">
+                            <a href="${resetUrl}" style="display: inline-block; background: #5cf2c2; color: #042018; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 15px;">
+                                Reset My Password
+                            </a>
+                        </div>
+                        <p style="color: #6b7280; font-size: 13px;">If the button doesn't work, copy and paste this link into your browser:</p>
+                        <p style="color: #5cf2c2; font-size: 12px; word-break: break-all;">${resetUrl}</p>
+                        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
+                        <p style="color: #9ca3af; font-size: 12px; margin-bottom: 0;">If you did not request a password reset, you can safely ignore this email. Your password will not change.</p>
+                    </div>
+                    <p style="color: #9ca3af; font-size: 11px; text-align: center; margin-top: 24px;">Igris TPRM Platform — Automated Notification</p>
+                </div>
+            `
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'If an account with that email exists, a password reset link has been sent.'
+        });
+    } catch (error) {
+        console.error('[FORGOT-PASSWORD] Error:', error);
+        res.status(500).json({ success: false, message: 'An error occurred. Please try again.' });
+    }
+});
+
+// =============================================================================
+// POST /api/auth/reset-password
+// Validates the reset token and updates the user's password.
+// =============================================================================
+router.post('/reset-password', async (req, res) => {
+    try {
+        const { token, tenant, password } = req.body;
+
+        if (!token || !tenant || !password) {
+            return res.status(400).json({ success: false, message: 'Token, tenant, and new password are required.' });
+        }
+
+        // Validate password strength (same regex as registration)
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+={[}\]|:;"'<,.>?\/\\~`]).{8,}$/;
+        if (!passwordRegex.test(password)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must be at least 8 characters and contain uppercase, lowercase, a number, and a special character.'
+            });
+        }
+
+        const crypto = require('crypto');
+        const { getTenantConnection } = require('../../../../config/dbManager');
+        const UserModelFactory = require('../models/User');
+
+        const databaseName = tenant.startsWith('tprm_') ? tenant : `tprm_${tenant}`;
+        const db = await getTenantConnection(databaseName);
+        const User = UserModelFactory(db);
+
+        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+        const user = await User.findOne({
+            resetPasswordToken: hashedToken,
+            resetPasswordExpire: { $gt: new Date() }
+        });
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: 'This password reset link is invalid or has expired. Please request a new one.'
+            });
+        }
+
+        // Set new password and clear reset fields
+        user.password = password;
+        user.resetPasswordToken = undefined;
+        user.resetPasswordExpire = undefined;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Password reset successfully. You can now log in with your new password.'
+        });
+    } catch (error) {
+        console.error('[RESET-PASSWORD] Error:', error);
+        res.status(500).json({ success: false, message: 'An error occurred. Please try again.' });
+    }
+});
+
 module.exports = router;
+

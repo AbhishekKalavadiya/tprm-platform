@@ -112,6 +112,21 @@ router.put('/weights', RequirePermission('settings_manage'), async (req, res) =>
     try {
         const config = await loadOrInitTenantConfig(req);
 
+        // Validation: Sum of weights must be exactly 100
+        const weights = req.body.riskFactorWeights || {};
+        const total = (Number(weights.industry) || 0) +
+                      (Number(weights.dataElements) || 0) +
+                      (Number(weights.assessmentScore) || 0) +
+                      (Number(weights.contractValue) || 0) +
+                      (Number(weights.compliance) || 0);
+
+        if (total !== 100) {
+            return res.status(400).json({
+                success: false,
+                message: `The sum of all risk factor weights must be exactly 100. Current sum is ${total}%.`
+            });
+        }
+
         config.riskFactorWeights = req.body.riskFactorWeights;
         config.updatedAt = new Date();
         await config.save();

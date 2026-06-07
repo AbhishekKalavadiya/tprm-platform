@@ -91,6 +91,8 @@ interface VendorFormData {
     riskTier: string;
     internalOwner: string;
     assessorId: string;
+    newOwnerEmail: string;
+    newAssessorEmail: string;
     dataElements: string[];
     tags: string[];
     customAttributes: Record<string, any>;
@@ -147,6 +149,8 @@ const Vendors: React.FC = () => {
         contactPhone: '', website: '', industry: 'Other', riskTier: 'Medium',
         internalOwner: '',
         assessorId: '',
+        newOwnerEmail: '',
+        newAssessorEmail: '',
         dataElements: [],
         tags: [],
         customAttributes: {},
@@ -246,6 +250,8 @@ const Vendors: React.FC = () => {
                     riskTier: vendorToEdit.riskTier || 'Medium',
                     internalOwner: typeof vendorToEdit.internalOwner === 'object' ? vendorToEdit.internalOwner?._id || '' : vendorToEdit.internalOwner || '',
                     assessorId: typeof vendorToEdit.assessorId === 'object' ? vendorToEdit.assessorId?._id || '' : vendorToEdit.assessorId || '',
+                    newOwnerEmail: '',
+                    newAssessorEmail: '',
                     dataElements: vendorToEdit.dataElements || [],
                     tags: vendorToEdit.tags || [],
                     customAttributes: (vendorToEdit as any).customAttributes || {},
@@ -390,6 +396,8 @@ const Vendors: React.FC = () => {
             contactPhone: '', website: '', industry: 'Other', riskTier: '',
             internalOwner: '',
             assessorId: '',
+            newOwnerEmail: '',
+            newAssessorEmail: '',
             dataElements: [],
             tags: [],
             customAttributes: {},
@@ -413,6 +421,8 @@ const Vendors: React.FC = () => {
             industry: vendor.industry || 'Other', riskTier: vendor.riskTier || 'Medium',
             internalOwner: typeof vendor.internalOwner === 'object' ? vendor.internalOwner?._id : (vendor.internalOwner || ''),
             assessorId: typeof vendor.assessorId === 'object' ? vendor.assessorId?._id : (vendor.assessorId || ''),
+            newOwnerEmail: '',
+            newAssessorEmail: '',
             dataElements: vendor.dataElements || [],
             tags: vendor.tags || [],
             customAttributes: vendorAny.customAttributes || {},
@@ -425,11 +435,29 @@ const Vendors: React.FC = () => {
         setIsDialogOpen(true);
     };
 
+    // Check if a value is a new custom entry (not an existing user ID)
+    const isNewOwnerEntry = formData.internalOwner && !internalOwners.some(u => u._id === formData.internalOwner);
+    const isNewAssessorEntry = formData.assessorId && !assessors.some(u => u._id === formData.assessorId);
+
     // Save vendor
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
             const payload: any = { ...formData };
+
+            // Handle new Business Owner creation
+            if (isNewOwnerEntry && formData.internalOwner && formData.newOwnerEmail) {
+                payload.newInternalOwner = { name: formData.internalOwner, email: formData.newOwnerEmail };
+                delete payload.internalOwner;
+            }
+            delete payload.newOwnerEmail;
+
+            // Handle new Assessor creation
+            if (isNewAssessorEntry && formData.assessorId && formData.newAssessorEmail) {
+                payload.newAssessor = { name: formData.assessorId, email: formData.newAssessorEmail };
+                delete payload.assessorId;
+            }
+            delete payload.newAssessorEmail;
 
             // Restructure contract fields into contract object
             const contract: any = {};
@@ -460,6 +488,7 @@ const Vendors: React.FC = () => {
             }
             setIsDialogOpen(false);
             fetchVendors();
+            fetchInternalOwners(); // Refresh user lists in case new users were created
         } catch (err: any) {
             console.error('Save error:', err);
             setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to save vendor');
@@ -1075,18 +1104,56 @@ const Vendors: React.FC = () => {
                                                 <Combobox
                                                     options={internalOwners.map(u => ({ value: u._id, label: u.name, email: u.email }))}
                                                     value={formData.internalOwner}
-                                                    onChange={(val) => handleSelectChange('internalOwner', val)}
-                                                    placeholder="Search Internal Owner"
+                                                    onChange={(val) => {
+                                                        handleSelectChange('internalOwner', val);
+                                                        // Clear email if user selected an existing owner
+                                                        if (internalOwners.some(u => u._id === val)) {
+                                                            setFormData(prev => ({ ...prev, internalOwner: val, newOwnerEmail: '' }));
+                                                        }
+                                                    }}
+                                                    placeholder="Search or enter name"
+                                                    allowCustom={true}
                                                 />
+                                                {isNewOwnerEntry && (
+                                                    <div className="mt-1">
+                                                        <Input
+                                                            type="email"
+                                                            placeholder="Enter email for new Business Owner"
+                                                            value={formData.newOwnerEmail}
+                                                            onChange={(e) => setFormData(prev => ({ ...prev, newOwnerEmail: e.target.value }))}
+                                                            className="text-xs"
+                                                        />
+                                                        <p className="text-[10px] text-emerald-600 mt-0.5">New user will be created with "Business Owner" role</p>
+                                                    </div>
+                                                )}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="text-xs font-medium text-slate-600">Assessor (Optional)</Label>
                                                 <Combobox
                                                     options={assessors.map(u => ({ value: u._id, label: u.name, email: u.email }))}
                                                     value={formData.assessorId}
-                                                    onChange={(val) => handleSelectChange('assessorId', val)}
-                                                    placeholder="Search Assessor"
+                                                    onChange={(val) => {
+                                                        handleSelectChange('assessorId', val);
+                                                        // Clear email if user selected an existing assessor
+                                                        if (assessors.some(u => u._id === val)) {
+                                                            setFormData(prev => ({ ...prev, assessorId: val, newAssessorEmail: '' }));
+                                                        }
+                                                    }}
+                                                    placeholder="Search or enter name"
+                                                    allowCustom={true}
                                                 />
+                                                {isNewAssessorEntry && (
+                                                    <div className="mt-1">
+                                                        <Input
+                                                            type="email"
+                                                            placeholder="Enter email for new Assessor"
+                                                            value={formData.newAssessorEmail}
+                                                            onChange={(e) => setFormData(prev => ({ ...prev, newAssessorEmail: e.target.value }))}
+                                                            className="text-xs"
+                                                        />
+                                                        <p className="text-[10px] text-emerald-600 mt-0.5">New user will be created with "Assessor" role</p>
+                                                    </div>
+                                                )}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="text-xs font-medium text-slate-600">Vendor PoC Name <span className="text-red-500">*</span></Label>

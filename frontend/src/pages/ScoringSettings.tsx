@@ -132,6 +132,15 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
 
     const handleSaveWeights = async () => {
         if (!config || !config.riskFactorWeights) return;
+        const total = (config.riskFactorWeights.industry ?? 0) +
+                      (config.riskFactorWeights.dataElements ?? 0) +
+                      (config.riskFactorWeights.assessmentScore ?? 0) +
+                      (config.riskFactorWeights.contractValue ?? 0) +
+                      (config.riskFactorWeights.compliance ?? 0);
+        if (total !== 100) {
+            showToast(`The sum of all risk factor weights must be exactly 100. Current total is ${total}%.`, 'error');
+            return;
+        }
         try {
             await api.put('/tenant-config/weights', { riskFactorWeights: config.riskFactorWeights });
             showToast('Risk factor weights updated successfully', 'success');
@@ -249,6 +258,7 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
     };
 
     const updateWeight = (factor: string, value: number) => {
+        const clampedValue = Math.min(100, Math.max(0, value));
         setConfig(prev => {
             if (!prev) return null;
             return {
@@ -261,7 +271,7 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                         contractValue: 15,
                         compliance: 10
                     }),
-                    [factor]: value
+                    [factor]: clampedValue
                 }
             };
         });
@@ -745,34 +755,56 @@ const ScoringSettings = forwardRef<ScoringSettingsRef, ScoringSettingsProps>(({ 
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent>
-                                        <div className="grid grid-cols-5 gap-3 mb-4">
-                                            {[
-                                                { id: 'industry', label: 'Industry', color: 'bg-blue-500' },
-                                                { id: 'dataElements', label: 'Data Sensitivity', color: 'bg-purple-500' },
-                                                { id: 'assessmentScore', label: 'Assessment', color: 'bg-amber-500' },
-                                                { id: 'contractValue', label: 'Contract Value', color: 'bg-emerald-500' },
-                                                { id: 'compliance', label: 'Compliance', color: 'bg-rose-500' }
-                                            ].map(factor => (
-                                                <div key={factor.id} className="relative border rounded-lg p-3 bg-white">
-                                                    <div className={cn("absolute top-0 left-0 right-0 h-1 rounded-t-lg", factor.color)} />
-                                                    <p className="text-[11px] font-medium text-slate-500 mt-1">{factor.label}</p>
-                                                    <div className="flex items-baseline gap-1 mt-1">
-                                                        <Input
-                                                            type="number"
-                                                            className="w-14 h-7 text-center text-sm font-bold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                                            value={config?.riskFactorWeights?.[factor.id as keyof typeof config.riskFactorWeights] ?? 0}
-                                                            onChange={(e) => updateWeight(factor.id, parseInt(e.target.value) || 0)}
-                                                        />
-                                                        <span className="text-[10px] text-slate-400">weight</span>
+                                        {(() => {
+                                            const totalWeight = (config?.riskFactorWeights?.industry ?? 0) +
+                                                                (config?.riskFactorWeights?.dataElements ?? 0) +
+                                                                (config?.riskFactorWeights?.assessmentScore ?? 0) +
+                                                                (config?.riskFactorWeights?.contractValue ?? 0) +
+                                                                (config?.riskFactorWeights?.compliance ?? 0);
+                                            return (
+                                                <>
+                                                    <div className="grid grid-cols-5 gap-3 mb-4">
+                                                        {[
+                                                            { id: 'industry', label: 'Industry', color: 'bg-blue-500' },
+                                                            { id: 'dataElements', label: 'Data Sensitivity', color: 'bg-purple-500' },
+                                                            { id: 'assessmentScore', label: 'Assessment', color: 'bg-amber-500' },
+                                                            { id: 'contractValue', label: 'Contract Value', color: 'bg-emerald-500' },
+                                                            { id: 'compliance', label: 'Compliance', color: 'bg-rose-500' }
+                                                        ].map(factor => (
+                                                            <div key={factor.id} className="relative border rounded-lg p-3 bg-white">
+                                                                <div className={cn("absolute top-0 left-0 right-0 h-1 rounded-t-lg", factor.color)} />
+                                                                <p className="text-[11px] font-medium text-slate-500 mt-1">{factor.label}</p>
+                                                                <div className="flex items-baseline gap-1 mt-1">
+                                                                    <Input
+                                                                        type="number"
+                                                                        className="w-14 h-7 text-center text-sm font-bold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                        value={config?.riskFactorWeights?.[factor.id as keyof typeof config.riskFactorWeights] === 0 ? '' : (config?.riskFactorWeights?.[factor.id as keyof typeof config.riskFactorWeights] ?? '')}
+                                                                        onChange={(e) => updateWeight(factor.id, parseInt(e.target.value) || 0)}
+                                                                    />
+                                                                    <span className="text-[10px] text-slate-400">weight</span>
+                                                                </div>
+                                                            </div>
+                                                        ))}
                                                     </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                        <div className="flex justify-end">
-                                            <Button size="sm" onClick={handleSaveWeights}>
-                                                <Save className="mr-1.5 h-3.5 w-3.5" /> Save Weights
-                                            </Button>
-                                        </div>
+                                                    <div className="flex justify-between items-center mt-4">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-xs font-semibold text-slate-700">Total Weight:</span>
+                                                            <span className={cn(
+                                                                "text-xs font-bold px-2 py-0.5 rounded",
+                                                                totalWeight === 100 
+                                                                    ? "bg-emerald-100 text-emerald-800 border border-emerald-200" 
+                                                                    : "bg-rose-100 text-rose-800 border border-rose-200"
+                                                            )}>
+                                                                {totalWeight}% {totalWeight === 100 ? '✓' : `(Must be exactly 100%, currently ${totalWeight}%)`}
+                                                            </span>
+                                                        </div>
+                                                        <Button size="sm" onClick={handleSaveWeights} disabled={totalWeight !== 100}>
+                                                            <Save className="mr-1.5 h-3.5 w-3.5" /> Save Weights
+                                                        </Button>
+                                                    </div>
+                                                </>
+                                            );
+                                        })()}
                                     </CardContent>
                                 </Card>
 

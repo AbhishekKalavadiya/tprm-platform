@@ -236,9 +236,14 @@ export const AutomationRuleDialog: React.FC<AutomationRuleDialogProps> = ({
                                 <SelectContent>
                                     <SelectItem value="vendor_created">Vendor Created</SelectItem>
                                     <SelectItem value="vendor_updated">Vendor Updated</SelectItem>
-                                    <SelectItem value="assessment_completed">Assessment Completed</SelectItem>
-                                    <SelectItem value="assessment_overdue">Assessment Overdue</SelectItem>
+                                    <SelectItem value="inherent_assessment_created">Inherent Assessment Assigned to BO</SelectItem>
+                                    <SelectItem value="assessment_sent">Vendor Questionnaire Sent</SelectItem>
+                                    <SelectItem value="assessment_submitted">Assessment Submitted by Vendor</SelectItem>
+                                    <SelectItem value="assessment_completed">Assessment Completed (Approved)</SelectItem>
+                                    <SelectItem value="assessment_rejected">Assessment Rejected</SelectItem>
+                                    <SelectItem value="assessment_overdue">Assessment Overdue (Scheduled)</SelectItem>
                                     <SelectItem value="risk_score_changed">Risk Score Changed</SelectItem>
+                                    <SelectItem value="contract_expiring">Contract Expiring (Scheduled)</SelectItem>
                                     <SelectItem value="vendor_inactive">Vendor Inactive (Scheduled)</SelectItem>
                                 </SelectContent>
                             </Select>
@@ -329,28 +334,83 @@ export const AutomationRuleDialog: React.FC<AutomationRuleDialogProps> = ({
                                 <div className="grid gap-2 mt-2">
                                     {action.type === 'send_email' && (
                                         <>
-                                            <Input placeholder="To (Email Address)" value={action.config.to || ''} onChange={(e) => handleActionConfigChange(index, 'to', e.target.value)} />
-                                            <Input placeholder="Subject" value={action.config.subject || ''} onChange={(e) => handleActionConfigChange(index, 'subject', e.target.value)} />
-                                            <Textarea placeholder="Body Content" value={action.config.body || ''} onChange={(e) => handleActionConfigChange(index, 'body', e.target.value)} rows={2} />
+                                            <div className="space-y-1">
+                                                <Label className="text-xs text-muted-foreground">Recipient</Label>
+                                                <Select
+                                                    value={action.config.to || '__custom__'}
+                                                    onValueChange={(val) => handleActionConfigChange(index, 'to', val === '__custom__' ? '' : val)}
+                                                >
+                                                    <SelectTrigger className="h-8 text-sm">
+                                                        <SelectValue placeholder="Select recipient..." />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="{{vendor.contactEmail}}">Vendor Contact Email</SelectItem>
+                                                        <SelectItem value="{{assignedTo.email}}">Assigned User Email</SelectItem>
+                                                        <SelectItem value="{{initiatedBy.email}}">Assessment Initiator Email</SelectItem>
+                                                        <SelectItem value="__custom__">Custom Email Address</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                                {(!action.config.to || !action.config.to.startsWith('{{')) && (
+                                                    <Input placeholder="email@example.com" value={action.config.to || ''} onChange={(e) => handleActionConfigChange(index, 'to', e.target.value)} className="h-8 text-sm" />
+                                                )}
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label className="text-xs text-muted-foreground">Subject</Label>
+                                                <Input placeholder="e.g., Assessment for {{vendor.name}} has been sent" value={action.config.subject || ''} onChange={(e) => handleActionConfigChange(index, 'subject', e.target.value)} className="h-8 text-sm" />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label className="text-xs text-muted-foreground">Body</Label>
+                                                <Textarea placeholder="Email body — use {{vendor.name}}, {{assessment.name}}, {{assessment.status}}, {{assessment.dueDate}} etc." value={action.config.body || ''} onChange={(e) => handleActionConfigChange(index, 'body', e.target.value)} rows={3} className="text-sm" />
+                                            </div>
+                                            <p className="text-[10px] text-muted-foreground">Variables: {'{{vendor.name}}, {{vendor.contactEmail}}, {{assessment.name}}, {{assessment.status}}, {{assessment.dueDate}}'}</p>
+                                        </>
+                                    )}
+                                    {action.type === 'send_notification' && (
+                                        <>
+                                            <div className="space-y-1">
+                                                <Label className="text-xs text-muted-foreground">Notification Title</Label>
+                                                <Input placeholder="e.g., New assessment for {{vendor.name}}" value={action.config.title || ''} onChange={(e) => handleActionConfigChange(index, 'title', e.target.value)} className="h-8 text-sm" />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label className="text-xs text-muted-foreground">Message</Label>
+                                                <Textarea placeholder="Notification message content..." value={action.config.message || ''} onChange={(e) => handleActionConfigChange(index, 'message', e.target.value)} rows={2} className="text-sm" />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label className="text-xs text-muted-foreground">Send To</Label>
+                                                <Select value={action.config.recipientRole || 'admins'} onValueChange={(val) => handleActionConfigChange(index, 'recipientRole', val)}>
+                                                    <SelectTrigger className="h-8 text-sm">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="admins">All Administrators</SelectItem>
+                                                        <SelectItem value="risk_managers">Risk Managers</SelectItem>
+                                                        <SelectItem value="assigned_user">Assigned User</SelectItem>
+                                                        <SelectItem value="initiator">Assessment Initiator</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
                                         </>
                                     )}
                                     {action.type === 'create_assessment' && (
                                         <>
-                                            <Input placeholder="Type" value={action.config.assessmentType || 'Security Assessment'} onChange={(e) => handleActionConfigChange(index, 'assessmentType', e.target.value)} />
-                                            <Input placeholder="Assigned To (User ID)" value={action.config.assignedTo || ''} onChange={(e) => handleActionConfigChange(index, 'assignedTo', e.target.value)} />
+                                            <Input placeholder="Type" value={action.config.assessmentType || 'Security Assessment'} onChange={(e) => handleActionConfigChange(index, 'assessmentType', e.target.value)} className="h-8 text-sm" />
+                                            <Input placeholder="Assigned To (User ID)" value={action.config.assignedTo || ''} onChange={(e) => handleActionConfigChange(index, 'assignedTo', e.target.value)} className="h-8 text-sm" />
                                         </>
                                     )}
                                     {action.type === 'change_status' && (
                                         <>
-                                            <Input placeholder="Model (e.g. Vendor)" value={action.config.model || 'Vendor'} onChange={(e) => handleActionConfigChange(index, 'model', e.target.value)} />
-                                            <Input placeholder="New Status" value={action.config.newStatus || ''} onChange={(e) => handleActionConfigChange(index, 'newStatus', e.target.value)} />
+                                            <Input placeholder="Model (e.g. Vendor)" value={action.config.model || 'Vendor'} onChange={(e) => handleActionConfigChange(index, 'model', e.target.value)} className="h-8 text-sm" />
+                                            <Input placeholder="New Status" value={action.config.newStatus || ''} onChange={(e) => handleActionConfigChange(index, 'newStatus', e.target.value)} className="h-8 text-sm" />
                                         </>
+                                    )}
+                                    {action.type === 'archive_vendor' && (
+                                        <p className="text-xs text-muted-foreground italic">Vendor will be set to "Offboarded" and deactivated.</p>
                                     )}
                                     {action.type === 'webhook' && (
                                         <>
-                                            <Input placeholder="URL" value={action.config.url || ''} onChange={(e) => handleActionConfigChange(index, 'url', e.target.value)} />
+                                            <Input placeholder="URL" value={action.config.url || ''} onChange={(e) => handleActionConfigChange(index, 'url', e.target.value)} className="h-8 text-sm" />
                                             <Select value={action.config.method || 'POST'} onValueChange={(val) => handleActionConfigChange(index, 'method', val)}>
-                                                <SelectTrigger><SelectValue placeholder="Method" /></SelectTrigger>
+                                                <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Method" /></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="GET">GET</SelectItem>
                                                     <SelectItem value="POST">POST</SelectItem>

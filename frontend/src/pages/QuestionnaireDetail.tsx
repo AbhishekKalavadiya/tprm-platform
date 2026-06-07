@@ -95,6 +95,7 @@ const QuestionnaireDetail: React.FC = () => {
     const [securityDomains, setSecurityDomains] = useState<SecurityDomain[]>([]);
     const [optionText, setOptionText] = useState<string>('');
     const [activeTab, setActiveTab] = useState<string>('questions');
+    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
     const isConditionalLogicEnabled = !!(qForm.conditionalLogic && qForm.conditionalLogic.triggerQuestionId);
 
 
@@ -160,6 +161,7 @@ const QuestionnaireDetail: React.FC = () => {
                 conditionalLogic: { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' }
             });
         }
+        setFormErrors({});
         setIsDialogOpen(true);
     };
 
@@ -172,10 +174,19 @@ const QuestionnaireDetail: React.FC = () => {
 
     // Add/Update Question
     const handleSaveQuestion = async () => {
-        if (!qForm.text) {
-            showToast('Question text is required', 'error');
+        const errors: Record<string, string> = {};
+        if (!qForm.text.trim()) errors.text = 'Question text is required';
+        if (!qForm.type) errors.type = 'Response type is required';
+        if (!qForm.category.trim()) errors.category = 'Category is required';
+        if ((qForm.type === 'Single-Select' || qForm.type === 'Multiple-Select') && qForm.options.length === 0) {
+            errors.options = 'At least one option is required for select types';
+        }
+
+        if (Object.keys(errors).length > 0) {
+            setFormErrors(errors);
             return;
         }
+        setFormErrors({});
         if (!questionnaire) return;
 
         try {
@@ -185,6 +196,10 @@ const QuestionnaireDetail: React.FC = () => {
             const finalQForm = { ...qForm };
             if (!isConditionalLogicEnabled) {
                 finalQForm.conditionalLogic = { triggerQuestionId: '', triggerOperator: 'equals', triggerValue: '' };
+            }
+            // Convert empty securityDomainId to null for Mongoose ObjectId compatibility
+            if (!finalQForm.securityDomainId) {
+                (finalQForm as any).securityDomainId = null;
             }
 
             if (currentQuestion) {
@@ -493,23 +508,24 @@ const QuestionnaireDetail: React.FC = () => {
                                 </DialogHeader>
                                 <div className="py-4 space-y-4">
                                     <div className="space-y-2">
-                                        <Label htmlFor="text">Question Text *</Label>
+                                        <Label htmlFor="text">Question Text <span className="text-destructive">*</span></Label>
                                         <textarea
-                                            className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                            className={`flex min-h-[80px] w-full rounded-md border bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${formErrors.text ? 'border-destructive' : 'border-input'}`}
                                             name="text"
                                             id="text"
                                             rows={2}
                                             value={qForm.text}
-                                            onChange={handleQChange}
+                                            onChange={(e) => { handleQChange(e); if (formErrors.text) setFormErrors(prev => { const { text, ...rest } = prev; return rest; }); }}
                                             placeholder="Enter your question here..."
                                         />
+                                        {formErrors.text && <p className="text-xs text-destructive">{formErrors.text}</p>}
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-2">
-                                            <Label htmlFor="type">Response Type</Label>
-                                            <Select value={qForm.type} onValueChange={(val: string) => handleSelectChange('type', val)}>
-                                                <SelectTrigger>
+                                            <Label htmlFor="type">Response Type <span className="text-destructive">*</span></Label>
+                                            <Select value={qForm.type} onValueChange={(val: string) => { handleSelectChange('type', val); if (formErrors.type) setFormErrors(prev => { const { type, ...rest } = prev; return rest; }); }}>
+                                                <SelectTrigger className={formErrors.type ? 'border-destructive' : ''}>
                                                     <SelectValue placeholder="Select type" />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -531,15 +547,17 @@ const QuestionnaireDetail: React.FC = () => {
                                                     )}
                                                 </SelectContent>
                                             </Select>
+                                            {formErrors.type && <p className="text-xs text-destructive">{formErrors.type}</p>}
                                         </div>
                                         <div className="space-y-2">
-                                            <Label htmlFor="category">Category</Label>
+                                            <Label htmlFor="category">Category <span className="text-destructive">*</span></Label>
                                             <Input
                                                 id="category"
                                                 name="category"
                                                 value={qForm.category}
-                                                onChange={handleQChange}
+                                                onChange={(e) => { handleQChange(e); if (formErrors.category) setFormErrors(prev => { const { category, ...rest } = prev; return rest; }); }}
                                                 list="categories"
+                                                className={formErrors.category ? 'border-destructive' : ''}
                                             />
                                             <datalist id="categories">
                                                 <option value="General" />
@@ -547,6 +565,7 @@ const QuestionnaireDetail: React.FC = () => {
                                                 <option value="Compliance" />
                                                 <option value="Privacy" />
                                             </datalist>
+                                            {formErrors.category && <p className="text-xs text-destructive">{formErrors.category}</p>}
                                         </div>
                                         <div className="space-y-2">
                                             <Label htmlFor="securityDomain">Security Domain</Label>
@@ -566,8 +585,8 @@ const QuestionnaireDetail: React.FC = () => {
                                     </div>
 
                                     {(qForm.type === 'Single-Select' || qForm.type === 'Multiple-Select') && (
-                                        <div className="space-y-2 p-3 bg-muted/40 rounded-md border">
-                                            <Label>Answer Options</Label>
+                                        <div className={`space-y-2 p-3 bg-muted/40 rounded-md border ${formErrors.options ? 'border-destructive' : ''}`}>
+                                            <Label>Answer Options <span className="text-destructive">*</span></Label>
                                             <div className="flex gap-2">
                                                 <Input
                                                     placeholder="Option Label (e.g. ISO 27001)"
@@ -587,6 +606,7 @@ const QuestionnaireDetail: React.FC = () => {
                                                     </Badge>
                                                 ))}
                                             </div>
+                                            {formErrors.options && <p className="text-xs text-destructive">{formErrors.options}</p>}
                                         </div>
                                     )}
 

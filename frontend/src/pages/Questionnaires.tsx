@@ -96,6 +96,7 @@ const Questionnaires: React.FC = () => {
         title: '', description: '', type: 'Custom', estimatedTime: 30, usageType: 'Vendor'
     });
     const [uploading, setUploading] = useState<boolean>(false);
+    const [importErrors, setImportErrors] = useState<string[]>([]);
     const [showTemplateModal, setShowTemplateModal] = useState<boolean>(false);
     const [isTemplateConfigOpen, setIsTemplateConfigOpen] = useState<boolean>(false);
     const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
@@ -290,6 +291,7 @@ const Questionnaires: React.FC = () => {
 
         try {
             setUploading(true);
+            setImportErrors([]);
             const formDataPayload = new FormData();
             formDataPayload.append('file', importFile);
             formDataPayload.append('title', importFormData.title);
@@ -302,12 +304,18 @@ const Questionnaires: React.FC = () => {
 
             setIsImportOpen(false);
             setImportFile(null);
+            setImportErrors([]);
             fetchQuestionnaires();
             showToast('Questionnaire imported successfully!', 'success');
         } catch (err: any) {
             console.error(err);
-            setError(err.response?.data?.message || 'Failed to import questionnaire');
-            showToast('Failed to import questionnaire', 'error');
+            const responseErrors = err.response?.data?.errors;
+            if (responseErrors && Array.isArray(responseErrors)) {
+                setImportErrors(responseErrors);
+            } else {
+                setImportErrors([err.response?.data?.message || 'Failed to import questionnaire']);
+            }
+            showToast(err.response?.data?.message || 'Failed to import questionnaire', 'error');
         } finally {
             setUploading(false);
         }
@@ -329,31 +337,58 @@ const Questionnaires: React.FC = () => {
     const downloadSample = () => {
         const headers = ['Question Text', 'Type', 'Required', 'Is Scored', 'Category', 'Weight', 'Options', 'Help Text'];
         const sampleRows = [
-            // Instructions/Inherent Rules
-            ['IMPORTANT: For Inherent Risk usageType, Type must be strictly "Yes/No/NA" and Weight must be "1-10"', 'Instruction', '-', '-', '-', '-', '-', 'Do not delete headers'],
-            ['Do you have a documented Information Security Policy?', 'Yes/No', 'Yes', 'Yes', 'Governance', '3', '', 'Standard Vendor Question'],
-            ['Does the vendor have access to Sensitive PII?', 'Yes/No/NA', 'Yes', 'Yes', 'Data Privacy', '9', '', 'Strict Inherent Risk Question'],
-            ['What encryption standards do you use for data at rest?', 'Free Text', 'Yes', 'No', 'Data Protection', '2', '', 'Standard Vendor Question (NOT FOR INHERENT)'],
-            ['Does the vendor host data outside the US/EU?', 'Yes/No/NA', 'Yes', 'Yes', 'Geography', '5', '', 'Strict Inherent Risk Question'],
-            ['Select all applicable compliance certifications', 'Multiple-Select', 'No', 'Yes', 'Compliance', '1', 'SOC2, ISO27001, PCI-DSS', 'Standard Vendor Question'],
+            ['Do you have a documented Information Security Policy?', 'Yes/No', 'Yes', 'Yes', 'Governance', '3', '', 'Vendor assessment example'],
+            ['Does the vendor have access to Sensitive PII?', 'Yes/No/NA', 'Yes', 'Yes', 'Data Sensitivity', '9', '', 'Inherent Risk example (Yes/No/NA only)'],
+            ['What encryption standards do you use for data at rest?', 'Free Text', 'Yes', 'No', 'Data Protection', '2', '', 'Open-ended question, not scored'],
+            ['Does the vendor host data outside the US/EU?', 'Yes/No/NA', 'Yes', 'Yes', 'Geography', '5', '', 'Inherent Risk example'],
+            ['Select all applicable compliance certifications', 'Multiple-Select', 'No', 'Yes', 'Compliance', '1', 'SOC2, ISO27001, PCI-DSS, HIPAA', 'Comma-separated options'],
+            ['What is your primary hosting provider?', 'Single-Select', 'Yes', 'Yes', 'Infrastructure', '2', 'AWS, Azure, GCP, On-Premise, Other', 'Single choice dropdown'],
+            ['When was your last penetration test?', 'Date', 'Yes', 'No', 'Security', '1', '', 'Date field example'],
+            ['How many security staff do you employ?', 'Numeric', 'No', 'No', 'Security', '1', '', 'Numeric field example'],
+            ['Upload your SOC 2 report', 'File Upload', 'No', 'No', 'Compliance', '1', '', 'File attachment example'],
         ];
 
-        const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+        // Instructions sheet
+        const instructionRows = [
+            ['Column', 'Description', 'Required', 'Notes'],
+            ['Question Text', 'The question to ask the vendor', 'Yes', 'Max 2000 characters'],
+            ['Type', 'Response type for the question', 'Yes', 'Valid: Yes/No, Yes/No/NA, Free Text, Single-Select, Multiple-Select, Numeric, Date, File Upload'],
+            ['Required', 'Whether answer is mandatory', 'No', 'Yes or No (defaults to Yes)'],
+            ['Is Scored', 'Include in risk scoring', 'No', 'Yes or No (defaults to Yes)'],
+            ['Category', 'Question grouping category', 'No', 'Defaults to "General"'],
+            ['Weight', 'Risk weight / score', 'No', 'Defaults to 1. For Inherent Risk: must be 1-10'],
+            ['Options', 'Choices for Select types', 'Conditional', 'Comma-separated values (e.g. "SOC2, ISO27001"). Required for Single-Select and Multiple-Select'],
+            ['Help Text', 'Guidance shown to respondent', 'No', 'Max 500 characters'],
+            ['', '', '', ''],
+            ['INHERENT RISK RULES', '', '', ''],
+            ['When importing as "Inherent Risk" usage type:', '', '', ''],
+            ['  - Type MUST be "Yes/No/NA" (all other types will be rejected)', '', '', ''],
+            ['  - Weight MUST be between 1 and 10', '', '', ''],
+        ];
 
-        // Set column widths for better readability
-        ws['!cols'] = [
-            { wch: 50 },  // Question Text
-            { wch: 15 },  // Type
+        const wsTemplate = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+        wsTemplate['!cols'] = [
+            { wch: 55 },  // Question Text
+            { wch: 18 },  // Type
             { wch: 10 },  // Required
             { wch: 10 },  // Is Scored
-            { wch: 15 },  // Category
+            { wch: 18 },  // Category
             { wch: 8 },   // Weight
-            { wch: 40 },  // Options
-            { wch: 40 },  // Help Text
+            { wch: 45 },  // Options
+            { wch: 45 },  // Help Text
+        ];
+
+        const wsInstructions = XLSX.utils.aoa_to_sheet(instructionRows);
+        wsInstructions['!cols'] = [
+            { wch: 25 },
+            { wch: 50 },
+            { wch: 12 },
+            { wch: 70 },
         ];
 
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Template");
+        XLSX.utils.book_append_sheet(wb, wsTemplate, "Template");
+        XLSX.utils.book_append_sheet(wb, wsInstructions, "Instructions");
         XLSX.writeFile(wb, "Questionnaire_Import_Template.xlsx");
     };
 
@@ -803,7 +838,7 @@ const Questionnaires: React.FC = () => {
                         {/* Import Configuration Dialog */}
                         <Dialog open={isImportOpen} onOpenChange={(open) => {
                             setIsImportOpen(open);
-                            if (!open) setImportFile(null);
+                            if (!open) { setImportFile(null); setImportErrors([]); }
                         }}>
                             <DialogContent className="max-w-lg">
                                 <DialogHeader>
@@ -887,13 +922,26 @@ const Questionnaires: React.FC = () => {
                                             />
                                         </div>
                                     </div>
-                                    <div className="bg-blue-50 text-blue-700 p-3 rounded-md text-sm border border-blue-100 flex items-center gap-2">
-                                        <Upload className="h-4 w-4" />
-                                        Questions from your Excel file will be imported automatically.
-                                    </div>
+                                    {importErrors.length > 0 && (
+                                        <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm border border-destructive/20 space-y-1 max-h-40 overflow-y-auto">
+                                            <p className="font-medium">Validation Errors:</p>
+                                            <ul className="list-disc list-inside space-y-0.5">
+                                                {importErrors.map((err, i) => (
+                                                    <li key={i} className="text-xs">{err}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
+                                    {importErrors.length === 0 && (
+                                        <div className="bg-blue-50 text-blue-700 p-3 rounded-md text-sm border border-blue-100 flex items-center gap-2">
+                                            <Upload className="h-4 w-4" />
+                                            Questions from your Excel file will be imported automatically.
+                                        </div>
+                                    )}
 
                                     <DialogFooter>
-                                        <Button type="button" variant="outline" onClick={() => { setIsImportOpen(false); setImportFile(null); }}>Cancel</Button>
+                                        <Button type="button" variant="outline" onClick={() => { setIsImportOpen(false); setImportFile(null); setImportErrors([]); }}>Cancel</Button>
                                         <Button type="submit" disabled={uploading}>
                                             {uploading ? (
                                                 <>

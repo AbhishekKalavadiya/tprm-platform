@@ -96,7 +96,7 @@ const Login: React.FC = () => {
                             <VStack gap={2}>
                                 <div className="flex items-center justify-between">
                                     <Label htmlFor="password" className="text-slate-300">Password</Label>
-                                    <Link to="#" className="text-xs text-[#5cf2c2] hover:underline font-medium">Forgot password?</Link>
+                                    <Link to="/forgot-password" className="text-xs text-[#5cf2c2] hover:underline font-medium">Forgot password?</Link>
                                 </div>
                                 <div className="relative">
                                     <Lock className="absolute left-3 top-2.5 h-4 w-4 text-[#8f9d98]" />

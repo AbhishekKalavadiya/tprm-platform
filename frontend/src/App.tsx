@@ -17,6 +17,8 @@ import FeaturePage from './pages/FeaturePage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Activate from './pages/Activate';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import SetupAccount from './pages/SetupAccount';
 import Dashboard from './pages/Dashboard';
 import Vendors from './pages/Vendors';
@@ -84,6 +86,8 @@ const App: React.FC = () => {
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Navigate to="/login" replace />} />
                     <Route path="/activate" element={<Activate />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} />
+                    <Route path="/reset-password" element={<ResetPassword />} />
                     <Route path="/setup-account" element={<SetupAccount />} />
 
                     {/* Protected Routes */}

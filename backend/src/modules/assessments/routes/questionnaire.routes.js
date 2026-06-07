@@ -157,7 +157,10 @@ router.post('/', RequirePermission('questionnaires_manage'), async (req, res) =>
  */
 const multer = require('multer');
 const xlsx = require('xlsx');
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } }); // 5MB limit
+
+const VALID_QUESTION_TYPES = ['Yes/No', 'Yes/No/NA', 'Single-Select', 'Multiple-Select', 'Free Text', 'Text', 'Numeric', 'Date', 'File Upload'];
+const REQUIRED_HEADERS = ['Question Text', 'Type'];
 
 router.post('/import', RequirePermission('questionnaires_manage'), upload.single('file'), async (req, res) => {
     try {
@@ -178,28 +181,35 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
             return res.status(400).json({ success: false, message: 'Excel file is empty or has no data rows' });
         }
 
+        // Validate that required column headers exist
+        const fileHeaders = Object.keys(data[0]);
+        const missingHeaders = REQUIRED_HEADERS.filter(h => !fileHeaders.includes(h));
+        if (missingHeaders.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Missing required columns: ${missingHeaders.join(', ')}. Expected headers: Question Text, Type, Required, Is Scored, Category, Weight, Options, Help Text`
+            });
+        }
+
         // Determine questionnaire usageType
         const usageType = req.body.usageType || 'Vendor';
 
-        // Transform Excel rows into Question format
-        const questions = data.map((row, index) => {
-            // Parse options (comma-separated for Select types)
-            let options = [];
-            if (row['Options']) {
-                options = row['Options'].split(',').map((opt, optIndex) => ({
-                    label: opt.trim(),
-                    value: opt.trim().toLowerCase().replace(/\s+/g, '_'),
-                    score: 0 // Default score, can be adjusted later
-                }));
-            }
+        // Filter out empty rows (no question text) and collect validation errors
+        const validationErrors = [];
+        const questions = [];
 
-            // For Yes/No type, auto-generate options
-            const questionType = row['Type'] || 'Yes/No';
-            if (questionType === 'Yes/No' && options.length === 0) {
-                options = [
-                    { label: 'Yes', value: 'yes', score: 0 },
-                    { label: 'No', value: 'no', score: 0 }
-                ];
+        data.forEach((row, index) => {
+            const rowNum = index + 2; // Excel row (1-based + header)
+            const questionText = (row['Question Text'] || row['Text'] || '').toString().trim();
+
+            // Skip empty rows
+            if (!questionText) return;
+
+            // Validate question type
+            const questionType = (row['Type'] || 'Yes/No').toString().trim();
+            if (!VALID_QUESTION_TYPES.includes(questionType)) {
+                validationErrors.push(`Row ${rowNum}: Invalid type "${questionType}". Valid types: ${VALID_QUESTION_TYPES.join(', ')}`);
+                return;
             }
 
             const weight = parseFloat(row['Weight']) || 1;
@@ -207,29 +217,76 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
             // STRICT VALIDATION FOR INHERENT RISK
             if (usageType === 'Inherent') {
                 if (questionType !== 'Yes/No/NA') {
-                    throw new Error(`Row ${index + 2}: Inherent Risk assessments strictly only support 'Yes/No/NA' question types. Found '${questionType}'.`);
+                    validationErrors.push(`Row ${rowNum}: Inherent Risk assessments only support "Yes/No/NA" type. Found "${questionType}".`);
+                    return;
                 }
                 if (weight < 1 || weight > 10) {
-                    throw new Error(`Row ${index + 2}: Inherent Risk weights must be between 1 and 10. Found '${weight}'.`);
+                    validationErrors.push(`Row ${rowNum}: Inherent Risk weight must be 1-10. Found "${weight}".`);
+                    return;
                 }
             }
 
-            return {
+            // Validate select types have options
+            if ((questionType === 'Single-Select' || questionType === 'Multiple-Select') && !row['Options']) {
+                validationErrors.push(`Row ${rowNum}: "${questionType}" requires Options (comma-separated values).`);
+                return;
+            }
+
+            // Parse options (comma-separated for Select types)
+            let options = [];
+            if (row['Options']) {
+                options = row['Options'].toString().split(',').map((opt) => ({
+                    label: opt.trim(),
+                    value: opt.trim().toLowerCase().replace(/\s+/g, '_'),
+                    score: 0
+                })).filter(opt => opt.label); // Remove empty options
+            }
+
+            // Auto-generate options for Yes/No and Yes/No/NA types
+            if (questionType === 'Yes/No' && options.length === 0) {
+                options = [
+                    { label: 'Yes', value: 'yes', score: 0 },
+                    { label: 'No', value: 'no', score: 0 }
+                ];
+            }
+            if (questionType === 'Yes/No/NA' && options.length === 0) {
+                options = [
+                    { label: 'Yes', value: 'yes', score: 0 },
+                    { label: 'No', value: 'no', score: 0 },
+                    { label: 'N/A', value: 'na', score: 0 }
+                ];
+            }
+
+            questions.push({
                 questionId: `Q${Date.now()}_${index}`,
-                text: row['Question Text'] || row['Text'] || 'Untitled Question',
+                text: questionText,
                 type: questionType,
                 isRequired: row['Required'] === 'Yes' || row['Required'] === 'true' || row['Required'] === true,
-                isScored: row['Is Scored'] !== 'No' && row['Is Scored'] !== 'false', // Default true
-                category: row['Category'] || 'General',
+                isScored: row['Is Scored'] !== 'No' && row['Is Scored'] !== 'false',
+                category: (row['Category'] || 'General').toString().trim(),
                 weight: weight,
                 options: options,
-                helpText: row['Help Text'] || '',
-                order: index
-            };
+                helpText: (row['Help Text'] || '').toString().trim(),
+                order: questions.length
+            });
         });
+
+        // Return all validation errors at once
+        if (validationErrors.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Import validation failed with ${validationErrors.length} error(s)`,
+                errors: validationErrors
+            });
+        }
+
+        if (questions.length === 0) {
+            return res.status(400).json({ success: false, message: 'No valid questions found in the file. Ensure "Question Text" column has values.' });
+        }
 
         // Determine questionnaire title
         const title = req.body.title || `Imported Questionnaire - ${new Date().toLocaleDateString()}`;
+        const estimatedTime = parseInt(req.body.estimatedTime) || Math.ceil(questions.length * 2);
 
         // Create new Questionnaire
         const newQuestionnaire = await Questionnaire.create({
@@ -238,7 +295,7 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
             type: req.body.type || 'Custom',
             usageType: usageType,
             questions,
-            estimatedTime: Math.ceil(questions.length * 2), // ~2 min per question
+            estimatedTime,
             createdBy: req.user._id,
             lastModifiedBy: req.user._id,
             isActive: true
@@ -263,7 +320,8 @@ router.post('/import', RequirePermission('questionnaires_manage'), upload.single
         });
     } catch (error) {
         console.error('Import Error:', error);
-        res.status(500).json({ success: false, message: 'Failed to import questionnaire', error: error.message });
+        const statusCode = error.name === 'ValidationError' ? 400 : 500;
+        res.status(statusCode).json({ success: false, message: error.message || 'Failed to import questionnaire' });
     }
 });
 
