@@ -293,10 +293,10 @@ router.get('/contacts', RequirePermission('vendors_view'), async (req, res) => {
  * Download a CSV template for bulk vendor import.
  */
 router.get('/bulk-import/template', RequirePermission('vendors_manage'), (req, res) => {
-    const headers = ['Name', 'Contact Name', 'Contact Email', 'Contact Phone', 'Website', 'Industry', 'Risk Tier', 'Description', 'Department', 'Services', 'Tags'];
-    const sampleRow1 = ['Acme Corp', 'John Doe', 'john@acme.com', '+1-555-0100', 'https://acme.com', 'SaaS', 'Medium', 'Cloud storage provider', 'IT', 'Cloud Storage, Backup', 'cloud, storage'];
-    const sampleRow2 = ['DataGuard Inc', 'Jane Smith', 'jane@dataguard.io', '+1-555-0200', 'https://dataguard.io', 'IT Services', 'High', 'Security monitoring and SIEM', 'Security', 'SIEM, Log Management', 'security, monitoring'];
-    const sampleRow3 = ['PayFlow Ltd', 'Mike Johnson', 'mike@payflow.com', '', 'https://payflow.com', 'Financial Services', 'Critical', 'Payment processing gateway', 'Finance', 'Payment Processing', 'payments, fintech'];
+    const headers = ['Name', 'Contact Name', 'Contact Email', 'Contact Phone', 'Website', 'Industry', 'Risk Tier', 'Description', 'Department', 'Services', 'Tags', 'Data Elements', 'Business Owner Name', 'Business Owner Email', 'Assessor Name', 'Assessor Email'];
+    const sampleRow1 = ['Acme Corp', 'John Doe', 'john@acme.com', '+1-555-0100', 'https://acme.com', 'SaaS', 'Medium', 'Cloud storage provider', 'IT', 'Cloud Storage, Backup', 'cloud, storage', 'PII, PHI', 'Sarah Owner', 'sarah@acme-internal.com', 'Alex Assessor', 'alex@acme-internal.com'];
+    const sampleRow2 = ['DataGuard Inc', 'Jane Smith', 'jane@dataguard.io', '+1-555-0200', 'https://dataguard.io', 'IT Services', 'High', 'Security monitoring and SIEM', 'Security', 'SIEM, Log Management', 'security, monitoring', 'IP Address, Log Data', 'Sarah Owner', 'sarah@acme-internal.com', '', ''];
+    const sampleRow3 = ['PayFlow Ltd', 'Mike Johnson', 'mike@payflow.com', '', 'https://payflow.com', 'Financial Services', 'Critical', 'Payment processing gateway', 'Finance', 'Payment Processing', 'payments, fintech', 'Financial Data', '', '', 'Alex Assessor', 'alex@acme-internal.com'];
 
     const csvContent = [
         headers.join(','),
@@ -364,6 +364,11 @@ const COLUMN_MAP = {
     'department': 'department', 'dept': 'department',
     'services': 'servicesProvided', 'services provided': 'servicesProvided',
     'tags': 'tags',
+    'data elements': 'dataElements', 'dataelements': 'dataElements', 'data classification': 'dataElements',
+    'business owner name': 'internalOwnerName', 'owner name': 'internalOwnerName', 'internal owner name': 'internalOwnerName',
+    'business owner email': 'internalOwnerEmail', 'owner email': 'internalOwnerEmail', 'internal owner email': 'internalOwnerEmail',
+    'assessor name': 'assessorName',
+    'assessor email': 'assessorEmail',
 };
 
 function normalizeColumnName(col) {
@@ -382,15 +387,49 @@ function validateRow(row, index, existingNames) {
         errors.push(`Invalid email: ${row.contactEmail}`);
     }
 
-    if (row.industry && !VALID_INDUSTRIES.includes(row.industry)) {
-        errors.push(`Invalid industry "${row.industry}". Valid: ${VALID_INDUSTRIES.join(', ')}`);
+    if (row.industry) {
+        const found = VALID_INDUSTRIES.find(ind => ind.toLowerCase() === String(row.industry).toLowerCase().trim());
+        if (found) {
+            row.industry = found;
+        } else {
+            errors.push(`Invalid industry "${row.industry}". Valid: ${VALID_INDUSTRIES.join(', ')}`);
+        }
     }
-    if (row.riskTier && !VALID_RISK_TIERS.includes(row.riskTier)) {
-        errors.push(`Invalid risk tier "${row.riskTier}". Valid: ${VALID_RISK_TIERS.join(', ')}`);
+    if (row.riskTier) {
+        const found = VALID_RISK_TIERS.find(tier => tier.toLowerCase() === String(row.riskTier).toLowerCase().trim());
+        if (found) {
+            row.riskTier = found;
+        } else {
+            errors.push(`Invalid risk tier "${row.riskTier}". Valid: ${VALID_RISK_TIERS.join(', ')}`);
+        }
     }
     if (row.website && row.website.trim() && !/^https?:\/\/.+/.test(row.website.trim())) {
         // Auto-fix: prepend https://
         row.website = 'https://' + row.website.trim();
+    }
+
+    // Validate Business Owner
+    if (row.internalOwnerEmail) {
+        if (!row.internalOwnerName || !String(row.internalOwnerName).trim()) {
+            errors.push('Business Owner Name is required when Business Owner Email is provided');
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(row.internalOwnerEmail).trim())) {
+            errors.push(`Invalid Business Owner email: ${row.internalOwnerEmail}`);
+        }
+    } else if (row.internalOwnerName && String(row.internalOwnerName).trim()) {
+        errors.push('Business Owner Email is required when Business Owner Name is provided');
+    }
+
+    // Validate Assessor
+    if (row.assessorEmail) {
+        if (!row.assessorName || !String(row.assessorName).trim()) {
+            errors.push('Assessor Name is required when Assessor Email is provided');
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(row.assessorEmail).trim())) {
+            errors.push(`Invalid Assessor email: ${row.assessorEmail}`);
+        }
+    } else if (row.assessorName && String(row.assessorName).trim()) {
+        errors.push('Assessor Email is required when Assessor Name is provided');
     }
 
     // Check duplicate names within the file
@@ -416,15 +455,21 @@ router.post('/bulk-import/preview', RequirePermission('vendors_manage'), upload.
         }
 
         const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
-        if (rawRows.length === 0) {
+        
+        // Filter out completely empty rows (where all fields are empty or whitespace)
+        const activeRows = rawRows.filter(raw => {
+            return Object.values(raw).some(val => val !== null && val !== undefined && String(val).trim() !== '');
+        });
+
+        if (activeRows.length === 0) {
             return res.status(400).json({ success: false, message: 'File is empty — no data rows found.' });
         }
-        if (rawRows.length > 500) {
-            return res.status(400).json({ success: false, message: `Too many rows (${rawRows.length}). Maximum is 500 vendors per import.` });
+        if (activeRows.length > 500) {
+            return res.status(400).json({ success: false, message: `Too many rows (${activeRows.length}). Maximum is 500 vendors per import.` });
         }
 
         // Map columns
-        const originalColumns = Object.keys(rawRows[0]);
+        const originalColumns = rawRows.length > 0 ? Object.keys(rawRows[0]) : [];
         const columnMapping = {};
         const unmappedColumns = [];
         for (const col of originalColumns) {
@@ -457,13 +502,13 @@ router.post('/bulk-import/preview', RequirePermission('vendors_manage'), upload.
 
         // Parse and validate each row
         const existingFileNames = new Set();
-        const preview = rawRows.map((raw, i) => {
+        const preview = activeRows.map((raw, i) => {
             const row = {};
             for (const [origCol, mappedCol] of Object.entries(columnMapping)) {
                 let val = raw[origCol];
                 if (typeof val === 'string') val = val.trim();
                 // Handle comma-separated list fields
-                if ((mappedCol === 'servicesProvided' || mappedCol === 'tags') && typeof val === 'string' && val) {
+                if ((mappedCol === 'servicesProvided' || mappedCol === 'tags' || mappedCol === 'dataElements') && typeof val === 'string' && val) {
                     val = val.split(',').map(s => s.trim()).filter(Boolean);
                 }
                 row[mappedCol] = val;
@@ -522,6 +567,9 @@ router.post('/bulk-import/confirm', RequirePermission('vendors_manage'), async (
         const service = new VendorService(req.db);
         const results = { created: 0, errors: [] };
 
+        const UserFactory = require('../../access_control/models/User');
+        const User = UserFactory(req.db);
+
         for (let i = 0; i < vendors.length; i++) {
             try {
                 const data = vendors[i];
@@ -530,18 +578,78 @@ router.post('/bulk-import/confirm', RequirePermission('vendors_manage'), async (
                     results.errors.push({ row: i + 1, name: data.name || 'Unknown', error: 'Missing required fields' });
                     continue;
                 }
+
+                let normalizedIndustry = 'Other';
+                if (data.industry) {
+                    const found = VALID_INDUSTRIES.find(ind => ind.toLowerCase() === String(data.industry).toLowerCase().trim());
+                    if (found) normalizedIndustry = found;
+                }
+
+                let normalizedRiskTier;
+                if (data.riskTier) {
+                    const found = VALID_RISK_TIERS.find(tier => tier.toLowerCase() === String(data.riskTier).toLowerCase().trim());
+                    if (found) normalizedRiskTier = found;
+                }
+
+                let internalOwnerId;
+                if (data.internalOwnerEmail && data.internalOwnerName) {
+                    const email = data.internalOwnerEmail.toLowerCase().trim();
+                    let user = await User.findOne({ email });
+                    if (!user) {
+                        user = await User.create({
+                            name: data.internalOwnerName.trim(),
+                            email,
+                            role: 'Business Owner',
+                            password: 'ChangeMe@123'
+                        });
+                    }
+                    internalOwnerId = user._id;
+                }
+
+                let assessorId;
+                if (data.assessorEmail && data.assessorName) {
+                    const email = data.assessorEmail.toLowerCase().trim();
+                    let user = await User.findOne({ email });
+                    if (!user) {
+                        user = await User.create({
+                            name: data.assessorName.trim(),
+                            email,
+                            role: 'Assessor',
+                            password: 'ChangeMe@123'
+                        });
+                    }
+                    assessorId = user._id;
+                }
+
+                // Also auto-create Vendor PoC user (contactName + contactEmail)
+                if (data.contactName && data.contactEmail) {
+                    const email = data.contactEmail.toLowerCase().trim();
+                    let user = await User.findOne({ email });
+                    if (!user) {
+                        await User.create({
+                            name: data.contactName.trim(),
+                            email,
+                            role: 'Vendor',
+                            password: 'ChangeMe@123'
+                        });
+                    }
+                }
+
                 await service.create({
                     name: data.name.trim(),
                     contactName: data.contactName.trim(),
                     contactEmail: data.contactEmail.trim().toLowerCase(),
                     contactPhone: data.contactPhone || '',
                     website: data.website || '',
-                    industry: VALID_INDUSTRIES.includes(data.industry) ? data.industry : 'Other',
-                    riskTier: VALID_RISK_TIERS.includes(data.riskTier) ? data.riskTier : undefined,
+                    industry: normalizedIndustry,
+                    riskTier: normalizedRiskTier,
                     description: data.description || '',
                     department: data.department || '',
                     servicesProvided: Array.isArray(data.servicesProvided) ? data.servicesProvided : [],
                     tags: Array.isArray(data.tags) ? data.tags : [],
+                    dataElements: Array.isArray(data.dataElements) ? data.dataElements : [],
+                    internalOwner: internalOwnerId,
+                    assessorId: assessorId,
                 }, req.user._id);
                 results.created++;
             } catch (err) {
@@ -856,5 +964,12 @@ router.get('/:id/risk-breakdown', RequirePermission('vendors_view'), async (req,
         res.status(500).json({ success: false, message: error.message });
     }
 });
+
+// Expose internals for testing
+router.normalizeColumnName = normalizeColumnName;
+router.validateRow = validateRow;
+router.COLUMN_MAP = COLUMN_MAP;
+router.VALID_INDUSTRIES = VALID_INDUSTRIES;
+router.VALID_RISK_TIERS = VALID_RISK_TIERS;
 
 module.exports = router;

@@ -80,7 +80,7 @@ import { useToast } from '../context/ToastContext';
 // ... (existing imports)
 
 const Questionnaires: React.FC = () => {
-    const { hasRole } = useAuth();
+    const { hasRole, hasPermission } = useAuth();
     const { showToast } = useToast();
     const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -463,7 +463,7 @@ const Questionnaires: React.FC = () => {
                                         </SelectContent>
                                     </Select>
 
-                                    {hasRole('Administrator', 'Risk Manager') && (
+                                    {hasPermission('questionnaires_manage') && (
                                         <>
                                             <input
                                                 type="file"
@@ -599,14 +599,14 @@ const Questionnaires: React.FC = () => {
                                                             <Switch
                                                                 checked={q.isActive}
                                                                 onCheckedChange={() => handleStatusToggle(q._id, q.isActive || false)}
-                                                                disabled={!hasRole('Administrator', 'Risk Manager')}
+                                                                disabled={!hasPermission('questionnaires_manage')}
                                                             />
                                                             <span className="text-xs text-muted-foreground">{q.isActive ? 'Active' : 'Inactive'}</span>
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="text-right">
                                                         <div className="flex items-center justify-end gap-1">
-                                                            {hasRole('Administrator', 'Risk Manager') && !q.isDefault && (
+                                                            {hasPermission('questionnaires_manage') && !q.isDefault && (
                                                                 <Button
                                                                     size="sm"
                                                                     variant="outline"
@@ -617,7 +617,7 @@ const Questionnaires: React.FC = () => {
                                                                     Set Default
                                                                 </Button>
                                                             )}
-                                                            {hasRole('Administrator', 'Risk Manager') && (
+                                                            {hasPermission('questionnaires_manage') && (
                                                                 <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(q._id)}>
                                                                     <Trash2 className="h-4 w-4" />
                                                                 </Button>

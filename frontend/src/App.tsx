@@ -53,6 +53,7 @@ import {
     SolutionPage,
 } from './pages/SolutionPages';
 import NotFound from './pages/NotFound';
+import Unauthorized from './pages/Unauthorized';
 import Profile from './pages/Profile';
 import TrustCards from './pages/TrustCards';
 import TrustCardDetail from './pages/TrustCardDetail';
@@ -89,50 +90,51 @@ const App: React.FC = () => {
                     <Route path="/forgot-password" element={<ForgotPassword />} />
                     <Route path="/reset-password" element={<ResetPassword />} />
                     <Route path="/setup-account" element={<SetupAccount />} />
+                    <Route path="/unauthorized" element={<Unauthorized />} />
 
                     {/* Protected Routes */}
                     <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-                        <Route path="/dashboard" element={<Dashboard />} />
-                        <Route path="/super-admin" element={<SuperAdminDashboard />} />
+                        <Route path="/dashboard" element={<ProtectedRoute requiredPermission="dashboard_view"><Dashboard /></ProtectedRoute>} />
+                        <Route path="/super-admin" element={<ProtectedRoute requiredPermission="super_admin_access"><SuperAdminDashboard /></ProtectedRoute>} />
 
-                        <Route path="/vendors" element={<Vendors />} />
-                        <Route path="/vendors/active" element={<ActiveVendors />} />
-                        <Route path="/vendors/workflow" element={<VendorWorkflow />} />
-                        <Route path="/vendors/:id" element={<VendorDetail />} />
+                        <Route path="/vendors" element={<ProtectedRoute requiredPermission="vendors_view"><Vendors /></ProtectedRoute>} />
+                        <Route path="/vendors/active" element={<ProtectedRoute requiredPermission="vendors_view"><ActiveVendors /></ProtectedRoute>} />
+                        <Route path="/vendors/workflow" element={<ProtectedRoute requiredPermission="vendors_view"><VendorWorkflow /></ProtectedRoute>} />
+                        <Route path="/vendors/:id" element={<ProtectedRoute requiredPermission="vendors_view"><VendorDetail /></ProtectedRoute>} />
 
-                        <Route path="/assessments" element={<Assessments />} />
-                        <Route path="/assessments/:id" element={<AssessmentDetail />} />
+                        <Route path="/assessments" element={<ProtectedRoute requiredPermission="assessments_view"><Assessments /></ProtectedRoute>} />
+                        <Route path="/assessments/:id" element={<ProtectedRoute requiredPermission="assessments_view"><AssessmentDetail /></ProtectedRoute>} />
 
-                        <Route path="/trust-cards" element={<TrustCards />} />
-                        <Route path="/trust-cards/:id" element={<TrustCardDetail />} />
+                        <Route path="/trust-cards" element={<ProtectedRoute requiredPermission="assessments_view"><TrustCards /></ProtectedRoute>} />
+                        <Route path="/trust-cards/:id" element={<ProtectedRoute requiredPermission="assessments_view"><TrustCardDetail /></ProtectedRoute>} />
 
-                        <Route path="/questionnaires" element={<Questionnaires />} />
-                        <Route path="/questionnaires/new" element={<QuestionnaireDetail />} />
-                        <Route path="/questionnaires/:id" element={<QuestionnaireDetail />} />
+                        <Route path="/questionnaires" element={<ProtectedRoute requiredPermission="questionnaires_manage"><Questionnaires /></ProtectedRoute>} />
+                        <Route path="/questionnaires/new" element={<ProtectedRoute requiredPermission="questionnaires_manage"><QuestionnaireDetail /></ProtectedRoute>} />
+                        <Route path="/questionnaires/:id" element={<ProtectedRoute requiredPermission="questionnaires_manage"><QuestionnaireDetail /></ProtectedRoute>} />
 
                         <Route path="/profile" element={<Profile />} />
-                        <Route path="/users" element={<Users />} />
-                        <Route path="/settings" element={<Settings />} />
-                        <Route path="/settings/email" element={<EmailSettings />} />
-                        <Route path="/settings/scoring" element={<ScoringSettings />} />
-                        <Route path="/settings/automation" element={<AutomationRules />} />
-                        <Route path="/attribute-manager" element={<AttributeManager />} />
-                        <Route path="/audit-logs" element={<AuditLogs />} />
+                        <Route path="/users" element={<ProtectedRoute requiredPermission="users_manage"><Users /></ProtectedRoute>} />
+                        <Route path="/settings" element={<ProtectedRoute requiredPermission="users_manage"><Settings /></ProtectedRoute>} />
+                        <Route path="/settings/email" element={<ProtectedRoute requiredPermission="users_manage"><EmailSettings /></ProtectedRoute>} />
+                        <Route path="/settings/scoring" element={<ProtectedRoute requiredPermission="users_manage"><ScoringSettings /></ProtectedRoute>} />
+                        <Route path="/settings/automation" element={<ProtectedRoute requiredPermission="users_manage"><AutomationRules /></ProtectedRoute>} />
+                        <Route path="/attribute-manager" element={<ProtectedRoute requiredPermission="users_manage"><AttributeManager /></ProtectedRoute>} />
+                        <Route path="/audit-logs" element={<ProtectedRoute requiredPermission="reports_view"><AuditLogs /></ProtectedRoute>} />
 
-                        <Route path="/reports" element={<Reports />} />
+                        <Route path="/reports" element={<ProtectedRoute requiredPermission="reports_view"><Reports /></ProtectedRoute>} />
 
                         {/* Risk Management Routes */}
-                        <Route path="/risks" element={<RiskRegister />} />
-                        <Route path="/risks/new" element={<RiskForm />} />
-                        <Route path="/risks/:id" element={<RiskDetail />} />
-                        <Route path="/risks/:id/edit" element={<RiskForm />} />
-                        <Route path="/admin/sla-config" element={<AdminSLAConfig />} />
-                        <Route path="/remediation-templates" element={<RemediationTemplatesPage />} />
+                        <Route path="/risks" element={<ProtectedRoute requiredPermission="risks_view"><RiskRegister /></ProtectedRoute>} />
+                        <Route path="/risks/new" element={<ProtectedRoute requiredPermission="risks_manage"><RiskForm /></ProtectedRoute>} />
+                        <Route path="/risks/:id" element={<ProtectedRoute requiredPermission="risks_view"><RiskDetail /></ProtectedRoute>} />
+                        <Route path="/risks/:id/edit" element={<ProtectedRoute requiredPermission="risks_manage"><RiskForm /></ProtectedRoute>} />
+                        <Route path="/admin/sla-config" element={<ProtectedRoute requiredPermission="users_manage"><AdminSLAConfig /></ProtectedRoute>} />
+                        <Route path="/remediation-templates" element={<ProtectedRoute requiredPermission="users_manage"><RemediationTemplatesPage /></ProtectedRoute>} />
 
                         {/* CM Routes */}
-                        <Route path="/cm" element={<CMDashboard />} />
+                        <Route path="/cm" element={<ProtectedRoute requiredPermission="vendors_view"><CMDashboard /></ProtectedRoute>} />
                         <Route path="/cm/vendors" element={<Navigate to="/cm" replace />} /> {/* Redirect legacy */}
-                        <Route path="/cm/vendors/:id" element={<CMVendorDetails />} />
+                        <Route path="/cm/vendors/:id" element={<ProtectedRoute requiredPermission="vendors_view"><CMVendorDetails /></ProtectedRoute>} />
                         <Route path="/cm/integrations" element={<Navigate to="/cm" replace />} /> {/* Redirect legacy */}
                     </Route>
 

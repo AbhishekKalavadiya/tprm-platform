@@ -126,7 +126,7 @@ const RequirePermission = (requiredPermission) => {
             'questionnaires_manage': ['Risk Manager'],
 
             // Vendor Permissions
-            'vendors_view': ['Risk Manager', 'Assessor', 'Business Owner', 'Auditor', 'Reviewer'],
+            'vendors_view': ['Risk Manager', 'Assessor', 'Business Owner', 'Auditor', 'Reviewer', 'Business Manager'],
             'vendors_manage': ['Risk Manager'],
 
             // User Management

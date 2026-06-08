@@ -109,7 +109,7 @@ import { useToast } from '../context/ToastContext';
 // ... (existing imports)
 
 const Vendors: React.FC = () => {
-    const { hasRole } = useAuth();
+    const { hasRole, hasPermission } = useAuth();
     const { showToast } = useToast();
     const [vendors, setVendors] = useState<Vendor[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -181,7 +181,7 @@ const Vendors: React.FC = () => {
 
     // Fetch potential internal owners and assessors (users)
     const fetchInternalOwners = async () => {
-        if (hasRole('Administrator', 'Risk Manager')) {
+        if (hasPermission('users_manage')) {
             try {
                 const response = await api.get('/users?limit=100');
                 const owners = response.data.data.users.filter((u: User) => u.role === 'Business Owner');
@@ -593,7 +593,7 @@ const Vendors: React.FC = () => {
                     subtitle="Manage your vendor inventory and risk lifecycles."
                     breadcrumbs={[{ label: 'Home' }, { label: 'Vendors' }]}
                     actions={
-                        hasRole('Administrator', 'Risk Manager') && (
+                        hasPermission('vendors_manage') && (
                             <HStack gap={2}>
                                 <Button
                                     variant="outline"
@@ -971,7 +971,7 @@ const Vendors: React.FC = () => {
                                                     </TableCell>
                                                     <TableCell className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
                                                         <div className="flex justify-end gap-2">
-                                                            {(vendor.status === 'Onboarding' || vendor.status === 'Pending Onboarding') && hasRole('Administrator', 'Risk Manager') && (
+                                                            {(vendor.status === 'Onboarding' || vendor.status === 'Pending Onboarding') && hasPermission('vendors_manage') && (
                                                                 <Button
                                                                     size="sm"
                                                                     variant="outline"
@@ -983,7 +983,7 @@ const Vendors: React.FC = () => {
                                                                 </Button>
                                                             )}
 
-                                                            {hasRole('Administrator', 'Risk Manager') && (
+                                                            {hasPermission('vendors_manage') && (
                                                                 <DropdownMenu>
                                                                     <DropdownMenuTrigger asChild>
                                                                         <Button size="icon" variant="ghost" className="h-8 w-8">

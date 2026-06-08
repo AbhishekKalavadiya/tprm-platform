@@ -74,7 +74,7 @@ import { SecurityDomain } from '../types';
 const QuestionnaireDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const { hasRole } = useAuth();
+    const { hasRole, hasPermission } = useAuth();
     const { showToast } = useToast();
 
     const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null);
@@ -343,7 +343,7 @@ const QuestionnaireDetail: React.FC = () => {
                                 </div>
                                 <p className="text-[10px] text-muted-foreground font-medium -mt-0.5 ml-0.5">{questionnaire.description}</p>
                             </div>
-                            {hasRole('Administrator', 'Risk Manager') && (
+                            {hasPermission('questionnaires_manage') && (
                                 <div className="flex items-center gap-2">
                                     {selectedQuestions.size > 0 && (
                                         <Button variant="destructive" size="sm" onClick={() => setBulkDeleteConfirmation(true)}>
@@ -395,7 +395,7 @@ const QuestionnaireDetail: React.FC = () => {
                                         <Table>
                                             <TableHeader>
                                                 <TableRow>
-                                                    {hasRole('Administrator', 'Risk Manager') && (
+                                                    {hasPermission('questionnaires_manage') && (
                                                         <TableHead className="w-[3%]">
                                                             <Checkbox
                                                                 checked={questionnaire.questions.length > 0 && selectedQuestions.size === questionnaire.questions.length}
@@ -416,14 +416,14 @@ const QuestionnaireDetail: React.FC = () => {
                                             <TableBody>
                                                 {questionnaire.questions.length === 0 ? (
                                                     <TableRow>
-                                                        <TableCell colSpan={hasRole('Administrator', 'Risk Manager') ? 7 : 6} className="text-center h-24">
+                                                        <TableCell colSpan={hasPermission('questionnaires_manage') ? 7 : 6} className="text-center h-24">
                                                             <TypographyMuted>No questions added yet.</TypographyMuted>
                                                         </TableCell>
                                                     </TableRow>
                                                 ) : (
                                                     questionnaire.questions.map((q, idx) => (
                                                         <TableRow key={q.questionId} className={selectedQuestions.has(q.questionId) ? 'bg-primary/5' : ''}>
-                                                            {hasRole('Administrator', 'Risk Manager') && (
+                                                            {hasPermission('questionnaires_manage') && (
                                                                 <TableCell>
                                                                     <Checkbox
                                                                         checked={selectedQuestions.has(q.questionId)}
@@ -458,7 +458,7 @@ const QuestionnaireDetail: React.FC = () => {
                                                                 )}
                                                             </TableCell>
                                                             <TableCell className="text-right">
-                                                                {hasRole('Administrator', 'Risk Manager') && (
+                                                                {hasPermission('questionnaires_manage') && (
                                                                     <div className="flex justify-end gap-1">
                                                                         <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => openModal(q)}>
                                                                             <Edit2 className="h-4 w-4" />

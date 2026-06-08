@@ -99,6 +99,7 @@ router.post('/login', loginLimiter, validateRequest(loginSchema), async (req, re
                     name: result.user.name,
                     email: result.user.email,
                     role: result.user.role,
+                    features: result.user.features || [],
                     tenantId: result.tenant._id,
                     isSuperAdmin: result.user.email.toLowerCase() === (process.env.SUPER_ADMIN_EMAIL || '').toLowerCase()
                 }
@@ -426,6 +427,7 @@ router.post('/activate', async (req, res) => {
                     name: user.name,
                     email: user.email,
                     role: user.role,
+                    features: user.features || [],
                     tenantId: masterTenant._id,
                     isSuperAdmin: user.email.toLowerCase() === (process.env.SUPER_ADMIN_EMAIL || '').toLowerCase()
                 }

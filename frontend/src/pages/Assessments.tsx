@@ -80,7 +80,7 @@ const getProgressColor = (progress: number): string => {
 };
 
 const Assessments: React.FC = () => {
-    const { hasRole } = useAuth();
+    const { hasRole, hasPermission } = useAuth();
     const [assessments, setAssessments] = useState<Assessment[]>([]);
     const [vendors, setVendors] = useState<Vendor[]>([]);
     const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
@@ -326,7 +326,7 @@ const Assessments: React.FC = () => {
                     subtitle="Manage and track vendor risk assessments"
                     breadcrumbs={[{ label: 'Home', href: '/dashboard' }, { label: 'Assessments' }]}
                     actions={
-                        hasRole('Administrator', 'Risk Manager') && (
+                        hasPermission('assessments_manage') && (
                             <HStack gap={2}>
                                 <div className="relative group">
                                     <Button
@@ -578,12 +578,12 @@ const Assessments: React.FC = () => {
                                                                         <Eye className="h-3.5 w-3.5" />
                                                                     </Button>
                                                                 </Link>
-                                                                {assessment.status === 'Draft' && hasRole('Administrator', 'Risk Manager') && (
+                                                                {assessment.status === 'Draft' && hasPermission('assessments_manage') && (
                                                                     <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50" onClick={() => handleSend(assessment._id)} title="Send to Vendor">
                                                                         <Send className="h-3.5 w-3.5" />
                                                                     </Button>
                                                                 )}
-                                                                {hasRole('Administrator', 'Risk Manager') && (
+                                                                {hasPermission('assessments_manage') && (
                                                                     <Button size="icon" variant="ghost" className="h-7 w-7 text-slate-400 hover:text-red-600 hover:bg-red-50" onClick={() => handleDelete(assessment._id)} title="Delete Assessment">
                                                                         <Trash2 className="h-3.5 w-3.5" />
                                                                     </Button>

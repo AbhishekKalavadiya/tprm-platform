@@ -81,7 +81,7 @@ NotificationFactory.getAdminRecipientIds = async (tenantDb) => {
     try {
         const User = tenantDb.models.User
             || require('../../access_control/models/User')(tenantDb);
-        const admins = await User.find({ role: 'Admin', isActive: true }).select('_id').lean();
+        const admins = await User.find({ role: 'Administrator', isActive: true }).select('_id').lean();
         return admins.map(a => a._id.toString());
     } catch (err) {
         console.warn('[Notification] Failed to fetch admin recipients:', err.message);

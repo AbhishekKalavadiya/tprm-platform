@@ -204,3 +204,180 @@ body::-webkit-scrollbar,
 .dark textarea::placeholder {
     color: #8f9d98;
 }
+
+/* =========================================================================
+   Print Optimization Styles
+   ========================================================================= */
+@media print {
+    /* Set basic page setup and margins */
+    @page {
+        size: A4 portrait;
+        margin: 15mm 15mm 15mm 15mm;
+    }
+
+    /* Force Light Mode styling for printing, even if Dark Mode is active */
+    :root, .dark {
+        --background: 0 0% 100% !important;
+        --foreground: 222.2 84% 4.9% !important;
+        --card: 0 0% 100% !important;
+        --card-foreground: 222.2 84% 4.9% !important;
+        --primary: 221.2 83.2% 53.3% !important;
+        --primary-foreground: 210 40% 98% !important;
+        --secondary: 210 40% 96.1% !important;
+        --secondary-foreground: 222.2 47.4% 11.2% !important;
+        --muted: 210 40% 96.1% !important;
+        --muted-foreground: 215.4 16.3% 46.9% !important;
+        --accent: 210 40% 96.1% !important;
+        --accent-foreground: 222.2 47.4% 11.2% !important;
+        --border: 214.3 31.8% 91.4% !important;
+        --input: 214.3 31.8% 91.4% !important;
+    }
+
+    /* Override custom dark utility classes to ensure perfect contrast on white background */
+    .dark .text-slate-900,
+    .dark .text-slate-800 {
+        color: #0f172a !important;
+    }
+    .dark .text-slate-700 {
+        color: #334155 !important;
+    }
+    .dark .text-slate-600,
+    .dark .text-slate-500 {
+        color: #475569 !important;
+    }
+    .dark .bg-slate-50\/50,
+    .dark .bg-slate-50 {
+        background-color: #f8fafc !important;
+    }
+    .dark .bg-slate-100 {
+        background-color: #f1f5f9 !important;
+    }
+    .dark .bg-white {
+        background-color: #ffffff !important;
+    }
+    .dark .border-slate-200 {
+        border-color: #e2e8f0 !important;
+    }
+    .dark .border-slate-100 {
+        border-color: #f1f5f9 !important;
+    }
+
+    /* Ensure backgrounds and colors are rendered accurately by browser */
+    * {
+        color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Reset layout container scrolls and heights to allow multi-page printing */
+    html,
+    body,
+    #root,
+    .h-screen,
+    .h-full,
+    .min-h-screen,
+    .flex-1,
+    main,
+    .overflow-hidden,
+    .overflow-y-auto,
+    .overflow-auto {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        display: block !important;
+        position: relative !important;
+    }
+
+    /* Remove layout offset from sidebar (sidebar will be hidden) */
+    div[class*="transition-[margin]"],
+    div[class*="md:ml-"] {
+        margin-left: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    /* Hide UI Chrome completely */
+    aside,
+    nav,
+    header,
+    button,
+    .button,
+    [role="button"],
+    [role="dialog"],
+    .fixed,
+    .sticky,
+    .toast,
+    .print-hidden,
+    .print\:hidden,
+    [class*="print-hidden"],
+    [class*="print:hidden"] {
+        display: none !important;
+    }
+
+    /* Hide the top page-header (breadcrumbs/title/export buttons) in the detail view */
+    .h-full.overflow-hidden.flex.flex-col > .container:first-child,
+    .h-full.overflow-hidden.flex.flex-col > div:first-child {
+        display: none !important;
+    }
+
+    /* Adjust page margins/paddings for printed containers */
+    .container {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    /* Make cards fit nicely and break elegantly */
+    .card,
+    .rounded-lg.border,
+    [class*="rounded-lg border"] {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        box-shadow: none !important;
+        border: 1px solid #e2e8f0 !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        margin-bottom: 1.5rem !important;
+    }
+
+    /* Print colors correction for badge elements to prevent heavy dark blocks */
+    .badge,
+    span[class*="inline-flex items-center rounded-full"] {
+        border: 1px solid #cbd5e1 !important;
+        background: #f8fafc !important;
+        color: #334155 !important;
+        text-shadow: none !important;
+        box-shadow: none !important;
+    }
+
+    /* Preserve colors for risk tier/score indicators so they are readable but clean */
+    .text-red-600, .dark .text-red-400 {
+        color: #b91c1c !important;
+    }
+    .text-orange-600, .dark .text-orange-400 {
+        color: #c2410c !important;
+    }
+    .text-yellow-600, .dark .text-yellow-400 {
+        color: #a16207 !important;
+    }
+    .text-green-600, .dark .text-green-400 {
+        color: #15803d !important;
+    }
+
+    /* Domain checkmarks should remain green and clean */
+    .text-green-500, .dark .text-green-400 {
+        color: #16a34a !important;
+    }
+
+    /* Ensure table borders and separators show cleanly */
+    hr,
+    .separator,
+    div[class*="bg-border"] {
+        background-color: #e2e8f0 !important;
+        height: 1px !important;
+        margin-top: 1rem !important;
+        margin-bottom: 1rem !important;
+    }
+}

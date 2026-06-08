@@ -96,7 +96,7 @@ const RiskBadge: React.FC<{ tier: string }> = ({ tier }) => {
 const VendorDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const { hasRole } = useAuth();
+    const { hasRole, hasPermission } = useAuth();
     const [vendor, setVendor] = useState<Vendor | null>(null);
     const [assessments, setAssessments] = useState<Assessment[]>([]);
     const [risks, setRisks] = useState<Risk[]>([]);
@@ -560,7 +560,7 @@ const VendorDetail: React.FC = () => {
                                 <Clock className="h-3.5 w-3.5 mr-1.5" /> History
                             </Button>
 
-                            {((vendor as any).vendor_status || vendor.status) !== 'Offboarded' && !(vendor as any).offboardingStatus && (
+                            {((vendor as any).vendor_status || vendor.status) !== 'Offboarded' && !(vendor as any).offboardingStatus && hasPermission('vendors_manage') && (
                                 <>
                                     <Button variant="outline" size="sm" className="h-8 bg-white hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors" onClick={handleOpenEditDialog}>
                                         <Edit className="h-3.5 w-3.5 mr-1.5" /> Edit
@@ -613,7 +613,7 @@ const VendorDetail: React.FC = () => {
                                             : 'Questionnaire completed. Awaiting admin approval to finalize offboarding.'
                                         }
                                     </span>
-                                    {(vendor as any).offboardingStatus === 'Pending Approval' && (
+                                    {(vendor as any).offboardingStatus === 'Pending Approval' && hasPermission('vendors_manage') && (
                                         <Button
                                             size="sm"
                                             variant="destructive"
@@ -934,32 +934,36 @@ const VendorDetail: React.FC = () => {
                                                     )}
 
                                                     {/* Upload Button */}
-                                                    <input
-                                                        type="file"
-                                                        ref={contractInputRef}
-                                                        onChange={handleContractUpload}
-                                                        accept=".pdf,.doc,.docx"
-                                                        className="hidden"
-                                                    />
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="w-full h-7 text-xs"
-                                                        onClick={() => contractInputRef.current?.click()}
-                                                        disabled={uploading === 'contract'}
-                                                    >
-                                                        {uploading === 'contract' ? (
-                                                            <>
-                                                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                                                                Uploading...
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <Upload className="h-3 w-3 mr-1" />
-                                                                {(vendor as any).contract?.documentUrl ? 'Replace Document' : 'Upload Contract'}
-                                                            </>
-                                                        )}
-                                                    </Button>
+                                                    {hasPermission('vendors_manage') && (
+                                                        <>
+                                                            <input
+                                                                type="file"
+                                                                ref={contractInputRef}
+                                                                onChange={handleContractUpload}
+                                                                accept=".pdf,.doc,.docx"
+                                                                className="hidden"
+                                                            />
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                className="w-full h-7 text-xs"
+                                                                onClick={() => contractInputRef.current?.click()}
+                                                                disabled={uploading === 'contract'}
+                                                            >
+                                                                {uploading === 'contract' ? (
+                                                                    <>
+                                                                        <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                                                        Uploading...
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <Upload className="h-3 w-3 mr-1" />
+                                                                        {(vendor as any).contract?.documentUrl ? 'Replace Document' : 'Upload Contract'}
+                                                                    </>
+                                                                )}
+                                                            </Button>
+                                                        </>
+                                                    )}
                                                 </div>
 
                                                 {!((vendor as any).contract?.value || (vendor as any).contract?.startDate) && (
@@ -1013,62 +1017,64 @@ const VendorDetail: React.FC = () => {
                                                 )}
 
                                                 {/* Add Certification */}
-                                                {showCertDialog ? (
-                                                    <div className="border rounded-md p-2 bg-slate-50 space-y-2">
-                                                        <input
-                                                            type="text"
-                                                            placeholder="Certification name (e.g. SOC 2, ISO 27001)"
-                                                            value={certName}
-                                                            onChange={(e) => setCertName(e.target.value)}
-                                                            className="w-full text-sm px-2 py-1.5 border rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
-                                                        />
-                                                        <div className="flex gap-2">
+                                                {hasPermission('vendors_manage') && (
+                                                    showCertDialog ? (
+                                                        <div className="border rounded-md p-2 bg-slate-50 space-y-2">
                                                             <input
-                                                                type="file"
-                                                                ref={certInputRef}
-                                                                onChange={handleCertUpload}
-                                                                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                                                                className="hidden"
+                                                                type="text"
+                                                                placeholder="Certification name (e.g. SOC 2, ISO 27001)"
+                                                                value={certName}
+                                                                onChange={(e) => setCertName(e.target.value)}
+                                                                className="w-full text-sm px-2 py-1.5 border rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
                                                             />
-                                                            <Button
-                                                                variant="default"
-                                                                size="sm"
-                                                                className="flex-1 h-7 text-xs"
-                                                                onClick={() => certName.trim() && certInputRef.current?.click()}
-                                                                disabled={!certName.trim() || uploading === 'certification'}
-                                                            >
-                                                                {uploading === 'certification' ? (
-                                                                    <>
-                                                                        <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                                                                        Uploading...
-                                                                    </>
-                                                                ) : (
-                                                                    <>
-                                                                        <Upload className="h-3 w-3 mr-1" />
-                                                                        Upload Certificate
-                                                                    </>
-                                                                )}
-                                                            </Button>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                className="h-7 text-xs"
-                                                                onClick={() => { setShowCertDialog(false); setCertName(''); }}
-                                                            >
-                                                                Cancel
-                                                            </Button>
+                                                            <div className="flex gap-2">
+                                                                <input
+                                                                    type="file"
+                                                                    ref={certInputRef}
+                                                                    onChange={handleCertUpload}
+                                                                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                                                                    className="hidden"
+                                                                />
+                                                                <Button
+                                                                    variant="default"
+                                                                    size="sm"
+                                                                    className="flex-1 h-7 text-xs"
+                                                                    onClick={() => certName.trim() && certInputRef.current?.click()}
+                                                                    disabled={!certName.trim() || uploading === 'certification'}
+                                                                >
+                                                                    {uploading === 'certification' ? (
+                                                                        <>
+                                                                            <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                                                            Uploading...
+                                                                        </>
+                                                                    ) : (
+                                                                        <>
+                                                                            <Upload className="h-3 w-3 mr-1" />
+                                                                            Upload Certificate
+                                                                        </>
+                                                                    )}
+                                                                </Button>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    className="h-7 text-xs"
+                                                                    onClick={() => { setShowCertDialog(false); setCertName(''); }}
+                                                                >
+                                                                    Cancel
+                                                                </Button>
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                ) : (
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="w-full h-7 text-xs"
-                                                        onClick={() => setShowCertDialog(true)}
-                                                    >
-                                                        <Plus className="h-3 w-3 mr-1" />
-                                                        Add Certification
-                                                    </Button>
+                                                    ) : (
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="w-full h-7 text-xs"
+                                                            onClick={() => setShowCertDialog(true)}
+                                                        >
+                                                            <Plus className="h-3 w-3 mr-1" />
+                                                            Add Certification
+                                                        </Button>
+                                                    )
                                                 )}
                                             </div>
                                         </VendorAttributeGroup>
