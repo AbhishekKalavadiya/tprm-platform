@@ -132,6 +132,7 @@ const Vendors: React.FC = () => {
     const [isFilterBuilderOpen, setIsFilterBuilderOpen] = useState(false);
 
     const FILTERABLE_FIELDS = [
+        { value: 'vendorCode', label: 'Vendor ID' },
         { value: 'name', label: 'Vendor Name' },
         { value: 'department', label: 'Department' },
         { value: 'internalOwner', label: 'Internal Owner' },
@@ -281,6 +282,7 @@ const Vendors: React.FC = () => {
                     let vendorValue = '';
 
                     switch (filter.field) {
+                        case 'vendorCode': vendorValue = vendor.vendorCode || ''; break;
                         case 'name': vendorValue = vendor.name; break;
                         case 'department': vendorValue = vendor.department || ''; break;
                         case 'internalOwner':
@@ -323,6 +325,10 @@ const Vendors: React.FC = () => {
             let valB = '';
 
             switch (sortConfig.key) {
+                case 'vendorCode':
+                    valA = a.vendorCode || '';
+                    valB = b.vendorCode || '';
+                    break;
                 case 'name':
                     valA = a.name || '';
                     valB = b.name || '';
@@ -790,6 +796,9 @@ const Vendors: React.FC = () => {
                                 <Table>
                                     <TableHeader className="sticky top-0 bg-slate-50 z-10 border-b">
                                         <TableRow>
+                                            <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('vendorCode')}>
+                                                <HStack className="items-center gap-1">Vendor ID {sortConfig.key === 'vendorCode' ? (sortConfig.direction === 'asc' ? <ArrowDownAZ className="h-3.5 w-3.5" /> : sortConfig.direction === 'desc' ? <ArrowUpZA className="h-3.5 w-3.5" /> : <ArrowUpDown className="h-3 w-3 text-muted-foreground" />) : <ArrowUpDown className="h-3 w-3 text-muted-foreground" />}</HStack>
+                                            </TableHead>
                                             <TableHead className="p-4 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('name')}>
                                                 <div className="flex items-center gap-1">
                                                     Vendor
@@ -840,7 +849,7 @@ const Vendors: React.FC = () => {
                                     <TableBody>
                                         {loading ? (
                                             <TableRow>
-                                                <TableCell colSpan={10} className="h-24 text-center">
+                                                <TableCell colSpan={11} className="h-24 text-center">
                                                     <div className="flex justify-center items-center">
                                                         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                                                     </div>
@@ -848,7 +857,7 @@ const Vendors: React.FC = () => {
                                             </TableRow>
                                         ) : sortedVendors.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={10} className="h-24 text-center">
+                                                <TableCell colSpan={11} className="h-24 text-center">
                                                     <TypographyMuted>No vendors found matching your criteria.</TypographyMuted>
                                                 </TableCell>
                                             </TableRow>
@@ -859,6 +868,9 @@ const Vendors: React.FC = () => {
                                                     className="group cursor-pointer hover:bg-slate-50/80 transition-colors"
                                                     onClick={() => navigate(`/vendors/${vendor._id}`)}
                                                 >
+                                                    <TableCell className="p-4">
+                                                        <span className="font-mono text-xs text-muted-foreground">{vendor.vendorCode || '—'}</span>
+                                                    </TableCell>
                                                     <TableCell className="p-4 max-w-[180px]">
                                                         <div className="flex flex-col gap-1">
                                                             <span className="font-medium text-primary group-hover:underline truncate">

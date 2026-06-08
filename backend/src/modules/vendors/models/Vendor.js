@@ -9,6 +9,7 @@
 const mongoose = require('mongoose');
 
 const VendorSchema = new mongoose.Schema({
+    vendorCode: { type: String, unique: true, sparse: true, index: true },
     name: { type: String, required: [true, 'Vendor name is required'], trim: true, maxlength: 200 },
     description: { type: String, maxlength: 2000 },
     department: { type: String, trim: true },
@@ -80,6 +81,21 @@ VendorSchema.virtual('assessments', {
 
 VendorSchema.set('toJSON', { virtuals: true });
 VendorSchema.set('toObject', { virtuals: true });
+
+// Pre-save hook to auto-generate vendorCode (VND-000001)
+VendorSchema.pre('save', async function (next) {
+    if (this.isNew && !this.vendorCode) {
+        try {
+            const CounterFactory = require('../../shared/models/Counter');
+            const Counter = CounterFactory(this.db || this.constructor.db);
+            const seq = await Counter.getNextSequence('vendorCode');
+            this.vendorCode = `VND-${String(seq).padStart(6, '0')}`;
+        } catch (err) {
+            console.error('[Vendor] Failed to generate vendorCode:', err.message);
+        }
+    }
+    next();
+});
 
 // Factory Export
 const VendorFactory = (connection) => {

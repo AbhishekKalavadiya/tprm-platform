@@ -20,6 +20,14 @@ const mongoose = require('mongoose');
 // Vendor Schema Definition
 // =============================================================================
 const VendorSchema = new mongoose.Schema({
+    // Auto-generated vendor code (VND-000001)
+    vendorCode: {
+        type: String,
+        unique: true,
+        sparse: true,
+        index: true
+    },
+
     // Vendor company name
     name: {
         type: String,

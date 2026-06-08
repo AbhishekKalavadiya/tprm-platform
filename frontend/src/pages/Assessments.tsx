@@ -196,6 +196,10 @@ const Assessments: React.FC = () => {
                     valA = a.dueDate || '';
                     valB = b.dueDate || '';
                     break;
+                case 'completedDate':
+                    valA = a.completedDate || '';
+                    valB = b.completedDate || '';
+                    break;
                 default:
                     return 0;
             }
@@ -502,13 +506,19 @@ const Assessments: React.FC = () => {
                                                     <SortIcon columnKey="dueDate" />
                                                 </div>
                                             </TableHead>
+                                            <TableHead className="cursor-pointer hover:text-blue-600 transition-colors select-none text-xs font-semibold text-slate-500 uppercase tracking-wider" onClick={() => handleSort('completedDate')}>
+                                                <div className="flex items-center gap-1">
+                                                    Completion Date
+                                                    <SortIcon columnKey="completedDate" />
+                                                </div>
+                                            </TableHead>
                                             <TableHead className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider w-[100px]">Actions</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {loading ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} className="text-center h-32">
+                                                <TableCell colSpan={8} className="text-center h-32">
                                                     <div className="flex flex-col items-center gap-2 text-slate-400">
                                                         <Loader2 className="h-6 w-6 animate-spin" />
                                                         <span className="text-sm">Loading assessments...</span>
@@ -517,7 +527,7 @@ const Assessments: React.FC = () => {
                                             </TableRow>
                                         ) : filteredAndSortedAssessments.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} className="text-center h-32">
+                                                <TableCell colSpan={8} className="text-center h-32">
                                                     <div className="flex flex-col items-center gap-2 text-slate-400">
                                                         <ClipboardList className="h-8 w-8 text-slate-300" />
                                                         <span className="text-sm font-medium">No assessments found</span>
@@ -569,7 +579,10 @@ const Assessments: React.FC = () => {
                                                         </TableCell>
                                                         <TableCell><AssessmentStatusBadge status={assessment.status} /></TableCell>
                                                         <TableCell>
-                                                            <DueDateBadge dueDate={assessment.dueDate} />
+                                                            <DueDateBadge dueDate={assessment.dueDate} status={assessment.status} />
+                                                        </TableCell>
+                                                        <TableCell className="text-slate-600 text-sm">
+                                                            {assessment.completedDate ? new Date(assessment.completedDate).toLocaleDateString() : '—'}
                                                         </TableCell>
                                                         <TableCell className="text-right">
                                                             <div className="flex justify-end gap-1">

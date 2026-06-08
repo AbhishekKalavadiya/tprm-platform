@@ -14,6 +14,7 @@ export interface User {
 
 export interface Vendor {
     _id: string;
+    vendorCode?: string;
     name: string;
     department?: string;
     description?: string;

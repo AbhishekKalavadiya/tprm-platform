@@ -264,7 +264,6 @@ body::-webkit-scrollbar,
 
     /* Ensure backgrounds and colors are rendered accurately by browser */
     * {
-        color-adjust: exact !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }

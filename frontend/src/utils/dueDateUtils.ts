@@ -14,7 +14,7 @@ export interface DueDateStatus {
 /**
  * Calculate due date status for an assessment
  */
-export function getDueDateStatus(dueDate: string | Date | null): DueDateStatus {
+export function getDueDateStatus(dueDate: string | Date | null, status?: string): DueDateStatus {
     if (!dueDate) {
         return {
             label: 'No due date',
@@ -25,6 +25,17 @@ export function getDueDateStatus(dueDate: string | Date | null): DueDateStatus {
     }
 
     const due = new Date(dueDate);
+
+    // If assessment is in a completed/terminal status, do not mark as overdue or urgent
+    const completedStatuses = ['Approved', 'Completed', 'Closed', 'Rejected', 'Cancelled', 'Approved with Conditions'];
+    if (status && completedStatuses.includes(status)) {
+        return {
+            label: `Due ${due.toLocaleDateString()}`,
+            variant: 'outline',
+            className: 'text-muted-foreground border-muted',
+            urgency: 'none'
+        };
+    }
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     due.setHours(0, 0, 0, 0);

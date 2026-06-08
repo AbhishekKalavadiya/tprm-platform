@@ -485,6 +485,11 @@ const VendorDetail: React.FC = () => {
                         <div className="flex flex-col gap-1.5">
                             <div className="flex items-center gap-2.5 flex-wrap">
                                 <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{vendor.name}</h1>
+                                {vendor.vendorCode && (
+                                    <Badge variant="outline" className="font-mono text-xs bg-slate-50 text-slate-600 border-slate-300">
+                                        {vendor.vendorCode}
+                                    </Badge>
+                                )}
                                 <VendorStatusBadge status={(vendor as any).vendor_status || vendor.status} />
                                 {assessments.some(a => a.assessment_type === 'Periodic') && (
                                     <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs">

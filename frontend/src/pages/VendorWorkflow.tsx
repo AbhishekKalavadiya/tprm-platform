@@ -549,8 +549,8 @@ const VendorWorkflow: React.FC = () => {
 
             <div className="flex-1 overflow-auto">
                 <Container className="pb-8">
-                    {/* Configure Workflow button */}
-                    {canManage && (
+                    {/* Configure Workflow button (hidden for now) */}
+                    {/* canManage && (
                         <div className="mb-4">
                             <Button
                                 variant="outline"
@@ -562,7 +562,7 @@ const VendorWorkflow: React.FC = () => {
                                 Configure Workflow
                             </Button>
                         </div>
-                    )}
+                    ) */}
 
                     {loading && (
                         <div className="flex justify-center py-20">

@@ -39,12 +39,13 @@ router.get('/', async (req, res) => {
             Vendor.find({
                 $or: [
                     { name: regex },
+                    { vendorCode: regex },
                     { description: regex },
                     { industry: regex },
                     { 'contact.name': regex }
                 ]
             })
-            .select('name industry riskTier status')
+            .select('name vendorCode industry riskTier status')
             .limit(5)
             .lean(),
 
@@ -79,6 +80,7 @@ router.get('/', async (req, res) => {
                 vendors: vendors.map(v => ({
                     _id: v._id,
                     name: v.name,
+                    vendorCode: v.vendorCode,
                     industry: v.industry,
                     riskTier: v.riskTier,
                     status: v.status

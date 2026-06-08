@@ -4,19 +4,20 @@ import { getDueDateStatus } from '../utils/dueDateUtils';
 
 interface DueDateBadgeProps {
     dueDate: string | Date | null;
+    status?: string;
     className?: string;
 }
 
-export const DueDateBadge: React.FC<DueDateBadgeProps> = ({ dueDate, className }) => {
-    const status = getDueDateStatus(dueDate);
+export const DueDateBadge: React.FC<DueDateBadgeProps> = ({ dueDate, status, className }) => {
+    const dueDateStatus = getDueDateStatus(dueDate, status);
 
     return (
         <Badge
-            variant={status.variant}
-            className={`${status.className} ${className || ''}`}
+            variant={dueDateStatus.variant}
+            className={`${dueDateStatus.className} ${className || ''}`}
         >
-            {status.icon && <span className="mr-1">{status.icon}</span>}
-            {status.label}
+            {dueDateStatus.icon && <span className="mr-1">{dueDateStatus.icon}</span>}
+            {dueDateStatus.label}
         </Badge>
     );
 };

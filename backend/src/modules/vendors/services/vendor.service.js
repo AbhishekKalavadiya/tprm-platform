@@ -193,6 +193,7 @@ class VendorService {
             query.$and.push({
                 $or: [
                     { name: { $regex: filters.search, $options: 'i' } },
+                    { vendorCode: { $regex: filters.search, $options: 'i' } },
                     { contactName: { $regex: filters.search, $options: 'i' } },
                     { contactEmail: { $regex: filters.search, $options: 'i' } }
                 ]
