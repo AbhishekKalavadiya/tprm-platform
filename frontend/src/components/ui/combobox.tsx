@@ -22,6 +22,7 @@ interface ComboboxProps {
     emptyText?: string
     className?: string
     allowCustom?: boolean
+    error?: boolean
 }
 
 export function Combobox({
@@ -33,7 +34,8 @@ export function Combobox({
     placeholder = "Select option...",
     emptyText = "No results found.",
     className,
-    allowCustom = false
+    allowCustom = false,
+    error = false
 }: ComboboxProps) {
     const [open, setOpen] = React.useState(false)
     const [search, setSearch] = React.useState("")
@@ -168,7 +170,7 @@ export function Combobox({
                     onFocus={handleInputFocus}
                     onKeyDown={handleKeyDown}
                     placeholder={placeholder}
-                    className="pr-10"
+                    className={cn("pr-10", error && "border-red-500 focus-visible:ring-red-500")}
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                     {search && (

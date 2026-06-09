@@ -114,6 +114,8 @@ const Vendors: React.FC = () => {
     const [vendors, setVendors] = useState<Vendor[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>('');
+    const [dialogError, setDialogError] = useState<string>('');
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
     const [editingVendor, setEditingVendor] = useState<Vendor | null>(null);
     const [search, setSearch] = useState<string>('');
@@ -388,15 +390,31 @@ const Vendors: React.FC = () => {
     // Handle form change
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
+        if (fieldErrors[e.target.name]) {
+            setFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[e.target.name];
+                return next;
+            });
+        }
     };
 
     const handleSelectChange = (name: string, value: string) => {
         setFormData({ ...formData, [name]: value });
+        if (fieldErrors[name]) {
+            setFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[name];
+                return next;
+            });
+        }
     };
 
     // Open modal for new vendor
     const handleAdd = () => {
         setEditingVendor(null);
+        setDialogError('');
+        setFieldErrors({});
         setFormData({
             name: '', department: '', description: '', contactName: '', contactEmail: '',
             contactPhone: '', website: '', industry: 'Other', riskTier: '',
@@ -419,6 +437,8 @@ const Vendors: React.FC = () => {
     // Open modal for edit
     const handleEdit = (vendor: Vendor) => {
         setEditingVendor(vendor);
+        setDialogError('');
+        setFieldErrors({});
         const vendorAny = vendor as any;
         setFormData({
             name: vendor.name, department: vendor.department || '', description: vendor.description || '',
@@ -497,7 +517,17 @@ const Vendors: React.FC = () => {
             fetchInternalOwners(); // Refresh user lists in case new users were created
         } catch (err: any) {
             console.error('Save error:', err);
-            setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to save vendor');
+            const responseData = err.response?.data;
+            if (responseData?.errors && Array.isArray(responseData.errors)) {
+                const errorsMap: Record<string, string> = {};
+                responseData.errors.forEach((e: any) => {
+                    errorsMap[e.field] = e.message;
+                });
+                setFieldErrors(errorsMap);
+                setDialogError(responseData.message || 'Validation Error');
+            } else {
+                setDialogError(responseData?.message || 'Failed to save vendor');
+            }
         }
     };
 
@@ -1043,6 +1073,12 @@ const Vendors: React.FC = () => {
                                 </div>
 
                                 <form onSubmit={handleSave} className="px-6 py-5 space-y-6">
+                                    {dialogError && (
+                                        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm flex items-center gap-2">
+                                            <ShieldAlert className="w-5 h-5 shrink-0 text-red-600" />
+                                            <span>{dialogError}</span>
+                                        </div>
+                                    )}
 
                                     {/* ── Section: Vendor Details ── */}
                                     <div>
@@ -1053,12 +1089,13 @@ const Vendors: React.FC = () => {
                                         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="name" className="text-xs font-medium text-slate-600">Vendor Name <span className="text-red-500">*</span></Label>
-                                                <Input id="name" name="name" value={formData.name} onChange={handleChange} required placeholder="Enter vendor name" />
+                                                <Input id="name" name="name" value={formData.name} onChange={handleChange} required placeholder="Enter vendor name" className={fieldErrors.name ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                                {fieldErrors.name && <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="industry" className="text-xs font-medium text-slate-600">Industry</Label>
                                                 <Select value={formData.industry} onValueChange={(val: string) => handleSelectChange('industry', val)}>
-                                                    <SelectTrigger><SelectValue placeholder="Select Industry" /></SelectTrigger>
+                                                    <SelectTrigger className={fieldErrors.industry ? 'border-red-500 focus:ring-red-500' : ''}><SelectValue placeholder="Select Industry" /></SelectTrigger>
                                                     <SelectContent>
                                                         <SelectItem value="IT Services">IT Services</SelectItem>
                                                         <SelectItem value="Cloud Provider">Cloud Provider</SelectItem>
@@ -1067,11 +1104,13 @@ const Vendors: React.FC = () => {
                                                         <SelectItem value="Healthcare">Healthcare</SelectItem>
                                                         <SelectItem value="Other">Other</SelectItem>
                                                     </SelectContent>
-                                                </Select>
+                                                 </Select>
+                                                 {fieldErrors.industry && <p className="text-xs text-red-500 mt-1">{fieldErrors.industry}</p>}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="department" className="text-xs font-medium text-slate-600">Department</Label>
-                                                <Input id="department" name="department" value={formData.department} onChange={handleChange} placeholder="e.g. IT, Legal, HR" />
+                                                <Input id="department" name="department" value={formData.department} onChange={handleChange} placeholder="e.g. IT, Legal, HR" className={fieldErrors.department ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                                {fieldErrors.department && <p className="text-xs text-red-500 mt-1">{fieldErrors.department}</p>}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="text-xs font-medium text-slate-600">Data Elements</Label>
@@ -1085,13 +1124,17 @@ const Vendors: React.FC = () => {
                                             <div className="space-y-1.5 col-span-2">
                                                 <Label htmlFor="description" className="text-xs font-medium text-slate-600">Description</Label>
                                                 <textarea
-                                                    className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                                    className={cn(
+                                                        "flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                                                        fieldErrors.description ? 'border-red-500 focus-visible:ring-red-500' : ''
+                                                    )}
                                                     name="description"
                                                     value={formData.description}
                                                     onChange={handleChange}
                                                     rows={2}
                                                     placeholder="Brief description of the vendor and services provided"
                                                 />
+                                                {fieldErrors.description && <p className="text-xs text-red-500 mt-1">{fieldErrors.description}</p>}
                                             </div>
                                             <div className="space-y-1.5 col-span-2">
                                                 <Label className="text-xs font-medium text-slate-600">Tags</Label>
@@ -1183,7 +1226,9 @@ const Vendors: React.FC = () => {
                                                     }}
                                                     placeholder="Search or enter name"
                                                     allowCustom={true}
+                                                    error={!!fieldErrors.contactName}
                                                 />
+                                                {fieldErrors.contactName && <p className="text-xs text-red-500 mt-1">{fieldErrors.contactName}</p>}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="text-xs font-medium text-slate-600">Vendor PoC Email <span className="text-red-500">*</span></Label>
@@ -1201,7 +1246,9 @@ const Vendors: React.FC = () => {
                                                     }}
                                                     placeholder="Search or enter email"
                                                     allowCustom={true}
+                                                    error={!!fieldErrors.contactEmail}
                                                 />
+                                                {fieldErrors.contactEmail && <p className="text-xs text-red-500 mt-1">{fieldErrors.contactEmail}</p>}
                                             </div>
                                         </div>
                                     </div>
