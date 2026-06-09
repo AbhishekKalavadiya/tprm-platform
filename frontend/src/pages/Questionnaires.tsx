@@ -5,7 +5,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Container, VStack } from '../components/ui/layout';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Trash2, Upload, Download, Book, Loader2, FileType, ArrowDownAZ, ArrowUpZA, ArrowUpDown, ChevronRight } from 'lucide-react';
+import { Plus, Trash2, Upload, Download, Book, Loader2, FileType, ArrowDownAZ, ArrowUpZA, ArrowUpDown, ChevronRight, AlertCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Questionnaire } from '../types';
 
@@ -85,6 +85,10 @@ const Questionnaires: React.FC = () => {
     const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>('');
+    const [createError, setCreateError] = useState<string>('');
+    const [createFieldErrors, setCreateFieldErrors] = useState<Record<string, string>>({});
+    const [templateError, setTemplateError] = useState<string>('');
+    const [templateFieldErrors, setTemplateFieldErrors] = useState<Record<string, string>>({});
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
     const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
     const [importFile, setImportFile] = useState<File | null>(null);
@@ -188,14 +192,30 @@ const Questionnaires: React.FC = () => {
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
+        if (createFieldErrors[e.target.name]) {
+            setCreateFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[e.target.name];
+                return next;
+            });
+        }
     };
 
     const handleSelectChange = (name: string, value: string) => {
         setFormData({ ...formData, [name]: value });
+        if (createFieldErrors[name]) {
+            setCreateFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[name];
+                return next;
+            });
+        }
     };
 
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
+        setCreateError('');
+        setCreateFieldErrors({});
         try {
             // Create with sample questions
             const newQuestionnaire = {
@@ -223,7 +243,18 @@ const Questionnaires: React.FC = () => {
             setIsDialogOpen(false);
             fetchQuestionnaires();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to create questionnaire');
+            console.error('Create questionnaire error:', err);
+            const responseData = err.response?.data;
+            if (responseData?.errors && Array.isArray(responseData.errors)) {
+                const errorsMap: Record<string, string> = {};
+                responseData.errors.forEach((e: any) => {
+                    errorsMap[e.field] = e.message;
+                });
+                setCreateFieldErrors(errorsMap);
+                setCreateError(responseData.message || 'Validation Error');
+            } else {
+                setCreateError(responseData?.message || 'Failed to create questionnaire');
+            }
         }
     };
 
@@ -397,6 +428,8 @@ const Questionnaires: React.FC = () => {
         if (!template) return;
 
         setSelectedTemplateId(templateId);
+        setTemplateError('');
+        setTemplateFieldErrors({});
         setTemplateFormData({
             title: template.title,
             description: template.desc,
@@ -414,11 +447,20 @@ const Questionnaires: React.FC = () => {
             ...prev,
             [name]: name === 'estimatedTime' ? parseInt(value) || 0 : value
         }));
+        if (templateFieldErrors[name]) {
+            setTemplateFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[name];
+                return next;
+            });
+        }
     };
 
     const handleTemplateSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedTemplateId) return;
+        setTemplateError('');
+        setTemplateFieldErrors({});
 
         try {
             await api.post('/questionnaires/from-template', {
@@ -430,17 +472,29 @@ const Questionnaires: React.FC = () => {
             fetchQuestionnaires();
             showToast('Questionnaire created from template successfully!', 'success');
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to create from template');
-            showToast('Failed to create from template', 'error');
+            console.error('Create from template error:', err);
+            const responseData = err.response?.data;
+            if (responseData?.errors && Array.isArray(responseData.errors)) {
+                const errorsMap: Record<string, string> = {};
+                responseData.errors.forEach((e: any) => {
+                    errorsMap[e.field] = e.message;
+                });
+                setTemplateFieldErrors(errorsMap);
+                setTemplateError(responseData.message || 'Validation Error');
+            } else {
+                setTemplateError(responseData?.message || 'Failed to create from template');
+            }
         }
     };
 
     const handleOpenCreateModal = () => {
+        setCreateError('');
+        setCreateFieldErrors({});
         setFormData({
             title: '', description: '', type: 'Custom', estimatedTime: 30, usageType: 'Vendor'
         });
         setIsDialogOpen(true);
-    }
+    };
 
     return (
         <div className="h-full flex flex-col bg-slate-50 dark:bg-slate-900/50">
@@ -642,8 +696,14 @@ const Questionnaires: React.FC = () => {
                                     </DialogDescription>
                                 </DialogHeader>
                                 <form onSubmit={handleCreate} className="space-y-4 py-4">
+                                    {createError && (
+                                        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm flex items-center gap-2">
+                                            <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
+                                            <span>{createError}</span>
+                                        </div>
+                                    )}
                                     <div className="space-y-2">
-                                        <Label htmlFor="title">Title *</Label>
+                                        <Label htmlFor="title" className={createFieldErrors.title ? 'text-red-500' : ''}>Title *</Label>
                                         <Input
                                             id="title"
                                             name="title"
@@ -651,7 +711,9 @@ const Questionnaires: React.FC = () => {
                                             onChange={handleChange}
                                             required
                                             placeholder="e.g., Security Assessment Questionnaire"
+                                            className={createFieldErrors.title ? 'border-red-500 focus-visible:ring-red-500' : ''}
                                         />
+                                        {createFieldErrors.title && <p className="text-xs text-red-500 mt-1">{createFieldErrors.title}</p>}
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="description">Description</Label>
@@ -697,7 +759,7 @@ const Questionnaires: React.FC = () => {
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-2">
-                                            <Label htmlFor="estimatedTime">Est. Time (min)</Label>
+                                            <Label htmlFor="estimatedTime" className={createFieldErrors.estimatedTime ? 'text-red-500' : ''}>Est. Time (min)</Label>
                                             <Input
                                                 id="estimatedTime"
                                                 type="number"
@@ -705,7 +767,9 @@ const Questionnaires: React.FC = () => {
                                                 value={formData.estimatedTime}
                                                 onChange={handleChange}
                                                 min={5}
+                                                className={createFieldErrors.estimatedTime ? 'border-red-500 focus-visible:ring-red-500' : ''}
                                             />
+                                            {createFieldErrors.estimatedTime && <p className="text-xs text-red-500 mt-1">{createFieldErrors.estimatedTime}</p>}
                                         </div>
                                     </div>
                                     <div className="bg-blue-50 text-blue-700 p-3 rounded-md text-sm border border-blue-100 flex items-center gap-2">
@@ -767,15 +831,23 @@ const Questionnaires: React.FC = () => {
                                     </DialogDescription>
                                 </DialogHeader>
                                 <form onSubmit={handleTemplateSubmit} className="space-y-4">
+                                    {templateError && (
+                                        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm flex items-center gap-2">
+                                            <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
+                                            <span>{templateError}</span>
+                                        </div>
+                                    )}
                                     <div className="space-y-2">
-                                        <Label htmlFor="templateTitle">Title</Label>
+                                        <Label htmlFor="templateTitle" className={templateFieldErrors.title ? 'text-red-500' : ''}>Title</Label>
                                         <Input
                                             id="templateTitle"
                                             name="title"
                                             value={templateFormData.title}
                                             onChange={handleTemplateConfigChange}
                                             required
+                                            className={templateFieldErrors.title ? 'border-red-500 focus-visible:ring-red-500' : ''}
                                         />
+                                        {templateFieldErrors.title && <p className="text-xs text-red-500 mt-1">{templateFieldErrors.title}</p>}
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="templateDescription">Description</Label>
@@ -816,7 +888,7 @@ const Questionnaires: React.FC = () => {
                                             </Select>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label htmlFor="templateEstimatedTime">Est. Time (min)</Label>
+                                            <Label htmlFor="templateEstimatedTime" className={templateFieldErrors.estimatedTime ? 'text-red-500' : ''}>Est. Time (min)</Label>
                                             <Input
                                                 id="templateEstimatedTime"
                                                 type="number"
@@ -824,7 +896,9 @@ const Questionnaires: React.FC = () => {
                                                 value={templateFormData.estimatedTime}
                                                 onChange={handleTemplateConfigChange}
                                                 min={5}
+                                                className={templateFieldErrors.estimatedTime ? 'border-red-500 focus-visible:ring-red-500' : ''}
                                             />
+                                            {templateFieldErrors.estimatedTime && <p className="text-xs text-red-500 mt-1">{templateFieldErrors.estimatedTime}</p>}
                                         </div>
                                     </div>
                                     <DialogFooter>

@@ -86,6 +86,8 @@ const Assessments: React.FC = () => {
     const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>('');
+    const [dialogError, setDialogError] = useState<string>('');
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [showModal, setShowModal] = useState<boolean>(false);
     const [filterStatus, setFilterStatus] = useState<string>('all');
     const [searchQuery, setSearchQuery] = useState<string>('');
@@ -230,20 +232,47 @@ const Assessments: React.FC = () => {
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
+        if (fieldErrors[e.target.name]) {
+            setFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[e.target.name];
+                return next;
+            });
+        }
     };
 
     const handleSelectChange = (name: string, value: string) => {
         setFormData({ ...formData, [name]: value });
+        if (fieldErrors[name]) {
+            setFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[name];
+                return next;
+            });
+        }
     };
 
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
+        setDialogError('');
+        setFieldErrors({});
         try {
             await api.post('/assessments', formData);
             setShowModal(false);
             fetchData();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to create assessment');
+            console.error('Create assessment error:', err);
+            const responseData = err.response?.data;
+            if (responseData?.errors && Array.isArray(responseData.errors)) {
+                const errorsMap: Record<string, string> = {};
+                responseData.errors.forEach((e: any) => {
+                    errorsMap[e.field] = e.message;
+                });
+                setFieldErrors(errorsMap);
+                setDialogError(responseData.message || 'Validation Error');
+            } else {
+                setDialogError(responseData?.message || 'Failed to create assessment');
+            }
         }
     };
 
@@ -354,7 +383,12 @@ const Assessments: React.FC = () => {
                                         <div className="absolute -top-1 right-6 w-2 h-2 bg-slate-800 rotate-45" />
                                     </div>
                                 </div>
-                                <Button onClick={() => setShowModal(true)} size="sm" className="bg-blue-600 hover:bg-blue-700 shadow-sm">
+                                <Button onClick={() => {
+                                    setDialogError('');
+                                    setFieldErrors({});
+                                    setFormData({ vendorId: '', questionnaireId: '', name: '', dueDate: '' });
+                                    setShowModal(true);
+                                }} size="sm" className="bg-blue-600 hover:bg-blue-700 shadow-sm">
                                     <Plus className="mr-1.5 h-4 w-4" /> New Assessment
                                 </Button>
                             </HStack>
@@ -619,36 +653,46 @@ const Assessments: React.FC = () => {
                                     <DialogTitle>Create New Assessment</DialogTitle>
                                 </DialogHeader>
                                 <form onSubmit={handleCreate}>
+                                    {dialogError && (
+                                        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm flex items-center gap-2 mb-4">
+                                            <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
+                                            <span>{dialogError}</span>
+                                        </div>
+                                    )}
                                     <div className="grid gap-4 py-4">
                                         <div className="grid gap-2">
-                                            <Label htmlFor="name">Assessment Name *</Label>
-                                            <Input id="name" name="name" value={formData.name} onChange={handleChange} required placeholder="e.g., Annual Security Review 2025" />
+                                            <Label htmlFor="name" className={fieldErrors.name ? 'text-red-500' : ''}>Assessment Name *</Label>
+                                            <Input id="name" name="name" value={formData.name} onChange={handleChange} required placeholder="e.g., Annual Security Review 2025" className={fieldErrors.name ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                            {fieldErrors.name && <p className="text-xs text-red-500 mt-0.5">{fieldErrors.name}</p>}
                                         </div>
                                         <div className="grid gap-2">
-                                            <Label htmlFor="vendor">Select Vendor *</Label>
-                                            <Select onValueChange={(val: string) => handleSelectChange('vendorId', val)} required>
-                                                <SelectTrigger id="vendor">
+                                            <Label htmlFor="vendor" className={fieldErrors.vendorId ? 'text-red-500' : ''}>Select Vendor *</Label>
+                                            <Select value={formData.vendorId} onValueChange={(val: string) => handleSelectChange('vendorId', val)} required>
+                                                <SelectTrigger id="vendor" className={fieldErrors.vendorId ? 'border-red-500 focus:ring-red-500' : ''}>
                                                     <SelectValue placeholder="Choose a vendor..." />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {vendors.map(v => <SelectItem key={v._id} value={v._id}>{v.name}</SelectItem>)}
                                                 </SelectContent>
                                             </Select>
+                                            {fieldErrors.vendorId && <p className="text-xs text-red-500 mt-0.5">{fieldErrors.vendorId}</p>}
                                         </div>
                                         <div className="grid gap-2">
-                                            <Label htmlFor="questionnaire">Select Questionnaire *</Label>
-                                            <Select onValueChange={(val: string) => handleSelectChange('questionnaireId', val)} required>
-                                                <SelectTrigger id="questionnaire">
+                                            <Label htmlFor="questionnaire" className={fieldErrors.questionnaireId ? 'text-red-500' : ''}>Select Questionnaire *</Label>
+                                            <Select value={formData.questionnaireId} onValueChange={(val: string) => handleSelectChange('questionnaireId', val)} required>
+                                                <SelectTrigger id="questionnaire" className={fieldErrors.questionnaireId ? 'border-red-500 focus:ring-red-500' : ''}>
                                                     <SelectValue placeholder="Choose a questionnaire..." />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {questionnaires.map(q => <SelectItem key={q._id} value={q._id}>{q.title}</SelectItem>)}
                                                 </SelectContent>
                                             </Select>
+                                            {fieldErrors.questionnaireId && <p className="text-xs text-red-500 mt-0.5">{fieldErrors.questionnaireId}</p>}
                                         </div>
                                         <div className="grid gap-2">
-                                            <Label htmlFor="dueDate">Due Date *</Label>
-                                            <Input type="date" id="dueDate" name="dueDate" value={formData.dueDate} onChange={handleChange} required min={new Date().toISOString().split('T')[0]} />
+                                            <Label htmlFor="dueDate" className={fieldErrors.dueDate ? 'text-red-500' : ''}>Due Date *</Label>
+                                            <Input type="date" id="dueDate" name="dueDate" value={formData.dueDate} onChange={handleChange} required min={new Date().toISOString().split('T')[0]} className={fieldErrors.dueDate ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                            {fieldErrors.dueDate && <p className="text-xs text-red-500 mt-0.5">{fieldErrors.dueDate}</p>}
                                         </div>
                                     </div>
                                     <DialogFooter>

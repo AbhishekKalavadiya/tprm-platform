@@ -221,6 +221,8 @@ const Users: React.FC = () => {
     const [users, setUsers] = useState<User[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>('');
+    const [dialogError, setDialogError] = useState<string>('');
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [showModal, setShowModal] = useState<boolean>(false);
     const [editingUser, setEditingUser] = useState<User | null>(null);
     const [activeTab, setActiveTab] = useState<string>('business-owners');
@@ -257,15 +259,31 @@ const Users: React.FC = () => {
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
+        if (fieldErrors[e.target.name]) {
+            setFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[e.target.name];
+                return next;
+            });
+        }
     };
 
     const handleRoleChange = (value: string) => {
         const defaultFeatures = ROLE_DEFAULT_PERMISSIONS[value] || [];
         setFormData({ ...formData, role: value, features: [...defaultFeatures] });
+        if (fieldErrors.role) {
+            setFieldErrors(prev => {
+                const next = { ...prev };
+                delete next.role;
+                return next;
+            });
+        }
     };
 
     const handleAdd = () => {
         setEditingUser(null);
+        setDialogError('');
+        setFieldErrors({});
         const defaultRole = activeTab === 'business-owners' ? 'Business Owner' : 'Collaborator';
         const defaultFeatures = ROLE_DEFAULT_PERMISSIONS[defaultRole] || [];
         setFormData({ name: '', email: '', password: '', role: defaultRole, features: [...defaultFeatures] });
@@ -274,6 +292,8 @@ const Users: React.FC = () => {
 
     const handleEdit = (user: User) => {
         setEditingUser(user);
+        setDialogError('');
+        setFieldErrors({});
         const userFeatures = user.features && user.features.length > 0
             ? user.features
             : (ROLE_DEFAULT_PERMISSIONS[user.role] || []);
@@ -294,6 +314,8 @@ const Users: React.FC = () => {
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
+        setDialogError('');
+        setFieldErrors({});
         try {
             if (editingUser) {
                 const updateData = { name: formData.name, email: formData.email, role: formData.role, features: formData.features };
@@ -304,7 +326,18 @@ const Users: React.FC = () => {
             setShowModal(false);
             fetchUsers();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to save user');
+            console.error('Save user error:', err);
+            const responseData = err.response?.data;
+            if (responseData?.errors && Array.isArray(responseData.errors)) {
+                const errorsMap: Record<string, string> = {};
+                responseData.errors.forEach((e: any) => {
+                    errorsMap[e.field] = e.message;
+                });
+                setFieldErrors(errorsMap);
+                setDialogError(responseData.message || 'Validation Error');
+            } else {
+                setDialogError(responseData?.message || 'Failed to save user');
+            }
         }
     };
 
@@ -507,25 +540,34 @@ const Users: React.FC = () => {
                                     <DialogTitle>{editingUser ? 'Edit User' : `Add New ${activeTab === 'business-owners' ? 'Business Owner' : 'User'}`}</DialogTitle>
                                 </DialogHeader>
                                 <form onSubmit={handleSave} className="space-y-4 py-2">
+                                    {dialogError && (
+                                        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm flex items-center gap-2">
+                                            <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
+                                            <span>{dialogError}</span>
+                                        </div>
+                                    )}
                                     <div className="space-y-2">
-                                        <Label htmlFor="name">Full Name *</Label>
-                                        <Input id="name" name="name" value={formData.name} onChange={handleChange} required />
+                                        <Label htmlFor="name" className={fieldErrors.name ? 'text-red-500' : ''}>Full Name *</Label>
+                                        <Input id="name" name="name" value={formData.name} onChange={handleChange} required className={fieldErrors.name ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                        {fieldErrors.name && <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>}
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="email">Email *</Label>
-                                        <Input type="email" id="email" name="email" value={formData.email} onChange={handleChange} required />
+                                        <Label htmlFor="email" className={fieldErrors.email ? 'text-red-500' : ''}>Email *</Label>
+                                        <Input type="email" id="email" name="email" value={formData.email} onChange={handleChange} required className={fieldErrors.email ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                        {fieldErrors.email && <p className="text-xs text-red-500 mt-1">{fieldErrors.email}</p>}
                                         <TypographySmall className="text-[10px] text-muted-foreground mt-1">Must match admin domain if domain restriction is active.</TypographySmall>
                                     </div>
                                     {!editingUser && (
                                         <div className="space-y-2">
-                                            <Label htmlFor="password">Password *</Label>
-                                            <Input type="password" id="password" name="password" value={formData.password} onChange={handleChange} required minLength={6} />
+                                            <Label htmlFor="password" className={fieldErrors.password ? 'text-red-500' : ''}>Password *</Label>
+                                            <Input type="password" id="password" name="password" value={formData.password} onChange={handleChange} required minLength={6} className={fieldErrors.password ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                            {fieldErrors.password && <p className="text-xs text-red-500 mt-1">{fieldErrors.password}</p>}
                                         </div>
                                     )}
                                     <div className="space-y-2">
-                                        <Label htmlFor="role">Role *</Label>
+                                        <Label htmlFor="role" className={fieldErrors.role ? 'text-red-500' : ''}>Role *</Label>
                                         <Select value={formData.role} onValueChange={handleRoleChange}>
-                                            <SelectTrigger>
+                                            <SelectTrigger className={fieldErrors.role ? 'border-red-500 focus:ring-red-500' : ''}>
                                                 <SelectValue placeholder="Select role" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -543,6 +585,7 @@ const Users: React.FC = () => {
                                                 )}
                                             </SelectContent>
                                         </Select>
+                                        {fieldErrors.role && <p className="text-xs text-red-500 mt-1">{fieldErrors.role}</p>}
                                     </div>
 
                                     <div className="space-y-2 pt-2">

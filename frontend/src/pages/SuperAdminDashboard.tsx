@@ -56,6 +56,7 @@ interface Tenant {
 import IntegrationCenter from '../components/IntegrationCenter';
 
 import { useToast } from '../context/ToastContext';
+import { cn } from '../lib/utils';
 
 // ... (existing imports)
 
@@ -65,6 +66,8 @@ const SuperAdminDashboard: React.FC = () => {
     const [tenants, setTenants] = useState<Tenant[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [dialogError, setDialogError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [isCreateOpen, setIsCreateOpen] = useState(false);
 
     // New Tenant Form State
@@ -117,10 +120,29 @@ const SuperAdminDashboard: React.FC = () => {
         }
     };
 
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+        setFormData({ ...formData, [e.target.id || e.target.name]: e.target.value });
+        if (fieldErrors[e.target.id || e.target.name]) {
+            setFieldErrors(prev => {
+                const next = { ...prev };
+                delete next[e.target.id || e.target.name];
+                return next;
+            });
+        }
+    };
+
+    const handleOpenCreate = () => {
+        setDialogError('');
+        setFieldErrors({});
+        setFormData({ name: '', adminEmail: '', adminName: '', plan: 'Enterprise' });
+        setIsCreateOpen(true);
+    };
+
     const handleCreateTenant = async (e: React.FormEvent) => {
         e.preventDefault();
         setSubmitting(true);
-        setError('');
+        setDialogError('');
+        setFieldErrors({});
         try {
             const response = await api.post('/admin/tenants', formData);
             if (response.data.success) {
@@ -137,7 +159,17 @@ const SuperAdminDashboard: React.FC = () => {
             }
         } catch (err: any) {
             console.error('Create tenant error:', err);
-            setError(err.response?.data?.message || 'Failed to create tenant');
+            const responseData = err.response?.data;
+            if (responseData?.errors && Array.isArray(responseData.errors)) {
+                const errorsMap: Record<string, string> = {};
+                responseData.errors.forEach((e: any) => {
+                    errorsMap[e.field] = e.message;
+                });
+                setFieldErrors(errorsMap);
+                setDialogError(responseData.message || 'Validation Error');
+            } else {
+                setDialogError(responseData?.message || 'Failed to create tenant');
+            }
         } finally {
             setSubmitting(false);
         }
@@ -214,78 +246,92 @@ const SuperAdminDashboard: React.FC = () => {
                             <TypographyMuted>Manage all tenants and databases from one place</TypographyMuted>
                         </div>
                         <div className="flex gap-2">
-                            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-                                <DialogTrigger asChild>
-                                    <Button className="bg-indigo-600 hover:bg-indigo-700">
-                                        <Plus className="w-4 h-4 mr-2" />
-                                        Provision New Tenant
-                                    </Button>
-                                </DialogTrigger>
-                                <DialogContent className="sm:max-w-[500px]">
-                                    <DialogHeader>
-                                        <DialogTitle>Provision New Tenant</DialogTitle>
-                                    </DialogHeader>
-                                    <form onSubmit={handleCreateTenant} className="space-y-4 py-4">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="name">Company Name</Label>
-                                            <Input
-                                                id="name"
-                                                placeholder="Acme Corp"
-                                                value={formData.name}
-                                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                                required
-                                            />
-                                            <p className="text-xs text-muted-foreground">This will generate the database name (e.g. tprm_acme-corp)</p>
-                                        </div>
+                             <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                                     <Button onClick={handleOpenCreate} className="bg-indigo-600 hover:bg-indigo-700">
+                                         <Plus className="w-4 h-4 mr-2" />
+                                         Provision New Tenant
+                                     </Button>
+                                 <DialogContent className="sm:max-w-[500px]">
+                                     <DialogHeader>
+                                         <DialogTitle>Provision New Tenant</DialogTitle>
+                                     </DialogHeader>
+                                     <form onSubmit={handleCreateTenant} className="space-y-4 py-4">
+                                         {dialogError && (
+                                             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm flex items-center gap-2">
+                                                 <Shield className="w-5 h-5 shrink-0 text-red-600" />
+                                                 <span>{dialogError}</span>
+                                             </div>
+                                         )}
+                                         <div className="space-y-2">
+                                             <Label htmlFor="name" className={fieldErrors.name ? 'text-red-500' : ''}>Company Name</Label>
+                                             <Input
+                                                 id="name"
+                                                 placeholder="Acme Corp"
+                                                 value={formData.name}
+                                                 onChange={handleChange}
+                                                 required
+                                                 className={fieldErrors.name ? 'border-red-500 focus-visible:ring-red-500' : ''}
+                                             />
+                                             {fieldErrors.name && <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>}
+                                             <p className="text-xs text-muted-foreground">This will generate the database name (e.g. tprm_acme-corp)</p>
+                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="space-y-2">
-                                                <Label htmlFor="adminName">Admin Name</Label>
-                                                <Input
-                                                    id="adminName"
-                                                    placeholder="John Doe"
-                                                    value={formData.adminName}
-                                                    onChange={(e) => setFormData({ ...formData, adminName: e.target.value })}
-                                                    required
-                                                />
-                                            </div>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="plan">Plan</Label>
-                                                <select
-                                                    id="plan"
-                                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                                    value={formData.plan}
-                                                    onChange={(e) => setFormData({ ...formData, plan: e.target.value })}
-                                                >
-                                                    <option value="Enterprise">Enterprise</option>
-                                                    <option value="Professional">Professional</option>
-                                                    <option value="Standard">Standard</option>
-                                                    <option value="Free">Free</option>
-                                                </select>
-                                            </div>
-                                        </div>
+                                         <div className="grid grid-cols-2 gap-4">
+                                             <div className="space-y-2">
+                                                 <Label htmlFor="adminName" className={fieldErrors.adminName ? 'text-red-500' : ''}>Admin Name</Label>
+                                                 <Input
+                                                     id="adminName"
+                                                     placeholder="John Doe"
+                                                     value={formData.adminName}
+                                                     onChange={handleChange}
+                                                     required
+                                                     className={fieldErrors.adminName ? 'border-red-500 focus-visible:ring-red-500' : ''}
+                                                 />
+                                                 {fieldErrors.adminName && <p className="text-xs text-red-500 mt-1">{fieldErrors.adminName}</p>}
+                                             </div>
+                                             <div className="space-y-2">
+                                                 <Label htmlFor="plan" className={fieldErrors.plan ? 'text-red-500' : ''}>Plan</Label>
+                                                 <select
+                                                     id="plan"
+                                                     className={cn(
+                                                         "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+                                                         fieldErrors.plan ? 'border-red-500 focus:ring-red-500' : ''
+                                                     )}
+                                                     value={formData.plan}
+                                                     onChange={handleChange}
+                                                 >
+                                                     <option value="Enterprise">Enterprise</option>
+                                                     <option value="Professional">Professional</option>
+                                                     <option value="Standard">Standard</option>
+                                                     <option value="Free">Free</option>
+                                                 </select>
+                                                 {fieldErrors.plan && <p className="text-xs text-red-500 mt-1">{fieldErrors.plan}</p>}
+                                             </div>
+                                         </div>
 
-                                        <div className="space-y-2">
-                                            <Label htmlFor="adminEmail">Admin Email</Label>
-                                            <Input
-                                                id="adminEmail"
-                                                type="email"
-                                                placeholder="admin@acme.com"
-                                                value={formData.adminEmail}
-                                                onChange={(e) => setFormData({ ...formData, adminEmail: e.target.value })}
-                                                required
-                                            />
-                                        </div>
+                                         <div className="space-y-2">
+                                             <Label htmlFor="adminEmail" className={fieldErrors.adminEmail ? 'text-red-500' : ''}>Admin Email</Label>
+                                             <Input
+                                                 id="adminEmail"
+                                                 type="email"
+                                                 placeholder="admin@acme.com"
+                                                 value={formData.adminEmail}
+                                                 onChange={handleChange}
+                                                 required
+                                                 className={fieldErrors.adminEmail ? 'border-red-500 focus-visible:ring-red-500' : ''}
+                                             />
+                                             {fieldErrors.adminEmail && <p className="text-xs text-red-500 mt-1">{fieldErrors.adminEmail}</p>}
+                                         </div>
 
-                                        <DialogFooter className="pt-4">
-                                            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
-                                            <Button type="submit" disabled={submitting}>
-                                                {submitting ? 'Provisioning...' : 'Provision Tenant'}
-                                            </Button>
-                                        </DialogFooter>
-                                    </form>
-                                </DialogContent>
-                            </Dialog>
+                                         <DialogFooter className="pt-4">
+                                             <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+                                             <Button type="submit" disabled={submitting}>
+                                                 {submitting ? 'Provisioning...' : 'Provision Tenant'}
+                                             </Button>
+                                         </DialogFooter>
+                                     </form>
+                                 </DialogContent>
+                             </Dialog>
 
                             {/* Tenant Provisioned Successfully & Secret Activation Link Modal */}
                             <Dialog open={isLinkOpen} onOpenChange={setIsLinkOpen}>
