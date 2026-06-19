@@ -116,6 +116,8 @@ const VendorDetail: React.FC = () => {
 
     // Edit dialog state
     const [editDialogOpen, setEditDialogOpen] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+    const [dialogError, setDialogError] = useState<string>('');
     const [editFormData, setEditFormData] = useState({
         name: '',
         department: '',
@@ -190,6 +192,8 @@ const VendorDetail: React.FC = () => {
         const v = vendor as any;
         // Fetch lookup data for the edit dialog
         fetchEditLookupData();
+        setFieldErrors({});
+        setDialogError('');
         setEditFormData({
             name: vendor.name || '',
             department: vendor.department || '',
@@ -221,6 +225,8 @@ const VendorDetail: React.FC = () => {
         if (!vendor) return;
         try {
             setSaving(true);
+            setFieldErrors({});
+            setDialogError('');
 
             // Build contract object
             const contract: any = {};
@@ -280,8 +286,29 @@ const VendorDetail: React.FC = () => {
             const res = await api.get(`/vendors/${vendor._id}`);
             setVendor(res.data.data.vendor);
             setEditDialogOpen(false);
-        } catch (err) {
+        } catch (err: any) {
             console.error('Failed to save vendor:', err);
+            const responseData = err.response?.data;
+            if (responseData?.errors && Array.isArray(responseData.errors)) {
+                const errorsMap: Record<string, string> = {};
+                responseData.errors.forEach((e: any) => {
+                    let field = e.field;
+                    if (field === 'contract.value') field = 'contractValue';
+                    else if (field === 'contract.startDate') field = 'contractStartDate';
+                    else if (field === 'contract.endDate') field = 'contractEndDate';
+                    else if (field === 'contract.renewalDate') field = 'contractRenewalDate';
+                    else if (field === 'contract.paymentTerms') field = 'paymentTerms';
+                    else if (field === 'newInternalOwner.name') field = 'internalOwner';
+                    else if (field === 'newInternalOwner.email') field = 'newOwnerEmail';
+                    else if (field === 'newAssessor.name') field = 'assessorId';
+                    else if (field === 'newAssessor.email') field = 'newAssessorEmail';
+                    errorsMap[field] = e.message;
+                });
+                setFieldErrors(errorsMap);
+                setDialogError(responseData.message || 'Validation Error');
+            } else {
+                setDialogError(responseData?.message || 'Failed to save vendor');
+            }
         } finally {
             setSaving(false);
         }
@@ -1426,6 +1453,12 @@ const VendorDetail: React.FC = () => {
                     </div>
 
                     <div className="px-6 py-5 space-y-6">
+                        {dialogError && (
+                            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm flex items-center gap-2">
+                                <ShieldAlert className="w-5 h-5 shrink-0 text-red-600" />
+                                <span>{dialogError}</span>
+                            </div>
+                        )}
 
                         {/* ── Section: Vendor Details ── */}
                         <div>
@@ -1436,12 +1469,19 @@ const VendorDetail: React.FC = () => {
                             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="edit-name" className="text-xs font-medium text-slate-600">Vendor Name <span className="text-red-500">*</span></Label>
-                                    <Input id="edit-name" value={editFormData.name} onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })} placeholder="Enter vendor name" />
+                                    <Input id="edit-name" value={editFormData.name} onChange={(e) => {
+                                        setEditFormData({ ...editFormData, name: e.target.value });
+                                        if (fieldErrors.name) setFieldErrors(prev => { const n = { ...prev }; delete n.name; return n; });
+                                    }} placeholder="Enter vendor name" className={fieldErrors.name ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                    {fieldErrors.name && <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="edit-industry" className="text-xs font-medium text-slate-600">Industry</Label>
-                                    <Select value={editFormData.industry} onValueChange={(val) => setEditFormData({ ...editFormData, industry: val })}>
-                                        <SelectTrigger><SelectValue placeholder="Select Industry" /></SelectTrigger>
+                                    <Select value={editFormData.industry} onValueChange={(val) => {
+                                        setEditFormData({ ...editFormData, industry: val });
+                                        if (fieldErrors.industry) setFieldErrors(prev => { const n = { ...prev }; delete n.industry; return n; });
+                                    }}>
+                                        <SelectTrigger className={fieldErrors.industry ? 'border-red-500 focus:ring-red-500' : ''}><SelectValue placeholder="Select Industry" /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="IT Services">IT Services</SelectItem>
                                             <SelectItem value="Cloud Provider">Cloud Provider</SelectItem>
@@ -1456,10 +1496,15 @@ const VendorDetail: React.FC = () => {
                                             <SelectItem value="Other">Other</SelectItem>
                                         </SelectContent>
                                     </Select>
+                                    {fieldErrors.industry && <p className="text-xs text-red-500 mt-1">{fieldErrors.industry}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="edit-department" className="text-xs font-medium text-slate-600">Department</Label>
-                                    <Input id="edit-department" value={editFormData.department} onChange={(e) => setEditFormData({ ...editFormData, department: e.target.value })} placeholder="e.g. IT, Legal, HR" />
+                                    <Input id="edit-department" value={editFormData.department} onChange={(e) => {
+                                        setEditFormData({ ...editFormData, department: e.target.value });
+                                        if (fieldErrors.department) setFieldErrors(prev => { const n = { ...prev }; delete n.department; return n; });
+                                    }} placeholder="e.g. IT, Legal, HR" className={fieldErrors.department ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                    {fieldErrors.department && <p className="text-xs text-red-500 mt-1">{fieldErrors.department}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label className="text-xs font-medium text-slate-600">Data Elements</Label>
@@ -1473,12 +1518,18 @@ const VendorDetail: React.FC = () => {
                                 <div className="space-y-1.5 col-span-2">
                                     <Label htmlFor="edit-description" className="text-xs font-medium text-slate-600">Description</Label>
                                     <textarea
-                                        className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                        className={cn("flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                                            fieldErrors.description ? 'border-red-500 focus-visible:ring-red-500' : ''
+                                        )}
                                         value={editFormData.description}
-                                        onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+                                        onChange={(e) => {
+                                            setEditFormData({ ...editFormData, description: e.target.value });
+                                            if (fieldErrors.description) setFieldErrors(prev => { const n = { ...prev }; delete n.description; return n; });
+                                        }}
                                         rows={2}
                                         placeholder="Brief description of the vendor and services provided"
                                     />
+                                    {fieldErrors.description && <p className="text-xs text-red-500 mt-1">{fieldErrors.description}</p>}
                                 </div>
                                 <div className="space-y-1.5 col-span-2">
                                     <Label className="text-xs font-medium text-slate-600">Tags</Label>
@@ -1506,19 +1557,26 @@ const VendorDetail: React.FC = () => {
                                         onChange={(val) => {
                                             const isExisting = internalOwners.some(u => u._id === val);
                                             setEditFormData(prev => ({ ...prev, internalOwner: val, newOwnerEmail: isExisting ? '' : prev.newOwnerEmail }));
+                                            if (fieldErrors.internalOwner) setFieldErrors(prev => { const n = { ...prev }; delete n.internalOwner; return n; });
                                         }}
                                         placeholder="Search or enter name"
                                         allowCustom={true}
+                                        error={!!fieldErrors.internalOwner}
                                     />
+                                    {fieldErrors.internalOwner && <p className="text-xs text-red-500 mt-1">{fieldErrors.internalOwner}</p>}
                                     {editFormData.internalOwner && !internalOwners.some(u => u._id === editFormData.internalOwner) && (
                                         <div className="mt-1">
                                             <Input
                                                 type="email"
                                                 placeholder="Enter email for new Business Owner"
                                                 value={editFormData.newOwnerEmail}
-                                                onChange={(e) => setEditFormData(prev => ({ ...prev, newOwnerEmail: e.target.value }))}
-                                                className="text-xs"
+                                                onChange={(e) => {
+                                                    setEditFormData(prev => ({ ...prev, newOwnerEmail: e.target.value }));
+                                                    if (fieldErrors.newOwnerEmail) setFieldErrors(prev => { const n = { ...prev }; delete n.newOwnerEmail; return n; });
+                                                }}
+                                                className={cn("text-xs", fieldErrors.newOwnerEmail ? 'border-red-500 focus-visible:ring-red-500' : '')}
                                             />
+                                            {fieldErrors.newOwnerEmail && <p className="text-xs text-red-500 mt-1">{fieldErrors.newOwnerEmail}</p>}
                                             <p className="text-[10px] text-emerald-600 mt-0.5">New user will be created with "Business Owner" role</p>
                                         </div>
                                     )}
@@ -1531,19 +1589,26 @@ const VendorDetail: React.FC = () => {
                                         onChange={(val) => {
                                             const isExisting = assessors.some(u => u._id === val);
                                             setEditFormData(prev => ({ ...prev, assessorId: val, newAssessorEmail: isExisting ? '' : prev.newAssessorEmail }));
+                                            if (fieldErrors.assessorId) setFieldErrors(prev => { const n = { ...prev }; delete n.assessorId; return n; });
                                         }}
                                         placeholder="Search or enter name"
                                         allowCustom={true}
+                                        error={!!fieldErrors.assessorId}
                                     />
+                                    {fieldErrors.assessorId && <p className="text-xs text-red-500 mt-1">{fieldErrors.assessorId}</p>}
                                     {editFormData.assessorId && !assessors.some(u => u._id === editFormData.assessorId) && (
                                         <div className="mt-1">
                                             <Input
                                                 type="email"
                                                 placeholder="Enter email for new Assessor"
                                                 value={editFormData.newAssessorEmail}
-                                                onChange={(e) => setEditFormData(prev => ({ ...prev, newAssessorEmail: e.target.value }))}
-                                                className="text-xs"
+                                                onChange={(e) => {
+                                                    setEditFormData(prev => ({ ...prev, newAssessorEmail: e.target.value }));
+                                                    if (fieldErrors.newAssessorEmail) setFieldErrors(prev => { const n = { ...prev }; delete n.newAssessorEmail; return n; });
+                                                }}
+                                                className={cn("text-xs", fieldErrors.newAssessorEmail ? 'border-red-500 focus-visible:ring-red-500' : '')}
                                             />
+                                            {fieldErrors.newAssessorEmail && <p className="text-xs text-red-500 mt-1">{fieldErrors.newAssessorEmail}</p>}
                                             <p className="text-[10px] text-emerald-600 mt-0.5">New user will be created with "Assessor" role</p>
                                         </div>
                                     )}
@@ -1553,7 +1618,10 @@ const VendorDetail: React.FC = () => {
                                     <Combobox
                                         options={contactSuggestions}
                                         value={editFormData.contactName}
-                                        onChange={(val) => setEditFormData({ ...editFormData, contactName: val })}
+                                        onChange={(val) => {
+                                            setEditFormData({ ...editFormData, contactName: val });
+                                            if (fieldErrors.contactName) setFieldErrors(prev => { const n = { ...prev }; delete n.contactName; return n; });
+                                        }}
                                         onSelect={(opt) => {
                                             if (opt.email) {
                                                 setEditFormData(prev => ({ ...prev, contactEmail: opt.email || prev.contactEmail }));
@@ -1564,14 +1632,19 @@ const VendorDetail: React.FC = () => {
                                         }}
                                         placeholder="Search or enter name"
                                         allowCustom={true}
+                                        error={!!fieldErrors.contactName}
                                     />
+                                    {fieldErrors.contactName && <p className="text-xs text-red-500 mt-1">{fieldErrors.contactName}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label className="text-xs font-medium text-slate-600">Vendor PoC Email <span className="text-red-500">*</span></Label>
                                     <Combobox
                                         options={contactSuggestions.map(c => ({ value: c.email || '', label: c.email || '', name: c.label }))}
                                         value={editFormData.contactEmail}
-                                        onChange={(val) => setEditFormData({ ...editFormData, contactEmail: val })}
+                                        onChange={(val) => {
+                                            setEditFormData({ ...editFormData, contactEmail: val });
+                                            if (fieldErrors.contactEmail) setFieldErrors(prev => { const n = { ...prev }; delete n.contactEmail; return n; });
+                                        }}
                                         onSelect={(opt) => {
                                             if (opt.name) {
                                                 setEditFormData(prev => ({ ...prev, contactName: opt.name || prev.contactName }));
@@ -1582,7 +1655,9 @@ const VendorDetail: React.FC = () => {
                                         }}
                                         placeholder="Search or enter email"
                                         allowCustom={true}
+                                        error={!!fieldErrors.contactEmail}
                                     />
+                                    {fieldErrors.contactEmail && <p className="text-xs text-red-500 mt-1">{fieldErrors.contactEmail}</p>}
                                 </div>
                             </div>
                         </div>
@@ -1596,8 +1671,11 @@ const VendorDetail: React.FC = () => {
                             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                                 <div className="space-y-1.5">
                                     <Label className="text-xs font-medium text-slate-600">Initial Risk Tier</Label>
-                                    <Select value={editFormData.riskTier} onValueChange={(val) => setEditFormData({ ...editFormData, riskTier: val })}>
-                                        <SelectTrigger><SelectValue placeholder="Select Risk Tier" /></SelectTrigger>
+                                    <Select value={editFormData.riskTier} onValueChange={(val) => {
+                                        setEditFormData({ ...editFormData, riskTier: val });
+                                        if (fieldErrors.riskTier) setFieldErrors(prev => { const n = { ...prev }; delete n.riskTier; return n; });
+                                    }}>
+                                        <SelectTrigger className={fieldErrors.riskTier ? 'border-red-500 focus:ring-red-500' : ''}><SelectValue placeholder="Select Risk Tier" /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="Critical">Critical</SelectItem>
                                             <SelectItem value="High">High</SelectItem>
@@ -1605,6 +1683,7 @@ const VendorDetail: React.FC = () => {
                                             <SelectItem value="Low">Low</SelectItem>
                                         </SelectContent>
                                     </Select>
+                                    {fieldErrors.riskTier && <p className="text-xs text-red-500 mt-1">{fieldErrors.riskTier}</p>}
                                 </div>
                                 <div className="flex items-end pb-0.5">
                                     <p className="text-[11px] text-slate-400 italic">Auto-updated after inherent risk assessment</p>
@@ -1621,23 +1700,43 @@ const VendorDetail: React.FC = () => {
                             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="edit-contractValue" className="text-xs font-medium text-slate-600">Contract Value ($)</Label>
-                                    <Input id="edit-contractValue" type="number" placeholder="e.g. 50000" value={editFormData.contractValue} onChange={(e) => setEditFormData({ ...editFormData, contractValue: e.target.value })} />
+                                    <Input id="edit-contractValue" type="number" placeholder="e.g. 50000" value={editFormData.contractValue} onChange={(e) => {
+                                        setEditFormData({ ...editFormData, contractValue: e.target.value });
+                                        if (fieldErrors.contractValue) setFieldErrors(prev => { const n = { ...prev }; delete n.contractValue; return n; });
+                                    }} className={fieldErrors.contractValue ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                    {fieldErrors.contractValue && <p className="text-xs text-red-500 mt-1">{fieldErrors.contractValue}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="edit-paymentTerms" className="text-xs font-medium text-slate-600">Payment Terms</Label>
-                                    <Input id="edit-paymentTerms" placeholder="e.g. Net 30, Monthly" value={editFormData.paymentTerms} onChange={(e) => setEditFormData({ ...editFormData, paymentTerms: e.target.value })} />
+                                    <Input id="edit-paymentTerms" placeholder="e.g. Net 30, Monthly" value={editFormData.paymentTerms} onChange={(e) => {
+                                        setEditFormData({ ...editFormData, paymentTerms: e.target.value });
+                                        if (fieldErrors.paymentTerms) setFieldErrors(prev => { const n = { ...prev }; delete n.paymentTerms; return n; });
+                                    }} className={fieldErrors.paymentTerms ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                    {fieldErrors.paymentTerms && <p className="text-xs text-red-500 mt-1">{fieldErrors.paymentTerms}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="edit-contractStartDate" className="text-xs font-medium text-slate-600">Start Date</Label>
-                                    <Input id="edit-contractStartDate" type="date" value={editFormData.contractStartDate} onChange={(e) => setEditFormData({ ...editFormData, contractStartDate: e.target.value })} />
+                                    <Input id="edit-contractStartDate" type="date" value={editFormData.contractStartDate} onChange={(e) => {
+                                        setEditFormData({ ...editFormData, contractStartDate: e.target.value });
+                                        if (fieldErrors.contractStartDate) setFieldErrors(prev => { const n = { ...prev }; delete n.contractStartDate; return n; });
+                                    }} className={fieldErrors.contractStartDate ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                    {fieldErrors.contractStartDate && <p className="text-xs text-red-500 mt-1">{fieldErrors.contractStartDate}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="edit-contractEndDate" className="text-xs font-medium text-slate-600">End Date</Label>
-                                    <Input id="edit-contractEndDate" type="date" value={editFormData.contractEndDate} onChange={(e) => setEditFormData({ ...editFormData, contractEndDate: e.target.value })} />
+                                    <Input id="edit-contractEndDate" type="date" value={editFormData.contractEndDate} onChange={(e) => {
+                                        setEditFormData({ ...editFormData, contractEndDate: e.target.value });
+                                        if (fieldErrors.contractEndDate) setFieldErrors(prev => { const n = { ...prev }; delete n.contractEndDate; return n; });
+                                    }} className={fieldErrors.contractEndDate ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                    {fieldErrors.contractEndDate && <p className="text-xs text-red-500 mt-1">{fieldErrors.contractEndDate}</p>}
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="edit-contractRenewalDate" className="text-xs font-medium text-slate-600">Renewal Date</Label>
-                                    <Input id="edit-contractRenewalDate" type="date" value={editFormData.contractRenewalDate} onChange={(e) => setEditFormData({ ...editFormData, contractRenewalDate: e.target.value })} />
+                                    <Input id="edit-contractRenewalDate" type="date" value={editFormData.contractRenewalDate} onChange={(e) => {
+                                        setEditFormData({ ...editFormData, contractRenewalDate: e.target.value });
+                                        if (fieldErrors.contractRenewalDate) setFieldErrors(prev => { const n = { ...prev }; delete n.contractRenewalDate; return n; });
+                                    }} className={fieldErrors.contractRenewalDate ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                    {fieldErrors.contractRenewalDate && <p className="text-xs text-red-500 mt-1">{fieldErrors.contractRenewalDate}</p>}
                                 </div>
                             </div>
                         </div>

@@ -506,7 +506,8 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
         await userToUpdate.save({ validateBeforeSave: false });
 
         // Build reset URL (tenant slug is needed so reset page knows which DB to use)
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+        const getFrontendUrl = require('../../shared/utils/getFrontendUrl');
+        const frontendUrl = getFrontendUrl();
         const resetUrl = `${frontendUrl}/reset-password?token=${resetToken}&tenant=${foundTenant.slug}`;
 
         await sendEmail({

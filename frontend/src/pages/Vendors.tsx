@@ -521,7 +521,17 @@ const Vendors: React.FC = () => {
             if (responseData?.errors && Array.isArray(responseData.errors)) {
                 const errorsMap: Record<string, string> = {};
                 responseData.errors.forEach((e: any) => {
-                    errorsMap[e.field] = e.message;
+                    let field = e.field;
+                    if (field === 'contract.value') field = 'contractValue';
+                    else if (field === 'contract.startDate') field = 'contractStartDate';
+                    else if (field === 'contract.endDate') field = 'contractEndDate';
+                    else if (field === 'contract.renewalDate') field = 'contractRenewalDate';
+                    else if (field === 'contract.paymentTerms') field = 'paymentTerms';
+                    else if (field === 'newInternalOwner.name') field = 'internalOwner';
+                    else if (field === 'newInternalOwner.email') field = 'newOwnerEmail';
+                    else if (field === 'newAssessor.name') field = 'assessorId';
+                    else if (field === 'newAssessor.email') field = 'newAssessorEmail';
+                    errorsMap[field] = e.message;
                 });
                 setFieldErrors(errorsMap);
                 setDialogError(responseData.message || 'Validation Error');
@@ -1168,7 +1178,9 @@ const Vendors: React.FC = () => {
                                                     }}
                                                     placeholder="Search or enter name"
                                                     allowCustom={true}
+                                                    error={!!fieldErrors.internalOwner}
                                                 />
+                                                {fieldErrors.internalOwner && <p className="text-xs text-red-500 mt-1">{fieldErrors.internalOwner}</p>}
                                                 {isNewOwnerEntry && (
                                                     <div className="mt-1">
                                                         <Input
@@ -1176,8 +1188,9 @@ const Vendors: React.FC = () => {
                                                             placeholder="Enter email for new Business Owner"
                                                             value={formData.newOwnerEmail}
                                                             onChange={(e) => setFormData(prev => ({ ...prev, newOwnerEmail: e.target.value }))}
-                                                            className="text-xs"
+                                                            className={cn("text-xs", fieldErrors.newOwnerEmail ? 'border-red-500 focus-visible:ring-red-500' : '')}
                                                         />
+                                                        {fieldErrors.newOwnerEmail && <p className="text-xs text-red-500 mt-1">{fieldErrors.newOwnerEmail}</p>}
                                                         <p className="text-[10px] text-emerald-600 mt-0.5">New user will be created with "Business Owner" role</p>
                                                     </div>
                                                 )}
@@ -1196,7 +1209,9 @@ const Vendors: React.FC = () => {
                                                     }}
                                                     placeholder="Search or enter name"
                                                     allowCustom={true}
+                                                    error={!!fieldErrors.assessorId}
                                                 />
+                                                {fieldErrors.assessorId && <p className="text-xs text-red-500 mt-1">{fieldErrors.assessorId}</p>}
                                                 {isNewAssessorEntry && (
                                                     <div className="mt-1">
                                                         <Input
@@ -1204,8 +1219,9 @@ const Vendors: React.FC = () => {
                                                             placeholder="Enter email for new Assessor"
                                                             value={formData.newAssessorEmail}
                                                             onChange={(e) => setFormData(prev => ({ ...prev, newAssessorEmail: e.target.value }))}
-                                                            className="text-xs"
+                                                            className={cn("text-xs", fieldErrors.newAssessorEmail ? 'border-red-500 focus-visible:ring-red-500' : '')}
                                                         />
+                                                        {fieldErrors.newAssessorEmail && <p className="text-xs text-red-500 mt-1">{fieldErrors.newAssessorEmail}</p>}
                                                         <p className="text-[10px] text-emerald-600 mt-0.5">New user will be created with "Assessor" role</p>
                                                     </div>
                                                 )}
@@ -1263,7 +1279,7 @@ const Vendors: React.FC = () => {
                                             <div className="space-y-1.5">
                                                 <Label className="text-xs font-medium text-slate-600">Initial Risk Tier</Label>
                                                 <Select value={formData.riskTier} onValueChange={(val: string) => handleSelectChange('riskTier', val)}>
-                                                    <SelectTrigger><SelectValue placeholder="Select Risk Tier" /></SelectTrigger>
+                                                    <SelectTrigger className={fieldErrors.riskTier ? 'border-red-500 focus:ring-red-500' : ''}><SelectValue placeholder="Select Risk Tier" /></SelectTrigger>
                                                     <SelectContent>
                                                         <SelectItem value="Critical">Critical</SelectItem>
                                                         <SelectItem value="High">High</SelectItem>
@@ -1271,6 +1287,7 @@ const Vendors: React.FC = () => {
                                                         <SelectItem value="Low">Low</SelectItem>
                                                     </SelectContent>
                                                 </Select>
+                                                {fieldErrors.riskTier && <p className="text-xs text-red-500 mt-1">{fieldErrors.riskTier}</p>}
                                             </div>
                                             <div className="flex items-end pb-0.5">
                                                 <p className="text-[11px] text-slate-400 italic">Auto-updated after inherent risk assessment</p>
@@ -1287,23 +1304,28 @@ const Vendors: React.FC = () => {
                                         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="contractValue" className="text-xs font-medium text-slate-600">Contract Value ($)</Label>
-                                                <Input id="contractValue" name="contractValue" type="number" placeholder="e.g. 50000" value={formData.contractValue} onChange={handleChange} />
+                                                <Input id="contractValue" name="contractValue" type="number" placeholder="e.g. 50000" value={formData.contractValue} onChange={handleChange} className={fieldErrors.contractValue ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                                {fieldErrors.contractValue && <p className="text-xs text-red-500 mt-1">{fieldErrors.contractValue}</p>}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="paymentTerms" className="text-xs font-medium text-slate-600">Payment Terms</Label>
-                                                <Input id="paymentTerms" name="paymentTerms" placeholder="e.g. Net 30, Monthly" value={formData.paymentTerms} onChange={handleChange} />
+                                                <Input id="paymentTerms" name="paymentTerms" placeholder="e.g. Net 30, Monthly" value={formData.paymentTerms} onChange={handleChange} className={fieldErrors.paymentTerms ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                                {fieldErrors.paymentTerms && <p className="text-xs text-red-500 mt-1">{fieldErrors.paymentTerms}</p>}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="contractStartDate" className="text-xs font-medium text-slate-600">Start Date</Label>
-                                                <Input id="contractStartDate" name="contractStartDate" type="date" value={formData.contractStartDate} onChange={handleChange} />
+                                                <Input id="contractStartDate" name="contractStartDate" type="date" value={formData.contractStartDate} onChange={handleChange} className={fieldErrors.contractStartDate ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                                {fieldErrors.contractStartDate && <p className="text-xs text-red-500 mt-1">{fieldErrors.contractStartDate}</p>}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="contractEndDate" className="text-xs font-medium text-slate-600">End Date</Label>
-                                                <Input id="contractEndDate" name="contractEndDate" type="date" value={formData.contractEndDate} onChange={handleChange} />
+                                                <Input id="contractEndDate" name="contractEndDate" type="date" value={formData.contractEndDate} onChange={handleChange} className={fieldErrors.contractEndDate ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                                {fieldErrors.contractEndDate && <p className="text-xs text-red-500 mt-1">{fieldErrors.contractEndDate}</p>}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="contractRenewalDate" className="text-xs font-medium text-slate-600">Renewal Date</Label>
-                                                <Input id="contractRenewalDate" name="contractRenewalDate" type="date" value={formData.contractRenewalDate} onChange={handleChange} />
+                                                <Input id="contractRenewalDate" name="contractRenewalDate" type="date" value={formData.contractRenewalDate} onChange={handleChange} className={fieldErrors.contractRenewalDate ? 'border-red-500 focus-visible:ring-red-500' : ''} />
+                                                {fieldErrors.contractRenewalDate && <p className="text-xs text-red-500 mt-1">{fieldErrors.contractRenewalDate}</p>}
                                             </div>
                                         </div>
                                     </div>

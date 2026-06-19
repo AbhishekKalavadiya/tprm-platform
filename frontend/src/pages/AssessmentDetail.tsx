@@ -562,9 +562,9 @@ const AssessmentDetail: React.FC = () => {
     const isOffboardAssessment = assessmentType === 'Offboard';
 
     const isEditable = !!(
-        (isVendorAssessment && isVendor && ['Sent', 'In Progress'].includes(assessment.status)) ||
-        (isInherentAssessment && isAssigned && ['In Progress'].includes(assessment.status)) ||
-        (isOffboardAssessment && ['In Progress'].includes(assessment.status))
+        (isVendorAssessment && (isVendor || isAdmin) && ['Sent', 'In Progress'].includes(assessment.status)) ||
+        (isInherentAssessment && (isAssigned || isAdmin) && ['Sent', 'In Progress'].includes(assessment.status)) ||
+        (isOffboardAssessment && ['Sent', 'In Progress'].includes(assessment.status))
     );
 
     const isReviewable = !isEditable && (isAdmin || isAssessor) && ['Submitted', 'Under Review'].includes(assessment.status);

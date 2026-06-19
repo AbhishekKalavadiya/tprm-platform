@@ -143,8 +143,8 @@ try { math = require('mathjs'); } catch (e) { }
 // Methods
 AssessmentSchema.methods.calculateRiskScore = async function () {
     const db = this.constructor.db;
-    const Questionnaire = db.model('Questionnaire');
-    const Assessment = db.model('Assessment');
+    const Questionnaire = db.models.Questionnaire || require('./Questionnaire')(db);
+    const Assessment = db.models.Assessment;
 
     // Robustly get TenantConfig model
     let TenantConfig;
@@ -233,7 +233,7 @@ AssessmentSchema.methods.calculateRiskScore = async function () {
 
     // If it's a Vendor assessment, we need to pull the LATEST Inherent Risk Score if it's not already in the scope
     if (this.assessmentType !== 'Inherent' && this.vendorId) {
-        const Assessment = db.model('Assessment');
+        const Assessment = db.models.Assessment;
         const inherentAssessment = await Assessment.findOne({
             vendorId: this.vendorId,
             assessmentType: 'Inherent'

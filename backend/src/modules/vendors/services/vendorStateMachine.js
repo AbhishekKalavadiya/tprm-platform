@@ -36,7 +36,7 @@ class VendorStateMachine {
      * Attempt to transition vendor to new status
      */
     async transition(vendorId, newStatus, triggerData = {}, userId) {
-        const Vendor = this.db.model('Vendor');
+        const Vendor = this.db.models.Vendor || require('../models/Vendor')(this.db);
         const vendor = await Vendor.findById(vendorId);
 
         if (!vendor) throw new Error('Vendor not found');

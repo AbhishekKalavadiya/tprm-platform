@@ -1,4 +1,5 @@
 const templates = require('./standardTemplates');
+const getFrontendUrl = require('./getFrontendUrl');
 const { getMasterConnection } = require('../config/masterDb');
 const { getTenantConnection } = require('../config/dbManager');
 const MasterTenantSchema = require('../models/MasterTenant');
@@ -211,7 +212,7 @@ const runRiskEngine = async (assessmentId, tenantId, userId) => {
 
         // Create User for Vendor if not exists
         let vendorUser = await User.findOne({ email: vendor.contactEmail });
-        let actionLink = 'http://localhost:3000/login';
+        let actionLink = `${getFrontendUrl()}/login`;
 
         try {
             const crypto = require('crypto');
@@ -237,7 +238,7 @@ const runRiskEngine = async (assessmentId, tenantId, userId) => {
                 vendorUser.resetPasswordExpire = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
                 await vendorUser.save({ validateBeforeSave: false });
 
-                actionLink = `http://localhost:3000/setup-account/${resetToken}`;
+                actionLink = `${getFrontendUrl()}/setup-account/${resetToken}`;
                 console.log(`[RiskEngine] Generated Setup Link for ${vendor.contactEmail}: ${actionLink}`);
             }
 

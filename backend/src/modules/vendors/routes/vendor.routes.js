@@ -833,7 +833,7 @@ router.post('/calculate-all-risks', async (req, res) => {
     }
 });
 
-router.post('/:id/onboarding', async (req, res) => {
+router.post('/:id/onboarding', RequirePermission('vendors_manage'), async (req, res) => {
     try {
         const VendorService = require('../services/vendor.service');
         const service = new VendorService(req.db);

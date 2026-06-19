@@ -13,6 +13,7 @@
 
 const nodemailer = require('nodemailer');
 const mongoose = require('mongoose');
+const getFrontendUrl = require('./getFrontendUrl');
 
 // Cache transporters to avoid recreating them constantly
 // Key: tenantId (or 'system'/'test'), Value: { transporter, timestamp }
@@ -177,7 +178,7 @@ const sendEmail = async ({ to, subject, text, html, tenantId }) => {
  * Notify vendor that an assessment has been assigned
  */
 const sendAssessmentAssigned = async (vendorEmail, vendorName, assessmentName, dueDate, actionLink, tenantId) => {
-    const link = actionLink || `${process.env.FRONTEND_URL || 'http://localhost:3000'}/assessments`;
+    const link = actionLink || `${getFrontendUrl()}/assessments`;
     return sendEmail({
         to: vendorEmail,
         subject: `New Assessment Assigned: ${assessmentName}`,
@@ -219,7 +220,7 @@ const sendAssessmentSubmitted = async (adminEmail, vendorName, assessmentName, t
                     <p><strong>Assessment:</strong> ${assessmentName}</p>
                     <p><strong>Submitted:</strong> ${new Date().toLocaleDateString()}</p>
                 </div>
-                <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/assessments" style="display: inline-block; background: #28a745; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Review Assessment</a>
+                <a href="${getFrontendUrl()}/assessments" style="display: inline-block; background: #28a745; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Review Assessment</a>
                 <p style="color: #666; margin-top: 30px; font-size: 12px;">This is an automated message from the TPRM Platform.</p>
             </div>
         `
@@ -270,7 +271,7 @@ const sendAssessmentRejected = async (vendorEmail, vendorName, assessmentName, n
                     ${notes ? `<p><strong>Feedback:</strong> ${notes}</p>` : ''}
                 </div>
                 <p>Please log in to review the feedback and make necessary updates.</p>
-                <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/assessments" style="display: inline-block; background: #dc3545; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Assessment</a>
+                <a href="${getFrontendUrl()}/assessments" style="display: inline-block; background: #dc3545; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Assessment</a>
                 <p style="color: #666; margin-top: 30px; font-size: 12px;">This is an automated message from the TPRM Platform.</p>
             </div>
         `
@@ -335,7 +336,7 @@ const sendNewMessageNotification = async (recipientEmail, recipientName, assessm
                     <p style="margin: 0; font-style: italic;">"${messagePreview}"</p>
                 </div>
 
-                <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/assessments" style="display: inline-block; background: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
+                <a href="${getFrontendUrl()}/assessments" style="display: inline-block; background: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
                     View Conversation
                 </a>
                 

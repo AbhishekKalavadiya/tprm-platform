@@ -225,7 +225,7 @@ class AutomationService {
      * Action: Create Assessment
      */
     async createAssessmentAction(config, entityData, tenantDb) {
-        const Assessment = tenantDb.model('Assessment');
+        const Assessment = tenantDb.models.Assessment || require('../../assessments/models/Assessment')(tenantDb);
 
         const assessmentData = {
             vendorId: entityData._id,
@@ -246,7 +246,11 @@ class AutomationService {
      */
     async changeStatusAction(config, entityData, tenantDb) {
         const { model, newStatus } = config;
-        const Model = tenantDb.model(model);
+        const Model = tenantDb.models[model] || (() => {
+            if (model === 'Vendor') return require('../../vendors/models/Vendor')(tenantDb);
+            if (model === 'Assessment') return require('../../assessments/models/Assessment')(tenantDb);
+            return tenantDb.model(model);
+        })();
 
         const entity = await Model.findById(entityData._id);
         if (!entity) {
@@ -264,7 +268,11 @@ class AutomationService {
      */
     async assignUserAction(config, entityData, tenantDb) {
         const { model, field, userId } = config;
-        const Model = tenantDb.model(model);
+        const Model = tenantDb.models[model] || (() => {
+            if (model === 'Vendor') return require('../../vendors/models/Vendor')(tenantDb);
+            if (model === 'Assessment') return require('../../assessments/models/Assessment')(tenantDb);
+            return tenantDb.model(model);
+        })();
 
         const entity = await Model.findById(entityData._id);
         if (!entity) {
@@ -281,7 +289,7 @@ class AutomationService {
      * Action: Archive Vendor
      */
     async archiveVendorAction(config, entityData, tenantDb) {
-        const Vendor = tenantDb.model('Vendor');
+        const Vendor = tenantDb.models.Vendor || require('../../vendors/models/Vendor')(tenantDb);
 
         const vendor = await Vendor.findById(entityData._id);
         if (!vendor) {
@@ -299,7 +307,7 @@ class AutomationService {
      * Action: Send Notification
      */
     async sendNotificationAction(config, entityData, tenantDb) {
-        const Notification = tenantDb.model('Notification');
+        const Notification = tenantDb.models.Notification || require('../../shared/models/Notification')(tenantDb);
 
         const notification = new Notification({
             userId: config.userId,

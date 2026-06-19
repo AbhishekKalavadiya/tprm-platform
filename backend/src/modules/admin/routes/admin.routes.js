@@ -6,6 +6,7 @@
  */
 
 const express = require('express');
+const getFrontendUrl = require('../../shared/utils/getFrontendUrl');
 const router = express.Router();
 const { body, validationResult } = require('express-validator');
 const AuthGuardModule = require('../../../security/middleware/AuthGuard');
@@ -84,7 +85,7 @@ router.post('/tenants',
                 activationExpires
             });
 
-            const frontendUrl = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0] : 'http://localhost:3000';
+            const frontendUrl = getFrontendUrl();
             const activationLink = `${frontendUrl}/activate?tenant=${slug}&token=${rawToken}`;
 
             res.status(201).json({
@@ -326,7 +327,7 @@ router.post('/tenants/:id/regenerate-activation', async (req, res) => {
         adminUser.isActive = false; // Keep inactive until they activate
         await adminUser.save({ validateModifiedOnly: true });
 
-        const frontendUrl = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0] : 'http://localhost:3000';
+        const frontendUrl = getFrontendUrl();
         const activationLink = `${frontendUrl}/activate?tenant=${tenant.slug}&token=${rawToken}`;
 
         res.status(200).json({

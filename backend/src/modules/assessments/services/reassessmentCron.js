@@ -11,8 +11,8 @@ const startReassessmentCron = () => {
 
         try {
             // Dynamic imports to avoid circular dependency issues at startup
-            const { getMasterConnection } = require('../../shared/config/masterDb');
-            const { getTenantConnection } = require('../../shared/config/dbManager');
+            const { getMasterConnection } = require('../../../../config/masterDb');
+            const { getTenantConnection } = require('../../../../config/dbManager');
 
             const masterConn = await getMasterConnection();
             const MasterTenantSchema = require('../../admin/models/MasterTenant');

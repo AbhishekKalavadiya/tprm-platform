@@ -16,11 +16,13 @@ class AssessmentService {
         this.Assessment = AssessmentModelFactory(db);
         this.Questionnaire = QuestionnaireModelFactory(db);
 
-        // Ensure Vendor and User models are registered for population
+        // Ensure Vendor, User, and Risk models are registered for population
         const VendorModelFactory = require('../../vendors/models/Vendor');
         const UserModelFactory = require('../../access_control/models/User');
+        const RiskModelFactory = require('../../risks/models/Risk');
         VendorModelFactory(db);
         UserModelFactory(db);
+        RiskModelFactory(db);
 
         this.vendorStateMachine = new VendorStateMachine(db);
     }
@@ -187,10 +189,13 @@ class AssessmentService {
             throw new Error(`Cannot complete inherent risk in stage: ${assessment.current_stage}`);
         }
 
+        // Calculate score/tier based on responses before finalizing
+        await assessment.calculateRiskScore();
+
         // 1. Save Inherent Details
         assessment.inherentRisk = {
-            tier: data.tier || 'Medium',
-            justification: data.justification,
+            tier: data.tier || assessment.riskLevel || 'Medium',
+            justification: data.justification || 'Completed Inherent Risk',
             assessedBy: userId,
             assessedAt: new Date(),
             status: 'Complete'
@@ -207,6 +212,16 @@ class AssessmentService {
         }
 
         await assessment.save();
+
+        // Propagate Inherent Risk Score/Tier to the vendor
+        if (assessment.vendorId) {
+            try {
+                const RiskService = require('../../risk_engine/services/risk.service');
+                await RiskService.updateVendorRisk(assessment.vendorId, this.db);
+            } catch (err) {
+                console.error('[AssessmentService] Inherent score propagation failed:', err.message);
+            }
+        }
 
         // 2. Trigger Subsequent Assessments (Vendor Questionnaires)
         await this.triggerSubsequentAssessments(assessment, userId);
@@ -563,7 +578,7 @@ class AssessmentService {
             // Strict reading: "All risks in assessment must be in 'Approved' status"
             // The Risk model adminApprovalStatus is 'Approved'.
 
-            const Risk = this.db.model('Risk');
+            const Risk = this.db.models.Risk || require('../../risks/models/Risk')(this.db);
             const unapprovedRisks = await Risk.countDocuments({
                 assessmentId: id,
                 adminApprovalStatus: { $ne: 'Approved' }
@@ -1110,7 +1125,8 @@ class AssessmentService {
                     created: false
                 };
 
-                const loginUrl = `${process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0] : 'http://localhost:3000'}/login`;
+                const getFrontendUrl = require('../../shared/utils/getFrontendUrl');
+                const loginUrl = `${getFrontendUrl()}/login`;
                 
                 await emailService.sendVendorCredentials(
                     tempCreds.email,

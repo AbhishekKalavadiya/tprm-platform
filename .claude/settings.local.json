@@ -38,7 +38,10 @@
       "Bash(xargs wc:*)",
       "Bash(node -e \"require\\('./src/modules/llm_validation/routes/evidence.routes'\\); console.log\\('Evidence routes loaded OK'\\); require\\('./src/modules/llm_validation/services/evidenceExtraction.service'\\); console.log\\('Extraction service loaded OK'\\); require\\('./src/modules/llm_validation/services/contradictionDetector.service'\\); console.log\\('Contradiction detector loaded OK'\\); require\\('./src/modules/llm_validation/services/evidenceScoring.service'\\); console.log\\('Scoring service loaded OK'\\); require\\('./src/modules/llm_validation/models/DocumentIntelligence'\\); console.log\\('DocumentIntelligence model loaded OK'\\); require\\('./src/modules/llm_validation/utils/extractionPromptBuilder'\\); console.log\\('Extraction prompt builder loaded OK'\\);\")",
       "Bash(node -e \"require\\('./src/modules/llm_validation/routes/evidence.routes'\\); console.log\\('Evidence routes loaded OK'\\); require\\('./src/modules/llm_validation/services/evidenceExtraction.service'\\); console.log\\('Extraction service loaded OK'\\); require\\('./src/modules/llm_validation/services/contradictionDetector.service'\\); console.log\\('Contradiction detector loaded OK'\\); require\\('./src/modules/llm_validation/services/evidenceScoring.service'\\); console.log\\('Scoring service loaded OK'\\); require\\('./src/modules/llm_validation/utils/extractionPromptBuilder'\\); console.log\\('All modules loaded OK'\\);\")",
-      "Bash(node -c src/modules/vendors/routes/vendor.routes.js)"
+      "Bash(node -c src/modules/vendors/routes/vendor.routes.js)",
+      "Bash(ls:*)",
+      "Bash(head -20 /c/Users/amkal/OneDrive/Desktop/\"TPRM TOOL\"/backend/scripts/*.js)",
+      "Bash(node scripts/cleanupData.js)"
     ]
   }
 }

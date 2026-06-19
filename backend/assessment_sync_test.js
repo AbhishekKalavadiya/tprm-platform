@@ -86,16 +86,25 @@ async function runTest() {
 
         await verifyVendorStatus(Vendor, MOCK_VENDOR_ID, 'In Assessment');
 
+        // Find the triggered child assessment (Vendor Questionnaire)
+        const childAssessment = await service.Assessment.findOne({
+            parentAssessmentId: assessment._id
+        });
+        if (!childAssessment) {
+            throw new Error('Child assessment was not triggered/created!');
+        }
+        console.log(`[SETUP] Found Triggered Child Assessment: ${childAssessment._id}`);
+
         // STEP 3: VENDOR SUBMIT
         // Expected: Vendor Status -> 'In Assessment' (Internal status 'Review' starts)
         console.log('\n--- STEP 3: Vendor Submit ---');
-        await service.submitAssessment(assessment._id, MOCK_USER_ID);
+        await service.submitAssessment(childAssessment._id, MOCK_USER_ID);
         console.log(`[ACTION] Assessment Submitted`);
 
         // STEP 4: ASSESSOR REVIEW SUBMIT
         // Expected: Vendor Status -> 'Pending Approval'
         console.log('\n--- STEP 4: Assessor Submit (Review) ---');
-        await service.assessorSubmit(assessment._id, {
+        await service.assessorSubmit(childAssessment._id, {
             rating: 'Medium',
             notes: 'Looks okay',
             responseFlags: {},
@@ -108,7 +117,7 @@ async function runTest() {
         // STEP 5: FINAL APPROVAL
         // Expected: Vendor Status -> 'Approved - Active'
         console.log('\n--- STEP 5: Admin Approve ---');
-        await service.approveAssessment(assessment._id, 'Approved', 'Good to go', MOCK_USER_ID);
+        await service.approveAssessment(childAssessment._id, 'Approved', 'Good to go', MOCK_USER_ID);
         console.log(`[ACTION] Admin Approved`);
 
         await verifyVendorStatus(Vendor, MOCK_VENDOR_ID, 'Approved - Active');

@@ -40,12 +40,21 @@ class AssessmentReminderService {
      */
     async checkAndSendReminders() {
         try {
-            const db = mongoose.connection.db;
-            const tenantsCollection = db.collection('tenants');
-            const tenants = await tenantsCollection.find({ isActive: true }).toArray();
+            const { getMasterConnection } = require('../../../../config/masterDb');
+            const { getTenantConnection } = require('../../../../config/dbManager');
+            const MasterTenantSchema = require('../../admin/models/MasterTenant');
+
+            const masterConn = await getMasterConnection();
+            const MasterTenant = masterConn.models.MasterTenant || masterConn.model('MasterTenant', MasterTenantSchema);
+            const tenants = await MasterTenant.find({ isActive: true });
 
             for (const tenant of tenants) {
-                await this.processTenant(tenant);
+                try {
+                    const tenantDb = await getTenantConnection(tenant.databaseName);
+                    await this.processTenant(tenantDb, tenant);
+                } catch (err) {
+                    console.error(`[Assessment Reminders] Error processing tenant ${tenant.name}:`, err.message);
+                }
             }
 
             console.log('[Assessment Reminders] Check completed');
@@ -57,13 +66,17 @@ class AssessmentReminderService {
     /**
      * Process reminders for a specific tenant
      */
-    async processTenant(tenant) {
+    async processTenant(tenantDb, tenant) {
         try {
-            const tenantDbName = `tenant_${tenant.dbName}`;
-            const tenantDb = mongoose.connection.useDb(tenantDbName);
+            const AssessmentModelFactory = require('../models/Assessment');
+            const UserModelFactory = require('../../access_control/models/User');
+            const VendorModelFactory = require('../../vendors/models/Vendor');
+            const QuestionnaireModelFactory = require('../models/Questionnaire');
 
-            const Assessment = tenantDb.model('Assessment');
-            const User = tenantDb.model('User');
+            const Assessment = tenantDb.models.Assessment || AssessmentModelFactory(tenantDb);
+            const User = tenantDb.models.User || UserModelFactory(tenantDb);
+            const Vendor = tenantDb.models.Vendor || VendorModelFactory(tenantDb);
+            const Questionnaire = tenantDb.models.Questionnaire || QuestionnaireModelFactory(tenantDb);
 
             const today = new Date();
             today.setHours(0, 0, 0, 0);
@@ -94,9 +107,9 @@ class AssessmentReminderService {
                 await this.sendReminder(assessment, tenant);
             }
 
-            console.log(`[Assessment Reminders] Processed ${assessments.length} reminders for tenant: ${tenant.dbName}`);
+            console.log(`[Assessment Reminders] Processed ${assessments.length} reminders for tenant: ${tenant.name}`);
         } catch (error) {
-            console.error(`[Assessment Reminders] Error processing tenant ${tenant.dbName}:`, error);
+            console.error(`[Assessment Reminders] Error processing tenant ${tenant.name}:`, error);
         }
     }
 
