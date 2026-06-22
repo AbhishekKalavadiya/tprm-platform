@@ -23,7 +23,7 @@ const SOLUTIONS = {
     eyebrow: 'For GRC teams · day-to-day',
     titleA: 'The spreadsheet',
     titleB: 'finally retires.',
-    lead: "Igris is built for the people who actually run the program — questionnaires that finish, reassessments that auto-trigger, and a registry that stays current without a human babysitting it.",
+    lead: "The platform is built for the people who actually run the program — questionnaires that finish, reassessments that auto-trigger, and a registry that stays current without a human babysitting it.",
     meta: [{v:'4 frameworks', l:'pre-built'}, {v:'6 jobs', l:'on cron'}, {v:'< 1 hr', l:'bulk import'}],
     pains: [
       { p:'You spend half your week chasing vendors for SOC 2 reports.',                  s:'Auto-reminders + tenant-scoped evidence vault means vendors upload once, not three times.' },
@@ -54,7 +54,7 @@ const SOLUTIONS = {
     eyebrow: 'Financial services · regulated',
     titleA: 'NYDFS, FFIEC, OCC —',
     titleB: 'mapped on day one.',
-    lead: "Vendor oversight requirements that examiners actually ask about — pre-mapped to the controls and evidence Igris collects. Walk into your next exam with a single export.",
+    lead: "Vendor oversight requirements that examiners actually ask about — pre-mapped to the controls and evidence the platform collects. Walk into your next exam with a single export.",
     meta: [{v:'NYDFS 500', l:'mapped'}, {v:'FFIEC AIO', l:'aligned'}, {v:'OCC 2013-29', l:'reference'}],
     pains: [
       { p:'Your examiner asks for vendor oversight evidence three weeks out.',            s:'One export covers your full vendor population, scoring rationale, and remediation history.' },
@@ -84,7 +84,7 @@ const SOLUTIONS = {
     eyebrow: 'SaaS & technology · supply chain',
     titleA: 'SOC 2s, aggregated.',
     titleB: 'Posture, continuous.',
-    lead: "Your customers want a SOC 2 from every subprocessor in your stack. Igris aggregates them, validates them with AI, and re-runs the validation when your vendors update — so your trust report never goes stale.",
+    lead: "Your customers want a SOC 2 from every subprocessor in your stack. The platform aggregates them, validates them with AI, and re-runs the validation when your vendors update — so your trust report never goes stale.",
     meta: [{v:'AI-validated', l:'SOC 2s'}, {v:'Continuous', l:'posture'}, {v:'Customer-ready', l:'trust pack'}],
     pains: [
       { p:'You email vendors annually for SOC 2s and store them in a Drive folder.',     s:'Vendors upload directly. AI validates the report against questionnaire answers in ~9 min.' },
@@ -100,7 +100,7 @@ function PainTable({ rows }) {
     <div style={{display:'grid', gridTemplateColumns:'1fr', gap:0, border:'1px solid var(--line)', borderRadius:'var(--r-lg)', overflow:'hidden', background:'var(--bg-1)'}}>
       <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:0, padding:'14px 24px', borderBottom:'1px solid var(--line)', fontFamily:'var(--font-mono)', fontSize:11, textTransform:'uppercase', letterSpacing:'0.1em', color:'var(--ink-dim)'}}>
         <span>The pain</span>
-        <span style={{color:'var(--accent)'}}>What Igris does</span>
+        <span style={{color:'var(--accent)'}}>What we do</span>
       </div>
       {rows.map((r,i) => (
         <div key={i} style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:32, padding:'22px 24px', borderBottom: i<rows.length-1?'1px solid var(--line)':'none', alignItems:'start'}}>
@@ -159,7 +159,7 @@ function SolutionPage({ slug }) {
             <div className="section-head reveal">
               <span className="eyebrow">Where it hurts · what we do</span>
               <h2>The pattern we see — and the mechanism that fixes it.</h2>
-              <p>Every Igris feature exists because a real GRC team was bleeding time on the left column.</p>
+              <p>Every feature exists because a real GRC team was bleeding time on the left column.</p>
             </div>
             <div className="reveal">
               <PainTable rows={s.pains} />

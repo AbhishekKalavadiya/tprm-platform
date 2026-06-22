@@ -58,7 +58,7 @@ const Login: React.FC = () => {
             <Card className="w-full max-w-lg z-10 shadow-2xl bg-[#0f1f19] text-slate-100 p-2" style={{ borderColor: '#1e332a', borderWidth: '1px' }}>
                 <CardHeader className="space-y-1 text-center pb-2">
                     <div className="flex justify-center mb-4">
-                        <img src="/igris-logo-dark.png" alt="Igris TPRM" className="h-10 w-auto object-contain" />
+                        <img src="/logo-dark.png" alt="TPRM" className="h-10 w-auto object-contain" />
                     </div>
                     <CardTitle className="tracking-tight text-3xl text-slate-100">
                         Welcome back

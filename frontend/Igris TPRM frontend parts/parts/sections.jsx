@@ -20,7 +20,7 @@ function Modules() {
         <div className="section-head reveal">
           <span className="eyebrow">Nine modules · one platform</span>
           <h2>Everything a GRC team needs. Nothing they don't.</h2>
-          <p>Igris is built around the actual TPRM workflow — not a CRM with risk fields bolted on.</p>
+          <p>The platform is built around the actual TPRM workflow — not a CRM with risk fields bolted on.</p>
         </div>
         <div className="modules reveal">
           {items.map(i => (
@@ -117,7 +117,7 @@ function AISpotlight() {
         <div className="section-head reveal" style={{maxWidth: 760}}>
           <span className="eyebrow">AI document validation · the headline feature</span>
           <h2>Reads your vendor's SOC&nbsp;2 so your team doesn't have to.</h2>
-          <p>Upload a 50-page report. Igris parses it, sanitizes PII inside your tenant, and validates every questionnaire answer against the document — surfacing conflicts with verbatim, page-cited quotes.</p>
+          <p>Upload a 50-page report. The platform parses it, sanitizes PII inside your tenant, and validates every questionnaire answer against the document — surfacing conflicts with verbatim, page-cited quotes.</p>
         </div>
 
         <div className="spotlight reveal">
@@ -343,7 +343,7 @@ function Compliance() {
 function FAQ() {
   const [open, setOpen] = useState(0);
   const qs = [
-    { q:'How is Igris different from a GRC platform like Archer or ServiceNow?', a:"Igris is purpose-built for third-party risk — not a generic GRC tool with vendor fields bolted on. Every workflow, from inherent assessment to offboarding, is modeled around the vendor lifecycle. You get continuous monitoring, AI document validation, and SLA-driven remediation out of the box." },
+    { q:'How is this platform different from a GRC platform like Archer or ServiceNow?', a:"This platform is purpose-built for third-party risk — not a generic GRC tool with vendor fields bolted on. Every workflow, from inherent assessment to offboarding, is modeled around the vendor lifecycle. You get continuous monitoring, AI document validation, and SLA-driven remediation out of the box." },
     { q:'How does multi-tenancy work? Is my data isolated?', a:"Each tenant runs in a fully isolated database environment. Tenant resolution happens via request headers and is enforced on every API call. There is no shared schema between customers — your data never crosses the wire alongside another tenant's." },
     { q:'What questionnaire frameworks are supported out of the box?', a:"SIG Lite, SIG Core, ISO 27001, CAIQ Lite, plus inherent risk and offboarding templates. You can also build custom questionnaires with text, radio, checkbox, file upload, rating, and date-picker question types." },
     { q:'Does the AI validation send our vendor documents to a third-party model?', a:"Documents are parsed and sanitized inside your tenant before any text reaches the model. PDF metadata is stripped, and NER masks emails, phone numbers, names, and addresses. Every AI quote is fuzzy-matched back to the source — hallucinations don't ship." },
@@ -380,7 +380,7 @@ function FinalCTA() {
       <div className="container">
         <div className="final-cta reveal">
           <span className="eyebrow" style={{justifyContent:'center'}}>Ready when you are</span>
-          <h2 style={{marginTop:14}}>See Igris run on your vendor portfolio.</h2>
+          <h2 style={{marginTop:14}}>See it run on your vendor portfolio.</h2>
           <p>30-minute walkthrough with a GRC engineer. We'll import 10 of your real vendors, score them, and show you what's at risk by the end of the call.</p>
           <div className="cta-row">
             <a href="#demo" className="btn btn-primary">Book a demo</a>

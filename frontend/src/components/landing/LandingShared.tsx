@@ -177,7 +177,7 @@ export function SiteHeader({ current }: { current?: string }) {
       <div className="container nav-inner">
         <Link to="/" className="logo">
           <span className="logo-mark">I</span>
-          <span>Igris<span style={{ color: 'var(--ink-dim)' }}>/</span>TPRM</span>
+          <span>TPRM<span style={{ color: 'var(--ink-dim)' }}>/</span>TPRM</span>
         </Link>
         <div className="nav-links mega">
           <div className="nav-item">
@@ -219,7 +219,7 @@ export function SiteFooter() {
           <div className="foot-col">
             <Link to="/" className="logo" style={{ marginBottom: 14 }}>
               <span className="logo-mark">I</span>
-              <span>Igris<span style={{ color: 'var(--ink-dim)' }}>/</span>TPRM</span>
+              <span>TPRM<span style={{ color: 'var(--ink-dim)' }}>/</span>TPRM</span>
             </Link>
             <p style={{ fontSize: 13, lineHeight: 1.6, maxWidth: 280 }}>
               Multi-tenant third-party risk management for GRC teams who measure twice and assess continuously.
@@ -258,7 +258,7 @@ export function SiteFooter() {
           </div>
         </div>
         <div className="foot-bottom">
-          <span>&copy; 2026 Igris, Inc. — All rights reserved.</span>
+          <span>&copy; 2026 TPRM Platform. — All rights reserved.</span>
           <span>v1.0 · status: <span style={{ color: 'var(--accent)' }}>● operational</span></span>
         </div>
       </div>

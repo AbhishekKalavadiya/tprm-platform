@@ -130,7 +130,7 @@ function VendorManagementPage() {
         ]} />
 
         <FinalCTASol
-          title="See your vendor portfolio in Igris."
+          title="See your vendor portfolio in TPRM."
           body="Bring a CSV of 10 vendors. We'll import, tier, and score them in a 30-minute call."
         />
       </main>

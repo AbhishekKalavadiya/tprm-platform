@@ -12,7 +12,7 @@ const Hero = () => {
             <div className="h-8 w-8 rounded-lg bg-primary-500 flex items-center justify-center">
               <Shield className="h-5 w-5 text-white" />
             </div>
-            <span className="text-xl font-bold text-gray-900">Igris TPRM</span>
+            <span className="text-xl font-bold text-gray-900">TPRM</span>
           </div>
           <div className="hidden lg:flex items-center gap-8">
             {['Platform', 'Features', 'Pricing', 'Resources'].map((item) => (

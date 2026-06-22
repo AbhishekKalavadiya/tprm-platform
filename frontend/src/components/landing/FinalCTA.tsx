@@ -15,7 +15,7 @@ const FinalCTA = () => {
 
         {/* Subtitle */}
         <p className="text-xl text-gray-600 mb-10 max-w-xl mx-auto leading-relaxed">
-          Join leading security teams who trust Igris TPRM. Setup takes minutes, not months.
+          Join leading security teams who trust TPRM. Setup takes minutes, not months.
         </p>
 
         {/* Buttons */}

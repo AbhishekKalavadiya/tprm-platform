@@ -37,7 +37,7 @@ const Footer = () => {
               <div className="h-8 w-8 rounded-lg bg-primary-500 flex items-center justify-center">
                 <Shield className="h-5 w-5 text-white" />
               </div>
-              <span className="text-xl font-bold text-white">Igris TPRM</span>
+              <span className="text-xl font-bold text-white">TPRM</span>
             </div>
             <p className="text-gray-400 mb-6">
               Modern, AI-powered third-party risk management
@@ -116,7 +116,7 @@ const Footer = () => {
         {/* Bottom Section */}
         <div className="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center text-sm">
           <p className="text-gray-600 mb-4 md:mb-0">
-            © 2026 Igris TPRM. All rights reserved.
+            © 2026 TPRM. All rights reserved.
           </p>
           <div className="flex items-center gap-2 text-gray-400">
             <Lock className="h-4 w-4" />

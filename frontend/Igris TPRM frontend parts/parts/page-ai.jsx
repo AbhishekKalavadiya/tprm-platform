@@ -55,7 +55,7 @@ function AIPage() {
           crumb={[{label:'Platform', href:'Landing Page.html#platform'}, {label:'AI Document Validation'}]}
           eyebrow="AI Document Validation · Module 06"
           title={<><span style={{color:'var(--ink-muted)'}}>Reads your vendor's SOC 2</span><br/><em>so your team doesn't have to.</em></>}
-          lead="Upload a 50-page report. Igris parses it, sanitizes PII inside your tenant, and validates every questionnaire answer against the document — surfacing conflicts with verbatim, page-cited quotes."
+          lead="Upload a 50-page report. The platform parses it, sanitizes PII inside your tenant, and validates every questionnaire answer against the document — surfacing conflicts with verbatim, page-cited quotes."
           meta={[{v:'~9 min', l:'per run'}, {v:'184', l:'questions / SOC 2'}, {v:'0 PII', l:'leaves tenant'}]}
           mock={<AIMock />}
         />

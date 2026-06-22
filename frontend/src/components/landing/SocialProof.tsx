@@ -6,7 +6,7 @@ const SocialProof = () => {
 
   const testimonials = [
     {
-      quote: "Igris reduced our vendor assessment time from 6 weeks to 4 days. The AI document validation is a game-changer for our team.",
+      quote: "The platform reduced our vendor assessment time from 6 weeks to 4 days. The AI document validation is a game-changer for our team.",
       author: "Sarah Chen",
       title: "CISO, FinTech Co."
     },

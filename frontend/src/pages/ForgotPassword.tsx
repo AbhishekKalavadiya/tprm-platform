@@ -56,8 +56,8 @@ const ForgotPassword: React.FC = () => {
                 <CardHeader className="space-y-1 text-center pb-2">
                     <div className="flex justify-center mb-4">
                         <img
-                            src="/igris-logo-dark.png"
-                            alt="Igris TPRM"
+                            src="/logo-dark.png"
+                            alt="TPRM"
                             className="h-10 w-auto object-contain"
                             onError={(e) => {
                                 (e.target as HTMLImageElement).style.display = 'none';

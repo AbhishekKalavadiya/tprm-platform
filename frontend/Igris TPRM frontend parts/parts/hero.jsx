@@ -77,7 +77,7 @@ function Hero() {
             <em>continuously</em> under control.
           </h1>
           <p className="hero-sub">
-            Igris TPRM unifies vendor onboarding, assessments, AI-validated evidence,
+            TPRM unifies vendor onboarding, assessments, AI-validated evidence,
             continuous monitoring, and remediation — in one tenant-isolated platform built for GRC teams who don't have time for spreadsheets.
           </p>
           <div className="hero-ctas">
@@ -114,7 +114,7 @@ function HeroMock() {
     <div className="hero-mock">
       <div className="mock-bar">
         <div className="dots"><span></span><span></span><span></span></div>
-        <div className="path">igris.app / dashboard</div>
+        <div className="path">tprm.app / dashboard</div>
       </div>
       <div className="mock-body">
         <div className="mock-card">

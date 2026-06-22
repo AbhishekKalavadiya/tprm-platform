@@ -512,7 +512,7 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
 
         await sendEmail({
             to: foundUser.email,
-            subject: 'Password Reset Request — Igris TPRM',
+            subject: 'Password Reset Request — TPRM Platform',
             tenantId: foundTenant.databaseName,
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f9fafb; padding: 32px; border-radius: 8px;">
@@ -521,7 +521,7 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
                     </div>
                     <div style="background: #ffffff; border-radius: 8px; padding: 24px; border: 1px solid #e5e7eb;">
                         <p style="color: #374151; margin-top: 0;">Hi ${foundUser.name},</p>
-                        <p style="color: #374151;">We received a request to reset the password for your Igris TPRM account associated with <strong>${foundUser.email}</strong>.</p>
+                        <p style="color: #374151;">We received a request to reset the password for your TPRM account associated with <strong>${foundUser.email}</strong>.</p>
                         <p style="color: #374151;">Click the button below to set a new password. This link will expire in <strong>1 hour</strong>.</p>
                         <div style="text-align: center; margin: 32px 0;">
                             <a href="${resetUrl}" style="display: inline-block; background: #5cf2c2; color: #042018; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 15px;">
@@ -533,7 +533,7 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
                         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
                         <p style="color: #9ca3af; font-size: 12px; margin-bottom: 0;">If you did not request a password reset, you can safely ignore this email. Your password will not change.</p>
                     </div>
-                    <p style="color: #9ca3af; font-size: 11px; text-align: center; margin-top: 24px;">Igris TPRM Platform — Automated Notification</p>
+                    <p style="color: #9ca3af; font-size: 11px; text-align: center; margin-top: 24px;">TPRM Platform — Automated Notification</p>
                 </div>
             `
         });

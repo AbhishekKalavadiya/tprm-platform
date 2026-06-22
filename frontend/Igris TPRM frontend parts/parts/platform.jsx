@@ -50,7 +50,7 @@ function ProductPreview() {
               <span style={{width:10,height:10,borderRadius:'50%',background:'var(--line-2)',display:'inline-block'}}></span>
               <span style={{width:10,height:10,borderRadius:'50%',background:'var(--line-2)',display:'inline-block'}}></span>
             </div>
-            <span style={{marginLeft:'auto'}}>igris.app / workspace / acme-corp</span>
+            <span style={{marginLeft:'auto'}}>tprm.app / workspace / acme-corp</span>
           </div>
           <div className="preview-tabs" role="tablist">
             <button className={tab==='pipeline'?'active':''} onClick={()=>setTab('pipeline')}>Vendor pipeline</button>

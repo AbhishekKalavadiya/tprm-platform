@@ -130,7 +130,7 @@ function ScoringPage() {
 
         <FinalCTASol
           title="Bring your scoring model. We'll wire it."
-          body="Most teams have a working risk model in a spreadsheet. We'll port it into Igris during the demo and show it scoring live."
+          body="Most teams have a working risk model in a spreadsheet. We'll port it into TPRM during the demo and show it scoring live."
         />
       </main>
       <SiteFooter />

@@ -155,7 +155,7 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
             <div className="p-4 h-16 flex items-center justify-between border-b border-slate-800 mb-2">
                 <div className="flex items-center space-x-3 text-primary-foreground min-w-[3rem] overflow-hidden">
                     <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0 shadow-lg shadow-primary/20">
-                        <img src="/igris-logo-dark.png" alt="Igris Logo" className="w-full h-full object-cover" />
+                        <img src="/logo-dark.png" alt="TPRM Logo" className="w-full h-full object-cover" />
                     </div>
                     <div
                         className={cn(
@@ -163,7 +163,7 @@ export const SidebarContent: React.FC<{ isExpanded: boolean; toggleSidebar?: () 
                             isExpanded ? "opacity-100" : "opacity-0 hidden"
                         )}
                     >
-                        <h1 className="font-bold text-base leading-tight tracking-tight text-white uppercase">Igris</h1>
+                        <h1 className="font-bold text-base leading-tight tracking-tight text-white uppercase">TPRM</h1>
                         <p className="text-[10px] text-slate-400 font-medium tracking-wide">TPRM</p>
                     </div>
                 </div>
